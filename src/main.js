@@ -256,6 +256,7 @@
       oldNeatFright: () => !!(replay && replay.olderThan(8)), // (NEAT's blue ghosts at the game's own odds, in replays from before)
       oldNeatBoost: () => !!(replay && replay.olderThan(7)), // (NEAT off its speed pattern, the old way, in replays from before)
       oldNeatSpeed: () => !!(replay && replay.olderThan(9)), // (NEAT's Faster / Fastest walls, the old way, in replays from before)
+      oldNeatWrap: () => !!(replay && replay.olderThan(10)), // (NEAT's touch wrapping at 256 px, in replays from before)
       oldLevelOneSwitch: () => !!(replay && replay.olderThan(6)), // (level 1's last switch: 4200 in replays from before the fix)
       fxRand: (m, n, gameRand) => (replay && replay.oldIntermissionRng() ? gameRand(m, n) : m === undefined ? Math.random() : (n === undefined ? 1 : m) + Math.floor(Math.random() * ((n === undefined ? m : n) - (n === undefined ? 1 : m) + 1))),
       styleRand: (m, n, gameRand) => (replay && replay.oldStyleRng() ? gameRand(m, n) : m + Math.floor(Math.random() * (n - m + 1))), playStep: () => { if (replay) replay.playStep((q) => !!down[q]); },

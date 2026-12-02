@@ -101,13 +101,14 @@
     const rng = env.rng || Math.random;
     // web edition: leaderboard replays (src/replay.js) re-run a game from its seed and inputs; bump this whenever gameplay
     // changes (anything the golden replay would catch, or a fix to a mode it doesn't cover), so older replays are marked
-    const REPLAY_VERSION = 9; // 2: style picks off the game's RNG (2026-11-18); 3: the intermission's bubbles too (2026-11-19);
+    const REPLAY_VERSION = 10; // 2: style picks off the game's RNG (2026-11-18); 3: the intermission's bubbles too (2026-11-19);
     // 4: a death on the step that clears the board goes straight to the board done (2026-11-20); 5: a new game's first maze
     // picked fresh, not "anything but the last one on screen" (2026-11-21); 6: level 1's last scatter / chase switch at 5040,
     // not 4200 (2026-11-22); 7: NEAT, Pac-Man off his speed pattern (a Boost, the other movement modes): his walls by the
     // arcade's tiles, and his dot pause counted every tick (2026-11-22); 8: NEAT's blue ghosts
     // at the ROMs' exact odds (Pac-Man Plus's its own, not Pac-Man's; 2026-11-22)
     // 9: NEAT, Faster / Fastest: his walls by the arcade's tiles too (a corner cut stuck him; 2026-12-01)
+    // 10: NEAT's energized touch doesn't wrap at 256 px (the big mazes ate blue ghosts off the screen; 2026-12-01)
     // the Random background / maze style picks (looks only): the game's own RNG unless the web edition hands in another
     // (env.styleRand, 2026-11-18: a viewer's Random styles drew from the game's RNG and threw replays out of step, a
     // phone's replay of a PC's game went its own way); without it, as in the original
@@ -2247,8 +2248,11 @@
               if (!hit && T(g.frightened)) for (const name of order) {
                 const ch = g.chars[name];
                 if (ch.dead) continue;
-                const dx = (Math.floor(pc.x) - Math.floor(ch.x)) & 255, dy = (Math.floor(ch.y) - Math.floor(pc.y)) & 255; // (the arcade's x runs the other way)
-                if (dx < 4 && dy < 4 && handleGhostCollision(ch, 0, 0, 0, 0)) break;
+                // (the arcade's bytes wrap at 256 pixels, which its screen never reaches; the big mazes do (Jr.'s 432 px, large1's 312):
+                // there a blue ghost 256 px off, off the screen, was eaten, 2026-12-01: so no wrap, the same on every arcade-sized maze)
+                const wrap = env.oldNeatWrap && env.oldNeatWrap() ? 255 : -1;
+                const dx = (Math.floor(pc.x) - Math.floor(ch.x)) & wrap, dy = (Math.floor(ch.y) - Math.floor(pc.y)) & wrap; // (the arcade's x runs the other way)
+                if (dx >= 0 && dx < 4 && dy >= 0 && dy < 4 && handleGhostCollision(ch, 0, 0, 0, 0)) break;
               }
             }
             // EXACT: the house's own pattern (the arcade's byte at 0x4D94, set to 0x55 at every READY):

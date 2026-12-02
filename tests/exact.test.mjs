@@ -129,3 +129,22 @@ for (const movement of [1, 2]) test("NEAT: a corner cut at " + ["", "Faster", "F
   }
   assert.ok(tried > 0);
 });
+
+// NEAT on the big mazes (2026-12-01): the arcade's energized touch (0x1789) compares bytes, which wrap at 256 px; its screen
+// never gets there, the Jr. mazes (432 px wide) and large1 (312 tall) do, so a blue ghost 253-256 px away was eaten off the
+// screen ("an invisible ghost", 800 points, in an arena)
+test("NEAT: a blue ghost 256 px away on a big maze isn't eaten", () => {
+  for (const old of [false, true]) {
+    const core = create(DATA, { rng: Math.random, isDown: () => false, noAutoplay: true, exact: () => true, oldNeatWrap: () => old });
+    core.init(); Object.assign(core.g.config, { mazepack: "junior", ghostCount: 4 });
+    core.g.autoplay = false; core.g.attract = false; core.setScene("game");
+    for (let f = 0; core.g.mode !== "normal" && f < 2000; f++) core.update();
+    const g = core.g, p = g.chars.pac, ink = g.chars.inky;
+    g.frightened = 600;
+    Object.assign(ink, { x: Math.floor(p.x) + 254, y: Math.floor(p.y), housing: false, leaving: false, frightened: true, speed: 0 });
+    const s0 = g.score;
+    for (let f = 0; f < 2; f++) core.update();
+    assert.equal(!!ink.dead, old, old ? "an older replay keeps the wrap" : "eaten from " + (ink.x - p.x) + " px away");
+    if (!old) assert.equal(g.score, s0);
+  }
+});
