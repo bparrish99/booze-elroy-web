@@ -103,3 +103,29 @@ test("NEAT: blue ghosts turn at the ROMs' exact odds (Pac-Man Plus's its own)", 
   assert.equal(blueTurn(s, false, true), 1); // (NEAT: down)
   assert.equal(blueTurn(s, false, true, true), 0); // (an older replay)
 });
+
+// NEAT, Faster / Fastest (2026-12-01): the same as Boost's: never on a pattern, he turned by the arcade's tiles but met
+// walls by this game's, so a corner cut 4-5 px before the corner stuck him there for good
+for (const movement of [1, 2]) test("NEAT: a corner cut at " + ["", "Faster", "Fastest"][movement] + " goes round the corner", () => {
+  let tried = 0;
+  for (const k of [1, 2, 3, 4, 5, 6, 7]) {
+    const keys = { held: "left" };
+    const core = create(DATA, { rng: Math.random, isDown: (q) => q === keys.held, noAutoplay: true, exact: () => true });
+    core.init(); Object.assign(core.g.config, { movement, ghostCount: 0 });
+    core.g.autoplay = false; core.g.attract = false; core.setScene("game");
+    for (let f = 0; core.g.mode !== "normal" && f < 2000; f++) core.update();
+    const p = core.g.chars.pac, open = (x, y) => !core.getCurrentMaze().isWall(x, y);
+    let found = false;
+    for (let f = 0; f < 600 && !found; f++) {
+      core.update();
+      const tx = Math.floor(p.x / 8), ty = Math.floor(p.y / 8);
+      found = tx > 2 && open(tx - 1, ty - 1) && p.x - ((tx - 1) * 8 + 4) === k;
+    }
+    if (!found) continue; // (at his speed he may step over that pixel)
+    tried++; keys.held = "up";
+    const y0 = p.y;
+    for (let f = 0; f < 20; f++) core.update();
+    assert.ok(y0 - p.y >= 16, k + " px before the corner: went up " + (y0 - p.y) + " px in 20 frames");
+  }
+  assert.ok(tried > 0);
+});
