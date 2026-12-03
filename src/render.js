@@ -116,7 +116,7 @@
       o = o || 0;
       const up = str.toUpperCase();
       for (let i = 0; i < up.length; i++) {
-        if (decoTint && maze) { const t = hueTint((decoTint.base + x * 28) % 360, decoTint.l); setColor(t[0], t[1], t[2], decoTint.a); o = 0; } // (letter by letter, white tinted)
+        if (decoTint && maze) { const t = decoTint.solar ? solarLetter(x, decoTint.t) : hueTint((decoTint.base + x * 28) % 360, decoTint.l); setColor(t[0], t[1], t[2], decoTint.a); o = 0; } // (letter by letter, white tinted)
         if (up[i] === "'") { // the font has no apostrophe ('"' isn't in every colour): the top of "!", in any colour
           const px = (maze ? camX() : 0) + x * TILE, py = (maze ? camY() : 0) + y * TILE;
           clip(px, py, TILE, 3); print("!", x, y, o, maze); unclip();
@@ -283,11 +283,23 @@
       c2.fillStyle = grad; c2.fillRect(0, 0, w, h);
       c2.globalCompositeOperation = "source-over";
     }
-    // web edition: maze style "28" (config 101; the author, 2026-12-02, made for the Sun background): the standard walls in the
-    // sun's colours, swirling (arms of white, yellow, orange and deep red sweeping round a centre that wanders), the whole maze
+    // web edition: maze style "Sun" (config 101; the author, 2026-12-02), always on the Sun background whatever the style (DARKSTAR's
+    // rave apart), and on any other when picked: the standard walls in the sun's colours, swirling (arms of white, yellow, orange and deep red sweeping round a centre that wanders), the whole maze
     // fading in and out between brilliance and total darkness on slow waves of unrelated lengths (no rhythm). Render only
     const SOLAR = 101;
     const SOLAR_STOPS = [[0, "#000"], [0.1, "#3a0600"], [0.2, "#b02a00"], [0.3, "#ff8a10"], [0.38, "#ffd84a"], [0.44, "#fffbe8"], [0.5, "#ffd84a"], [0.58, "#ff8a10"], [0.68, "#b02a00"], [0.8, "#3a0600"], [0.9, "#000"], [1, "#000"]];
+    function solarSwell(t) { // (shared by the walls and the lettering, so they swell together)
+      const wv = (Math.sin(t * 0.29) + Math.sin(t * 0.47 + 1.9) + 0.6 * Math.sin(t * 0.83 + 3.3)) / 2.6;
+      return { dark: Math.max(0, Math.min(0.9, 0.25 - 0.65 * wv)), boost: Math.max(0, Math.min(1, (wv - 0.25) / 0.6)) }; // (darker less often, never quite black, and brighter at its brightest: the author)
+    }
+    // the lettering (BO OZE ELR OY) with the Sun style (the author, 2026-12-02): shining brilliantly and constantly in sun yellow, each
+    // letter shimmering a little on its own, in a glow that flares and settles like flames (no rhythm); never dark (cycling
+    // through the sun's colours with the walls came first: "rather than change colours"; plain white-gold "just looks white")
+    function solarLetter(x, t) {
+      const fl = Math.sin(t * 3.1 + x * 1.7) + Math.sin(t * 5.3 + x * 0.9 + 1) * 0.6 + Math.sin(t * 1.3 + x * 2.3) * 0.4; // (-2..2)
+      ctx.shadowBlur = 8 + 3 * fl; ctx.shadowColor = `rgba(255,${Math.round(150 + 25 * fl)},40,1)`;
+      return [1, 0.9 + 0.03 * fl, 0.5 + 0.07 * fl]; // (a hint whiter than plain yellow: the author)
+    }
     function solarPaint(c2, w, h, t) {
       c2.globalCompositeOperation = "source-atop";
       const cx = w * (0.5 + 0.3 * Math.sin(t * 0.13) + 0.1 * Math.sin(t * 0.31 + 2)), cy = h * (0.5 + 0.3 * Math.sin(t * 0.17 + 1) + 0.1 * Math.sin(t * 0.27 + 4));
@@ -306,9 +318,8 @@
       gl.addColorStop(0, "rgba(255,240,190,0.55)"); gl.addColorStop(0.5, "rgba(255,150,40,0.15)"); gl.addColorStop(1, "rgba(255,120,20,0)");
       c2.fillStyle = gl; c2.fillRect(0, 0, w, h); // (source-atop: on the walls only; "lighter" lit the empty space round them too)
       // and the whole maze fading between brilliance and total darkness, on unrelated waves (no rhythm)
-      const wv = (Math.sin(t * 0.29) + Math.sin(t * 0.47 + 1.9) + 0.6 * Math.sin(t * 0.83 + 3.3)) / 2.6, dark = Math.max(0, Math.min(0.9, 0.25 - 0.65 * wv)); // (darker less often and never quite black, the author)
+      const { dark, boost } = solarSwell(t);
       if (dark > 0) { c2.fillStyle = `rgba(0,0,0,${dark})`; c2.fillRect(0, 0, w, h); }
-      const boost = Math.max(0, Math.min(1, (wv - 0.25) / 0.6)); // and brighter at its brightest (the author)
       if (boost > 0) { c2.fillStyle = `rgba(255,245,215,${0.55 * boost})`; c2.fillRect(0, 0, w, h); }
       c2.globalCompositeOperation = "source-over";
     }
@@ -332,26 +343,27 @@
         }
       }
       rctx.globalAlpha = 1;
-      paint(rctx, w, h, performance.now() / 1000);
+      paint(rctx, w, h, styleClock());
       ctx.globalAlpha = col[3];
       ctx.drawImage(rainbowCanvas, camX(), camY());
       ctx.globalAlpha = 1;
     }
     const swatch = document.createElement("canvas"); swatch.width = 8; swatch.height = 8;
     const sctx = swatch.getContext("2d");
-    function rainbowSwatch(x, y, paint = rainbowPaint) { // style 1's swatch, rainbowed (the Options page; style 28's too)
+    function rainbowSwatch(x, y, paint = rainbowPaint) { // style 1's swatch, rainbowed (the Options page; the Sun style's too)
       const s = sheets.spr8, j = 2;
       sctx.clearRect(0, 0, 8, 8);
       sctx.drawImage(s.img, (j % s.cols) * 8, Math.floor(j / s.cols) * 8, 8, 8, 0, 0, 8, 8);
-      paint(sctx, 24, 24, performance.now() / 1000);
+      paint(sctx, 24, 24, styleClock());
       ctx.drawImage(swatch, x, y);
     }
     function drawMaze(cm, color) {
       if (raveOn() && color !== core.maze.maxColors) color = RAINBOW; // darkstar: the living rainbow, dancing (not the board-end flash)
+      else if (g.currentBackground === "sun" && color !== core.maze.maxColors) color = SOLAR; // the Sun: its own maze, whatever the style (not the board-end flash)
       const ad = g.config.afterDark;
       const showMaze = !T(ad) || ad === 2 || ad >= 4;
       const fadeOn = (ad === 4 || ad === 5) && g.mode !== "gameover"; // (Haunted / Blackout fade; Lantern, 6, doesn't)
-      const rainbow = color === RAINBOW || color === SOLAR;
+      const rainbow = color === RAINBOW || color === SOLAR, solarStyle = color === SOLAR;
       if (rainbow) drawRainbowMaze(cm, showMaze, fadeOn, color === SOLAR ? solarPaint : rainbowPaint); // (the decorations still go on top, below)
       color = rainbow ? 0 : (color || 1) - 1;
       const INDEXES = core.INDEXES, MAXC = core.MAX_COLORS, map = cm.map;
@@ -374,7 +386,10 @@
       if (dec && showMaze) {
         if (ad === 4 || ad === 5) setColor(1, 1, 1, g.fadeTimer / g.fadeLength());
         if (raveOn()) { const rb = raveBeat(); decoTint = { base: rb.b * 45, l: 0.55 + 0.25 * rb.kick, a: col[3] }; } // darkstar: the lettering pulses
+        else if (solarStyle) { decoTint = { solar: true, t: styleClock(), a: col[3] }; } // the Sun style: the lettering shines, with a glow
         dec();
+        if (decoTint && decoTint.solar) dec(); // (twice: the glow builds on itself, much brighter than one pass)
+        ctx.shadowBlur = 0; ctx.shadowColor = "transparent";
         if (decoTint) { decoTint = null; setColor(1, 1, 1); }
         if (ad === 4 || ad === 5) setColor(1, 1, 1);
       }
@@ -393,6 +408,13 @@
     // and main.js painting the whole of it behind the game's canvas (wideBackground), so the two meet without a seam
     let wideSize = null, wideShown = null;
     const wideFor = (name) => wideSize && g.config.crtEffect === false && BoozeLiving.WIDE && BoozeLiving.WIDE.includes(name) ? wideSize : null;
+    // the clock the living backgrounds and the living maze styles (27 and 28) run on: it stands still while the game is paused,
+    // so a pause freezes them all together (the author, 2026-12-02: the maze kept moving over a still background)
+    function styleClock() {
+      const now = performance.now();
+      if (clock.last !== now) { clock.t += g.paused || !clock.last ? 0 : Math.min(0.1, (now - clock.last) / 1000); clock.last = now; }
+      return clock.t;
+    }
     function livingBackground(name) {
       if (typeof BoozeLiving === "undefined" || !BoozeLiving.NAMES.includes(name)) return null;
       const ws = wideFor(name), size = ws ? ws.w + "x" + ws.h : "";
@@ -405,7 +427,7 @@
       if (L.quietSaucer && L.quiet !== saucerQuiet) { L.quiet = saucerQuiet; L.quietSaucer(saucerQuiet); } // (and stays away while Elroids plays)
       const now = performance.now();
       if (L.at !== now) { // (once a frame, however many times it's drawn)
-        if (clock.last !== now) { clock.t += g.paused || !clock.last ? 0 : Math.min(0.1, (now - clock.last) / 1000); clock.last = now; }
+        styleClock();
         L.paint(clock.t, L.t0 === null ? 0 : Math.min(0.1, clock.t - L.t0)); L.t0 = clock.t; L.at = now;
       }
       return L.canvas;
