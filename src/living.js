@@ -660,7 +660,29 @@
     // up over the river as if growing in it); reeds may lean out a little further
     for (const bl of blades) for (let d = 1; d <= bl.h; d++) if (wet(bl.x, bl.y - d)) { bl.h = Math.min(bl.h, d + (bl.cattail !== undefined ? 4 : 1.5)); break; }
     blades.sort((a, bb) => a.y - bb.y);
-    const scene = blades.map((bl) => ({ y: bl.y, bl })).concat(trees.map((tr) => ({ y: tr.y, tr }))).sort((a, bb) => a.y - bb.y);
+    // (performance, 2026-12-02: a wide window has thousands of blades and bed flowers, and drawing each on its own cost ~40 ms a
+    // frame. So, once: the grass is cut into bands 3 px deep (a tree's foot always starts a new one), and in each band the blades
+    // of one colour and width are one path, the flowers of one colour one fill; the order within a band doesn't show)
+    const q = (v, k) => Math.round(v / k) * k, qcol = (c) => { const m = c.match(/[\d.]+/g).map(Number); return `rgba(${q(m[0], 3)},${q(m[1], 3)},${q(m[2], 3)},${q(m[3], 0.04).toFixed(2)})`; };
+    const scene = [];
+    { const items = blades.map((bl) => ({ y: bl.y, bl })).concat(trees.map((tr) => ({ y: tr.y, tr }))).sort((a, bb) => a.y - bb.y);
+      let band = null;
+      for (const it of items) {
+        if (it.tr) { scene.push(it); band = null; continue; }
+        const bl = it.bl;
+        if (!band || bl.y - band.y > 3) { band = { y: bl.y, strokes: new Map(), cattails: [], flowers: new Map() }; scene.push(band); }
+        const col = qcol(bl.col), lw = bl.h > 16 ? 1.3 : 1, key = col + lw;
+        if (!band.strokes.has(key)) band.strokes.set(key, { col, lw, list: [] });
+        band.strokes.get(key).list.push(bl);
+        if (bl.cattail) band.cattails.push(bl);
+        if (bl.flower) {
+          const near = (bl.y - HZ) / (H - HZ), fc = `rgba(${bl.flower},${q(bl.bed ? 0.26 + 0.24 * near : 0.18 + 0.2 * near, 0.04).toFixed(2)})`; /* (soft, and clustered in beds: never mistaken for dots) */
+          bl.fs = bl.bed ? (near > 0.45 ? 2 : 1) : bl.h > 14 ? 2 : 1;
+          if (!band.flowers.has(fc)) band.flowers.set(fc, []);
+          band.flowers.get(fc).push(bl);
+        }
+      }
+    }
     const wind = (px, t) => 0.55 * Math.sin(px * 0.028 - t * 0.9) + 0.45 * Math.sin(px * 0.009 - t * 0.37) + 0.2; // (gusts rolling left to right)
     // the sun's beams, slanting down from the upper left through the trees
     const NB = Math.max(4, Math.round(4 * W / 224)), beams = Array.from({ length: NB }, (_, i) => ({ x: (i + rnd(0.2, 0.8)) * W / NB - (H - oy) * 0.3, w: rnd(10, 26), p: rnd(0, 7), sp: rnd(0.12, 0.25) }));
@@ -804,16 +826,14 @@
       let gi = 0;
       for (const it of scene) {
         while (gi < onGround.length && onGround[gi].y <= it.y) drawCritter(onGround[gi++]);
-        const bl = it.bl;
-        if (bl) {
-          const sw = (wind(bl.x, t) * 0.6 + bl.lean) * bl.h * 0.45, tx = bl.x + sw, ty = bl.y - bl.h;
-          x.strokeStyle = bl.col; x.lineWidth = bl.h > 16 ? 1.3 : 1; x.beginPath(); x.moveTo(bl.x, bl.y); x.quadraticCurveTo(bl.x + sw * 0.2, bl.y - bl.h * 0.6, tx, ty); x.stroke();
-          if (bl.cattail) { x.fillStyle = "rgba(60,38,22,0.85)"; x.fillRect(Math.round(tx - 0.5), Math.round(ty), 1, Math.max(2, Math.round(bl.h * 0.15))); }
-          if (bl.flower) {
-            const near = (bl.y - HZ) / (H - HZ);
-            x.fillStyle = `rgba(${bl.flower},${bl.bed ? 0.26 + 0.24 * near : 0.18 + 0.2 * near})`; /* (soft, and clustered in beds: never mistaken for dots) */
-            const fs = bl.bed ? (near > 0.45 ? 2 : 1) : bl.h > 14 ? 2 : 1; x.fillRect(Math.round(tx - fs / 2), Math.round(ty - fs / 2), fs, fs);
+        if (it.strokes) { // a band of grass
+          for (const st of it.strokes.values()) {
+            x.strokeStyle = st.col; x.lineWidth = st.lw; x.beginPath();
+            for (const bl of st.list) { const sw = (wind(bl.x, t) * 0.6 + bl.lean) * bl.h * 0.45; bl.tx = bl.x + sw; bl.ty = bl.y - bl.h; x.moveTo(bl.x, bl.y); x.quadraticCurveTo(bl.x + sw * 0.2, bl.y - bl.h * 0.6, bl.tx, bl.ty); }
+            x.stroke();
           }
+          if (it.cattails.length) { x.fillStyle = "rgba(60,38,22,0.85)"; for (const bl of it.cattails) x.fillRect(Math.round(bl.tx - 0.5), Math.round(bl.ty), 1, Math.max(2, Math.round(bl.h * 0.15))); }
+          for (const [fc, list] of it.flowers) { x.fillStyle = fc; x.beginPath(); for (const bl of list) x.rect(Math.round(bl.tx - bl.fs / 2), Math.round(bl.ty - bl.fs / 2), bl.fs, bl.fs); x.fill(); }
         } else {
           const tr = it.tr, sk = Math.sin(t * 0.45 + tr.p) * 0.015 + wind(tr.x, t) * 0.01;
           x.fillStyle = "rgba(0,0,0,0.22)"; x.beginPath(); x.ellipse(tr.x + 3, tr.y, tr.img.width * 0.45, 2.5, 0, 0, Math.PI * 2); x.fill(); // its shade at its foot
@@ -867,7 +887,10 @@
     const c = canvas(W, H), x = c.getContext("2d");
     // a second sun, not far off (the author): small and fierce, upper right, only where there's room beside the maze
     const room = W - (ox + 224), twin = room >= 60 ? { x: ox + 224 + room * 0.55, y: Math.max(30, H * 0.17), r: 4 } : null;
-    const R = Math.max(W, H) * 1.15, CY = H * 0.3, CX = W * 0.27 - Math.sqrt(R * R - (H * 0.5 - CY) ** 2); // (higher than the middle, the author: not symmetrical; the limb 27% across at mid-height)
+    // the limb 27% across at mid-height, but never over the maze (the author): where the window has no room beside it (the other
+    // looks, narrow windows) only a sliver shows at the left edge
+    const LX = Math.min(W * 0.27, ox + 8);
+    const R = Math.max(W, H) * 1.15, CY = H * 0.3, CX = LX - Math.sqrt(R * R - (H * 0.5 - CY) ** 2); // (higher than the middle, the author: not symmetrical)
     // the visible stretch of the limb: angles from the centre whose limb point is on the screen (with room for flames)
     const aMax = Math.asin(Math.min(1, (H - CY + 60) / R)), aMin = -Math.asin(Math.min(1, (CY + 60) / R));
     const noise = (a, t, s) => Math.sin(a * 23 + t * 1.7 + s) * 0.5 + Math.sin(a * 57 - t * 2.9 + s * 2) * 0.3 + Math.sin(a * 131 + t * 4.3 + s * 3) * 0.2;
@@ -920,7 +943,7 @@
       x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
       // the stars, few and bright, twinkling a little; the bigger ones with a soft cross
       for (const s of stars) {
-        const k = s.b * (0.75 + 0.25 * Math.sin(t * s.tw + s.p)), fade = Math.min(1, (s.x - (W * 0.27)) / (W * 0.25)); // (lost in the glare nearer the sun)
+        const k = s.b * (0.75 + 0.25 * Math.sin(t * s.tw + s.p)), fade = Math.min(1, (s.x - LX) / (W * 0.25)); // (lost in the glare nearer the sun)
         if (fade <= 0) continue;
         x.fillStyle = `rgba(${s.tint},${k * fade})`; x.fillRect(Math.floor(s.x), Math.floor(s.y), 1, 1);
         if (s.big) { x.fillStyle = `rgba(${s.tint},${0.3 * k * fade})`; x.fillRect(Math.floor(s.x) - 1, Math.floor(s.y), 3, 1); x.fillRect(Math.floor(s.x), Math.floor(s.y) - 1, 1, 3); }
