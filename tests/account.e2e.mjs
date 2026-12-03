@@ -76,7 +76,7 @@ try {
   // in Haunted, Sonar: Terror, Jetpack (set on the title, so that board loads as it would after Options)
   await p.evaluate(() => { const c = window.__core.g.config; c.afterDark = 4; c.radar = 120; c.movement = 3; });
   await p.waitForTimeout(1500);
-  await p.evaluate(() => { const m = window.__core.g.scene.menu || window.__core.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play 1P") + 1; });
+  await p.evaluate(() => { const m = window.__core.g.scene.menu || window.__core.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play") + 1; });
   await p.keyboard.press("Enter");
   await p.waitForFunction(() => window.__core.g.scene.name === "game" && window.__core.g.mode === "normal", null, { timeout: 15000 });
   await p.evaluate(() => { const c = window.__core; c.g.score = 9990; c.mode.setMode("gameover"); });
@@ -86,7 +86,7 @@ try {
   // the same modes plus Plus Mode, with Rewind: be kind (its popup waits for play to stop), then 10,000 points
   await p.evaluate(() => { const c = window.__core.g.config; c.plusMode = true; c.ability = 4; c.startingLives = 1; });
   await p.waitForTimeout(1500);
-  await p.evaluate(() => { const c = window.__core; c.g.toast = null; const m = c.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play 1P") + 1; });
+  await p.evaluate(() => { const c = window.__core; c.g.toast = null; const m = c.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play") + 1; });
   await p.keyboard.press("Enter");
   await p.waitForFunction(() => window.__core.g.scene.name === "game" && window.__core.g.mode === "normal", null, { timeout: 15000 });
   await p.waitForTimeout(1000); // some history to rewind
@@ -128,7 +128,7 @@ try {
   // already, from the cheat)
   const farGame = async (ghosts, expected) => {
     const tag = ghosts + " ghosts: ";
-    await p.evaluate((n) => { const c = window.__core; Object.assign(c.g.config, { ghostCount: n, mazepack: "large", afterDark: 5 }); const m = c.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play 1P") + 1; }, ghosts);
+    await p.evaluate((n) => { const c = window.__core; Object.assign(c.g.config, { ghostCount: n, mazepack: "large", afterDark: 5 }); const m = c.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play") + 1; }, ghosts);
     await p.keyboard.press("Enter");
     await p.waitForFunction(() => window.__core.g.scene.name === "game", null, { timeout: 15000 });
     await p.waitForTimeout(300);
@@ -169,7 +169,7 @@ try {
   // a top-10 score goes on the board under the account's name (filled in, then submitted); top of the default-settings board:
   // "billy mitchell"; a maze style of their own: "stylish" (style isn't in the board key, so it's still that board)
   await p.evaluate(() => { window.__core.g.config.mazeColor = 3; });
-  await p.evaluate(() => { const m = window.__core.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play 1P") + 1; });
+  await p.evaluate(() => { const m = window.__core.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play") + 1; });
   await p.keyboard.press("Enter");
   await p.waitForFunction(() => window.__core.g.scene.name === "game" && window.__core.g.mode === "normal", null, { timeout: 15000 });
   await p.evaluate(() => { const c = window.__core; c.g.score = 31230; c.mode.setMode("gameover"); }); // past clyde and inky
@@ -192,8 +192,8 @@ try {
   check(await p.evaluate(() => window.__core.g.toast && window.__core.g.toast.text) === "achievement unlocked\nparty planner", "creating an arena: party planner");
 
   // finishing an arena game: "up for a challenge" (and not "spent a quarter" again)
-  await p.waitForFunction(() => window.__core.g.scene.menu.some((i) => i.text === "Play 1P"), null, { timeout: 15000 });
-  await p.evaluate(() => { const m = window.__core.g.scene.menu; m.selectedItem = m.findIndex((i) => i.text === "Play 1P") + 1; });
+  await p.waitForFunction(() => window.__core.g.scene.menu.some((i) => i.text === "Play"), null, { timeout: 15000 });
+  await p.evaluate(() => { const m = window.__core.g.scene.menu; m.selectedItem = m.findIndex((i) => i.text === "Play") + 1; });
   await p.keyboard.press("Enter");
   await p.waitForFunction(() => window.__core.g.scene.name === "game" && window.__core.g.mode === "normal", null, { timeout: 15000 });
   await p.evaluate(() => { const c = window.__core; c.g.score = 0; c.mode.setMode("gameover"); });
@@ -257,7 +257,7 @@ try {
   await p.waitForTimeout(200);
   check(await box() === null && await p.evaluate(() => localStorage.getItem("booze-elroy-account")) === null && await p.evaluate(() => window.__core.g.scene.name) === "attract", "Log Out: logged out, back on the title");
   // logged out, an account's name can't go on a board: name entry says so and starts over
-  await p.evaluate(() => { const c = window.__core; const m = c.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play 1P") + 1; });
+  await p.evaluate(() => { const c = window.__core; const m = c.attractMenu; m.selectedItem = m.findIndex((i) => i.text === "Play") + 1; });
   await p.keyboard.press("Enter");
   await p.waitForFunction(() => window.__core.g.scene.name === "game" && window.__core.g.mode === "normal", null, { timeout: 15000 });
   await p.evaluate(() => { const c = window.__core; c.g.score = 50000; c.mode.setMode("gameover"); });
@@ -324,7 +324,7 @@ try {
       check(await p.waitForFunction(() => window.__core.g.highScore === 43210, null, { timeout: 5000 }).then(() => true, () => false), "Favorites: HIGH SCORE is the highlighted favorite's board");
     }
     await p.keyboard.press("Enter"); await p.waitForTimeout(200);
-    check(await p.evaluate(() => window.__core.g.scene.name === "favorite" && window.__core.g.scene.menu.map((i) => i.text).join() === "Play 1P,Create Arena,Remove,Back"), "its page: Play 1P, Create Arena, Remove, Back");
+    check(await p.evaluate(() => window.__core.g.scene.name === "favorite" && window.__core.g.scene.menu.map((i) => i.text).join() === "Play,Create Arena,Remove,Back"), "its page: Play, Create Arena, Remove, Back");
     check(await p.evaluate(() => { const c = window.__core.g.config, saved = JSON.parse(localStorage.getItem("booze-elroy-options")); return c.ghostCount === 6 && c.mazepack === "mspac" && saved.ghostCount === 6; }), "picking a favorite makes its settings the player's own at once (saved), no need to play it");
     // Create Arena (it was Share; the author, 2026-11-16): an arena with the favorite's settings, not the current ones
     await p.evaluate(() => { const m = window.__core.g.scene.menu; m.selectedItem = m.findIndex((i) => i.text === "Create Arena") + 1; });

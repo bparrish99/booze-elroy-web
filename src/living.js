@@ -6,17 +6,21 @@
   "use strict";
   const W = 224, H = 288;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const canvas = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+  const canvas = (w = W, h = H) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  // space and ocean can be made wider / taller than the game's screen (W x H: the plain look's whole window, the author,
+  // 2026-12-01): the game shows the 224x288 in the middle (ox, oy), laid out as before; the rest fills out round it
+  const frame = (w, h) => ({ W: Math.max(W, Math.round(w || W)), H: Math.max(H, Math.round(h || H)) });
 
   // ---------------------------------------------------------------- space
   // drifting through deep space (the author: more colour, sparkling, not snow): stars come out of the distance near the
   // middle and spread slowly outward, brightening as they near; two layers of coloured nebulae turn slowly against each
   // other, breathing; a large spiral galaxy turns slowly; stars now and then flare into a four-pointed sparkle;
   // a shooting star every so often, once in a long while a satellite blinking its way across, and a flying saucer
-  function space() {
-    const c = canvas(), x = c.getContext("2d");
+  function space(w, h) {
+    const { W, H } = frame(w, h), ox = (W - 224) / 2, oy = (H - 288) / 2, A = (W * H) / (224 * 288);
+    const c = canvas(W, H), x = c.getContext("2d");
     const sky = x.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#04030f"); sky.addColorStop(1, "#08041a");
-    const CX = W / 2, CY = H * 0.45, S = 420; // (the nebula layers are bigger than the screen, so they can turn)
+    const CX = W / 2, CY = oy + 288 * 0.45, S = 420, NS = Math.max(1, Math.hypot(W / 2, Math.max(CY, H - CY)) / 205); // (the nebula layers are bigger than the screen, so they can turn)
     const NEB_BOOST = 1.45; // (the author: the nebulae's colour "juuust a tad" stronger)
     const cloud = (blobs) => {
       const n = document.createElement("canvas"); n.width = S; n.height = S; const nx = n.getContext("2d");
@@ -74,8 +78,8 @@
     const tint = () => TINTS[Math.floor(rnd(0, TINTS.length))];
     const MAXR = Math.hypot(W, H) / 2 + 10;
     const star = (anywhere) => ({ a: rnd(0, Math.PI * 2), r: anywhere ? rnd(2, MAXR) : rnd(2, 30), v: rnd(0.025, 0.06), tw: rnd(0.5, 2.5), p: rnd(0, 7), tint: tint(), b: rnd(0.5, 1) });
-    const stars = Array.from({ length: 170 }, () => star(true));
-    const still = Array.from({ length: 90 }, () => ({ x: rnd(0, W), y: rnd(0, H), b: rnd(0.08, 0.22), tw: rnd(0.3, 1.5), p: rnd(0, 7), tint: tint() })); // (the far, unmoving ones)
+    const stars = Array.from({ length: Math.round(170 * A) }, () => star(true));
+    const still = Array.from({ length: Math.round(90 * A) }, () => ({ x: rnd(0, W), y: rnd(0, H), b: rnd(0.08, 0.22), tw: rnd(0.3, 1.5), p: rnd(0, 7), tint: tint() })); // (the far, unmoving ones)
     const sparkles = []; let nextSparkle = rnd(0.3, 1);
     let shoot = null, nextShoot = rnd(4, 9), sat = null, nextSat = rnd(30, 60), ufo = null, nextUfo = rnd(5, 15);
     const glint = (px, py, k, col, len) => { // a four-pointed sparkle: two thin spikes, brightest in the middle
@@ -91,7 +95,7 @@
     let noUfo = false; // (while Elroids plays: no saucer, it's the way in)
     return { canvas: c,
       // the saucer's middle on the screen, while one is crossing (clicking it opens Elroids: main.js)
-      saucer: () => (ufo && !noUfo && ufo.x > 4 && ufo.x < W - 4 ? { x: ufo.x, y: ufo.y - 1 } : null),
+      saucer: () => (ufo && !noUfo && ufo.x - ox > 4 && ufo.x - ox < 220 && ufo.y - oy > 0 && ufo.y - oy < 288 ? { x: ufo.x - ox, y: ufo.y - oy - 1 } : null),
       quietSaucer(q) { noUfo = !!q; if (q) ufo = null; else nextUfo = rnd(15, 30); },
       paint(t, dt) {
       x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
@@ -100,11 +104,11 @@
       x.globalCompositeOperation = "lighter";
       for (const [neb, spin, br, ph] of [[nebA, 0.006, 0.17, 0], [nebB, -0.0045, 0.13, 2]]) {
         x.save(); x.globalAlpha = 0.75 + 0.25 * Math.sin(t * br + ph);
-        x.translate(CX, CY); x.rotate(t * spin); x.drawImage(neb, -S / 2, -S / 2); x.restore();
+        x.translate(CX, CY); x.rotate(t * spin); x.scale(NS, NS); x.drawImage(neb, -S / 2, -S / 2); x.restore();
       }
       // the galaxy, turning
       { const sz = galaxy.img.width;
-        x.save(); x.translate(W * galaxy.x, H * galaxy.y); x.rotate(galaxy.tilt); x.scale(1, galaxy.squash); x.rotate(t * galaxy.spin);
+        x.save(); x.translate(ox + 224 * galaxy.x, oy + 288 * galaxy.y); x.rotate(galaxy.tilt); x.scale(1, galaxy.squash); x.rotate(t * galaxy.spin);
         x.drawImage(galaxy.img, -sz / 2, -sz / 2); x.restore(); }
       x.globalCompositeOperation = "source-over";
       for (const s of still) { x.fillStyle = `rgba(${s.tint},${s.b * (0.6 + 0.4 * Math.sin(t * s.tw + s.p))})`; x.fillRect(Math.floor(s.x), Math.floor(s.y), 1, 1); }
@@ -135,7 +139,7 @@
       // a shooting star every 6-14 s: a quick streak, fading
       if ((nextShoot -= dt) <= 0 && !shoot) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        shoot = { x: rnd(20, W - 20), y: rnd(0, H * 0.5), vx: dir * rnd(140, 200), vy: rnd(60, 110), life: 0, len: rnd(0.55, 0.8) };
+        shoot = { x: rnd(20, W - 20), y: rnd(0, oy + 144), vx: dir * rnd(140, 200), vy: rnd(60, 110), life: 0, len: rnd(0.55, 0.8) };
       }
       if (shoot) {
         shoot.life += dt;
@@ -161,11 +165,11 @@
       }
       // a flying saucer, every half minute or so (the author, 2026-11-22: a nod to the arcade's vector saucers): white strokes,
       // across the screen, now and then jinking off on a diagonal and back
-      if ((nextUfo -= dt) <= 0 && !ufo && !noUfo) { const ltr = Math.random() < 0.5; ufo = { x: ltr ? -14 : W + 14, y: rnd(30, H - 30), vx: (ltr ? 1 : -1) * rnd(28, 38), vy: 0, turn: rnd(0.8, 1.8) }; }
+      if ((nextUfo -= dt) <= ox / 33 && !ufo && !noUfo) { const ltr = Math.random() < 0.5; ufo = { x: ltr ? -14 : W + 14, y: oy + rnd(30, 258), vx: (ltr ? 1 : -1) * rnd(28, 38), vy: 0, turn: rnd(0.8, 1.8) }; }
       if (ufo) {
         if ((ufo.turn -= dt) <= 0) { ufo.turn = rnd(0.8, 1.8); ufo.vy = [0, 22, -22][Math.floor(rnd(0, 3))]; }
         ufo.x += ufo.vx * dt; ufo.y += ufo.vy * dt;
-        if (ufo.y < 12 || ufo.y > H - 12) { ufo.vy = -ufo.vy; ufo.y = Math.max(12, Math.min(H - 12, ufo.y)); }
+        if (ufo.y < oy + 12 || ufo.y > oy + 276) { ufo.vy = -ufo.vy; ufo.y = Math.max(oy + 12, Math.min(oy + 276, ufo.y)); } // (within the game's height: clickable)
         if (ufo.x < -16 || ufo.x > W + 16) { ufo = null; nextUfo = rnd(15, 30); } else {
           const ux = Math.round(ufo.x) + 0.5, uy = Math.round(ufo.y) + 0.5, P = (pts) => { x.moveTo(ux + pts[0], uy + pts[1]); for (let i = 2; i < pts.length; i += 2) x.lineTo(ux + pts[i], uy + pts[i + 1]); };
           x.strokeStyle = "rgba(235,240,255,0.6)"; x.lineWidth = 1; x.lineJoin = "miter"; x.beginPath();
@@ -181,8 +185,9 @@
   // deep water: light rays swaying down from a shimmering surface, bubbles rising, specks of marine snow drifting in the
   // current, kelp swaying from the floor, a small school of fish passing now and then, and once in a long while a whale,
   // far off, a shadow gliding by
-  function ocean() {
-    const c = canvas(), x = c.getContext("2d");
+  function ocean(w, h) {
+    const { W, H } = frame(w, h), ox = (W - 224) / 2, oy = (H - 288) / 2, A = (W * H) / (224 * 288);
+    const c = canvas(W, H), x = c.getContext("2d");
     const water = x.createLinearGradient(0, 0, 0, H);
     water.addColorStop(0, "#0b3a4e"); water.addColorStop(0.35, "#06223a"); water.addColorStop(1, "#020a16");
     // a light ray, baked once: bright at the top, fading down, soft at the sides
@@ -194,21 +199,23 @@
       const s = r.createLinearGradient(0, 0, 32, 0);
       s.addColorStop(0, "rgba(0,0,0,0)"); s.addColorStop(0.5, "rgba(0,0,0,1)"); s.addColorStop(1, "rgba(0,0,0,0)");
       r.fillStyle = s; r.fillRect(0, 0, 32, H); }
-    const rays = Array.from({ length: 6 }, (_, i) => ({ x: 10 + i * 38 + rnd(-8, 8), w: rnd(14, 30), sw: rnd(0.15, 0.3), p: rnd(0, 7), a: rnd(0.6, 1) }));
+    const r0 = Math.ceil(ox / 38), rays = Array.from({ length: 6 + 2 * r0 }, (_, i) => ({ x: ox + 10 + (i - r0) * 38 + rnd(-8, 8), w: rnd(14, 30), sw: rnd(0.15, 0.3), p: rnd(0, 7), a: rnd(0.6, 1) }));
     // the surface's shimmer: a small strip computed pixel by pixel (caustic ripples, sums of sines)
     const SH = 28, surf = document.createElement("canvas"); surf.width = W; surf.height = SH;
     const sctx = surf.getContext("2d"), simg = sctx.createImageData(W, SH);
-    const snow = Array.from({ length: 70 }, () => ({ x: rnd(0, W), y: rnd(0, H), v: rnd(1.5, 4), s: Math.random() < 0.2 ? 2 : 1, a: rnd(0.08, 0.22), p: rnd(0, 7) }));
-    const bubbles = [], VENTS = [{ x: 38, every: 0.9 }, { x: 171, every: 1.4 }];
+    const snow = Array.from({ length: Math.round(70 * A) }, () => ({ x: rnd(0, W), y: rnd(0, H), v: rnd(1.5, 4), s: Math.random() < 0.2 ? 2 : 1, a: rnd(0.08, 0.22), p: rnd(0, 7) }));
+    const bubbles = [], VENTS = [{ x: ox + 38, every: 0.9 }, { x: ox + 171, every: 1.4 }];
+    for (let vx = ox - 95; vx > 12; vx -= 190) VENTS.push({ x: vx, every: rnd(1, 1.6) }); // (and out to the sides)
+    for (let vx = ox + 224 + 95; vx < W - 12; vx += 190) VENTS.push({ x: vx, every: rnd(1, 1.6) });
     for (const v of VENTS) v.next = rnd(0, v.every);
-    const kelp = Array.from({ length: 9 }, (_, i) => ({ x: 6 + i * 26 + rnd(-6, 6), h: rnd(60, 130), p: rnd(0, 7), sp: rnd(0.4, 0.7), w: rnd(2, 3.5),
+    const k0 = Math.ceil(ox / 26), kelp = Array.from({ length: 9 + 2 * k0 }, (_, i) => ({ x: ox + 6 + (i - k0) * 26 + rnd(-6, 6), h: rnd(60, 130), p: rnd(0, 7), sp: rnd(0.4, 0.7), w: rnd(2, 3.5),
       col: Math.random() < 0.5 ? "rgba(6,34,30,0.95)" : "rgba(10,44,34,0.9)" }));
     let school = null, nextSchool = rnd(8, 15), whale = null, nextWhale = rnd(35, 60);
     return { canvas: c, paint(t, dt) {
       x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
       x.fillStyle = water; x.fillRect(0, 0, W, H);
       // a whale, far off: a shadow gliding slowly across the middle depths, every couple of minutes
-      if ((nextWhale -= dt) <= 0 && !whale) { const ltr = Math.random() < 0.5; whale = { x: ltr ? -110 : W + 110, y: rnd(110, 180), dir: ltr ? 1 : -1 }; }
+      if ((nextWhale -= dt) <= 0 && !whale) { const ltr = Math.random() < 0.5; whale = { x: ltr ? -110 : W + 110, y: oy + rnd(110, 180), dir: ltr ? 1 : -1 }; }
       if (whale) {
         whale.x += whale.dir * 7 * dt;
         if (whale.x < -120 || whale.x > W + 120) { whale = null; nextWhale = rnd(90, 150); } else {
@@ -259,7 +266,7 @@
       }
       // bubbles: streams from two vents in the kelp, and the odd stray one
       for (const v of VENTS) if ((v.next -= dt) <= 0) { v.next = v.every * rnd(0.4, 1.6); bubbles.push({ x: v.x + rnd(-2, 2), y: H - 4, r: rnd(0.8, 2), v: rnd(14, 22), p: rnd(0, 7) }); }
-      if (Math.random() < dt * 0.4) bubbles.push({ x: rnd(0, W), y: H - 2, r: rnd(0.6, 1.4), v: rnd(10, 16), p: rnd(0, 7) });
+      if (Math.random() < dt * 0.4 * W / 224) bubbles.push({ x: rnd(0, W), y: H - 2, r: rnd(0.6, 1.4), v: rnd(10, 16), p: rnd(0, 7) });
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const b = bubbles[i]; b.y -= b.v * dt; b.r += dt * 0.08;
         if (b.y < SH * 0.4) { bubbles.splice(i, 1); continue; }
@@ -269,7 +276,7 @@
       }
       // a small school of fish, now and then, swimming across together
       if ((nextSchool -= dt) <= 0 && !school) {
-        const ltr = Math.random() < 0.5, y = rnd(60, H - 90);
+        const ltr = Math.random() < 0.5, y = oy + rnd(60, 198);
         school = { x: ltr ? -30 : W + 30, dir: ltr ? 1 : -1, v: rnd(16, 24), fish: Array.from({ length: Math.floor(rnd(5, 10)) }, () => ({ dx: rnd(-22, 22), dy: rnd(-12, 12) + y, p: rnd(0, 7) })) };
       }
       if (school) {
@@ -421,6 +428,432 @@
     } };
   }
 
-  const MAKERS = { space, ocean, bar };
-  root.BoozeLiving = { NAMES: Object.keys(MAKERS), create: (name) => MAKERS[name]() };
+  // ---------------------------------------------------------------- meadow
+  // a hidden clearing high on a forested mountainside (the author, 2026-12-02: "peaceful, hidden, lush"): late golden light
+  // slanting in from the upper left through the pines, hazy ridges and snowy peaks far off, slow clouds; tall grass and
+  // wildflowers swaying as gusts of wind roll across; a lazy river out of the trees at one side, winding across, ripples drifting
+  // downstream, reeds and cattails on its banks; pollen drifting and catching the light; and wildlife (the author: "more
+  // wildlife"): deer stepping out of the trees to graze, a fawn among them now and then, a bunny hopping through the grass,
+  // a fox trotting along the treeline, songbirds flitting across, a flock passing over, a hawk circling high, a butterfly
+  function meadow(w, h) {
+    const { W, H } = frame(w, h), ox = (W - 224) / 2, oy = (H - 288) / 2, A = (W * H) / (224 * 288);
+    const c = canvas(W, H), x = c.getContext("2d");
+    const HZ = oy + 132; // the meadow's far edge, where the trees stand
+    const CL = ox + 44, CR = ox + 180; // the clearing: no trees in front between these
+    // ridge lines: sums of sines, a different set for each (sharp tent-shaped peaks were tried and reverted: the author)
+    const ridge = (base, amp, seed) => { const f = [rnd(0.008, 0.014), rnd(0.02, 0.035), rnd(0.05, 0.09)], p = [seed, seed * 2.1, seed * 3.7];
+      return (px) => base - amp * (0.55 * Math.sin(px * f[0] + p[0]) + 0.3 * Math.sin(px * f[1] + p[1]) + 0.15 * Math.abs(Math.sin(px * f[2] + p[2]))); };
+    // a conifer, baked once, every one its own (the author: the first, symmetric zigzag tiers looked "stick-figure cut/paste
+    // cartoonish"): a slightly leaning, tapering trunk; whorls of uneven drooping branches from the bottom up, each with needles
+    // hanging under it and its upper edge catching the low sun from the left; narrow spruces, broad firs and the odd scraggly
+    // one with gaps and a broken top; needle texture; the far ones hazier (haze 0-1 toward the distance's blue-grey)
+    const HAZE = [34, 42, 58];
+    const pine = (ht, base, lit, haze = 0) => {
+      const kind = Math.random(), wr = kind < 0.45 ? rnd(0.24, 0.3) : kind < 0.85 ? rnd(0.32, 0.4) : rnd(0.28, 0.36);
+      const wd = Math.ceil(ht * wr * 1.3) + 4, hh = ht + 3, p = canvas(wd, hh), q = p.getContext("2d");
+      const tone = (k, a = 1) => `rgba(${base.map((v, i) => Math.round(Math.min(255, v * k) + (HAZE[i] - Math.min(255, v * k)) * haze)).join(",")},${a})`;
+      const lean = rnd(-0.05, 0.05), cx = (y) => wd / 2 + lean * (ht - y), sc = Math.max(1, ht / 70);
+      const scraggly = kind >= 0.85, broken = scraggly && Math.random() < 0.5, top = broken ? ht * rnd(0.07, 0.16) : ht * 0.05, bot = ht * rnd(0.82, 0.9);
+      q.fillStyle = `rgba(${Math.round(16 + 14 * haze)},${Math.round(11 + 20 * haze)},${Math.round(8 + 30 * haze)},1)`; // the trunk
+      q.beginPath(); q.moveTo(cx(hh) - 0.6 - ht * 0.012, hh); q.lineTo(cx(top) - 0.35, top); q.lineTo(cx(top) + 0.35, top); q.lineTo(cx(hh) + 0.6 + ht * 0.012, hh); q.fill();
+      if (!broken) { q.fillStyle = tone(0.9); q.fillRect(cx(0) - 0.5, 0, 1, top + 2); } // the leader
+      const ys = []; for (let y = top; y < bot; y += rnd(1.4, 3) * sc) ys.push(y);
+      for (let n = ys.length - 1; n >= 0; n--) {
+        const y = ys[n], f = (y - top) / (bot - top), hwMax = wd / 2 - 2;
+        let hw = hwMax * (0.07 + 0.93 * Math.pow(f, kind < 0.45 ? 0.95 : 0.78)) * rnd(0.7, 1.12);
+        if (scraggly && Math.random() < 0.14) hw *= rnd(0.25, 0.5); // (gaps)
+        const c0 = cx(y), thick = Math.max(1, (0.8 + f * 2.2) * sc);
+        for (const side of Math.random() < 0.5 ? [-1, 1] : [1, -1]) {
+          const sw = hw * rnd(0.75, 1.1), droop = sw * rnd(0.22, 0.5), tx = c0 + side * sw, ty = y + droop;
+          q.fillStyle = tone(rnd(0.75, 1.05));
+          q.beginPath(); q.moveTo(c0, y - thick * 0.6);
+          q.quadraticCurveTo(c0 + side * sw * 0.55, y - thick * 0.5, tx, ty);
+          q.quadraticCurveTo(c0 + side * sw * 0.5, y + thick + droop * 0.45, c0, y + thick * 1.2); q.fill();
+          q.strokeStyle = tone(0.62); q.lineWidth = 0.8; q.beginPath(); // needles hanging under it
+          for (let k = 0, nk = Math.ceil(sw / 1.6); k < nk; k++) { const u = rnd(0.15, 1), bx = c0 + side * sw * u, by = y + droop * u * u + thick * 0.4; q.moveTo(bx, by); q.lineTo(bx + side * rnd(0, 0.8), by + rnd(0.8, 2.2) * sc); }
+          q.stroke();
+          if (lit) { // its upper edge in the sun, mostly on the left
+            q.strokeStyle = lit.replace(/[\d.]+\)$/, (m) => `${parseFloat(m) * (side < 0 ? 1 : 0.3) * (1 - haze * 0.6)})`); q.lineWidth = 0.7;
+            q.beginPath(); q.moveTo(c0 + side * sw * 0.25, y - thick * 0.45); q.quadraticCurveTo(c0 + side * sw * 0.6, y - thick * 0.35 + droop * 0.2, tx, ty); q.stroke();
+          }
+        }
+      }
+      q.globalCompositeOperation = "source-atop";
+      for (let i = 0, ni = wd * hh * 0.18; i < ni; i++) { q.fillStyle = Math.random() < 0.6 ? "rgba(0,0,0,0.22)" : "rgba(140,150,100,0.07)"; q.fillRect(Math.floor(rnd(0, wd)), Math.floor(rnd(0, hh)), 1, 1); } // needle texture
+      const side = q.createLinearGradient(0, 0, wd, 0); // sun on the left, shade on the right
+      side.addColorStop(0, lit ? lit.replace(/[\d.]+\)$/, (m) => `${parseFloat(m) * 0.6})`) : "rgba(0,0,0,0)"); side.addColorStop(0.5, "rgba(0,0,0,0)"); side.addColorStop(1, "rgba(0,0,0,0.3)");
+      q.fillStyle = side; q.fillRect(0, 0, wd, hh);
+      return p;
+    };
+    // the far scene, baked: sky, peaks, two hazy ridges, the far treeline
+    // (the sky on its own, the land (peaks, ridges, treeline) over it with nothing above the ridges, so the clouds go between
+    // them whole: the land used to be drawn with the sky in it below a line, cutting every cloud off straight along it)
+    const skyC = canvas(W, H), back = canvas(W, H), b = back.getContext("2d");
+    { const sc = skyC.getContext("2d"), sky = sc.createLinearGradient(0, oy, 0, HZ);
+      sky.addColorStop(0, "#0f1a30"); sky.addColorStop(0.45, "#2c3350"); sky.addColorStop(1, "#56443a");
+      sc.fillStyle = sky; sc.fillRect(0, 0, W, H);
+      const far = ridge(oy + 66, 30, rnd(0, 6)), mid = ridge(oy + 98, 16, rnd(0, 6)), near = ridge(oy + 118, 9, rnd(0, 6));
+      b.fillStyle = "#1e263a"; b.beginPath(); b.moveTo(0, H); for (let px = 0; px <= W; px += 2) b.lineTo(px, far(px)); b.lineTo(W, H); b.fill();
+      b.save(); b.clip(); // snow on the high peaks, catching the low sun on their left faces
+      for (let px = 0; px <= W; px += 1) { const top = far(px); if (top < oy + 50) { const d = oy + 50 - top; b.fillStyle = `rgba(200,195,210,${Math.min(0.3, d / 40)})`; b.fillRect(px, top, 1, Math.min(7, d * 0.4) + 1); } } // (only the highest peaks)
+      b.restore();
+      const haze = b.createLinearGradient(0, oy + 60, 0, HZ); haze.addColorStop(0, "rgba(90,80,90,0)"); haze.addColorStop(1, "rgba(90,78,70,0.35)");
+      b.fillStyle = haze; b.fillRect(0, oy + 40, W, HZ - oy - 40);
+      b.fillStyle = "#172030"; b.beginPath(); b.moveTo(0, H); for (let px = 0; px <= W; px += 2) b.lineTo(px, mid(px)); b.lineTo(W, H); b.fill();
+      b.fillStyle = "#121c22"; b.beginPath(); b.moveTo(0, H); for (let px = 0; px <= W; px += 2) b.lineTo(px, near(px)); b.lineTo(W, H); b.fill();
+      // tiny pines along the ridges, then the far treeline round the meadow
+      for (let px = rnd(0, 4); px < W; px += rnd(2.5, 6)) { const t = pine(Math.round(rnd(6, 11)), [12, 22, 24], null, 0.45); b.drawImage(t, px - t.width / 2, near(px) - t.height + 3); }
+      for (let px = rnd(0, 4); px < W; px += rnd(3, 9)) { const t = pine(Math.round(rnd(13, 28)), Math.random() < 0.5 ? [12, 24, 16] : [14, 28, 18], "rgba(150,130,70,0.3)", 0.22); b.drawImage(t, px - t.width / 2, HZ - t.height + 4 + rnd(-2, 2)); }
+    }
+    // the river (the author, 2026-12-02: "a lazy river coursing through the scene"; then "no pointy river": it narrowed to a
+    // point at the far end): it comes in from one side, out of the trees partway across the meadow, already a fair width,
+    // swings across in a lazy S and flows out along the bottom, widest nearest us. A curve (cubic), its width by its depth,
+    // foreshortened across the ground (so where it runs sideways it's a band, not a wall)
+    const RB = oy + 288, sd = Math.random() < 0.5 ? -1 : 1, bph = rnd(0, 6); // (it comes in from the left, -1, or the right)
+    // out along the bottom within 70 px of the game's middle (the author: not always the middle; then right across the window,
+    // which looked bad far off to the side, so back nearer the middle); the curve ends just under the bottom, so where it
+    // crosses the bottom is where it was sent
+    const R3 = [ox + 112 + rnd(-70, 70), Math.max(H, RB) + 12];
+    const sameSide = sd * (R3[0] - W / 2) > 0; // (it comes out on the side it came in from: no swinging all the way across first, or it doubles back in a hairpin)
+    const R0 = [sd < 0 ? -40 : W + 40, HZ + rnd(16, 26)], R1 = [ox + 112 - sd * (sameSide ? rnd(-20, 15) : rnd(10, 55)), HZ + rnd(22, 34)];
+    const R2 = [R3[0] + rnd(-10, 10), HZ + rnd(85, 115)]; // (right above where it comes out: it flows straight toward us at the bottom; a slanting end left a wedge of grass where the water should run on, the author)
+    const bez = (u, k) => { const v = 1 - u; return v * v * v * R0[k] + 3 * v * v * u * R1[k] + 3 * v * u * u * R2[k] + u * u * u * R3[k]; };
+    const depth = (y) => Math.max(0, (y - HZ) / (RB - HZ));
+    const RIV = []; // samples along it: centre, unit normal (foreshortened), half its width
+    for (let i = 0; i <= 400; i++) {
+      const u = i / 400, cx0 = bez(u, 0), cy0 = bez(u, 1), tx = bez(Math.min(1, u + 0.002), 0) - bez(Math.max(0, u - 0.002), 0), ty = bez(Math.min(1, u + 0.002), 1) - bez(Math.max(0, u - 0.002), 1);
+      const tl = Math.hypot(tx, ty) || 1, f = depth(cy0), hw = (16 + 100 * Math.pow(f, 1.1)) / 2, squash = 0.3 + 0.55 * Math.min(1, f);
+      const nx = -ty / tl, ny = (tx / tl) * squash, bank = 2 + 8 * Math.min(1.2, f);
+      // its banks' widths, each side its own and wandering along it; where it runs sideways the far bank's slope shows more than the near one's
+      const wob = (ph) => 0.5 + 0.9 * (0.5 + 0.5 * Math.sin(i * 0.05 + ph)) * (0.75 + 0.25 * Math.sin(i * 0.19 + ph * 2));
+      const far = (side) => (ny * side < 0 ? 1 + 0.8 * Math.abs(tx / tl) : 1 - 0.35 * Math.abs(tx / tl));
+      RIV.push({ x: cx0, y: cy0, nx, ny, hw, f, bankR: bank * wob(bph) * far(1), bankL: bank * wob(bph + 2.7) * far(-1) });
+    }
+    const bankOf = (r, side) => (side > 0 ? r.bankR : r.bankL);
+    const edgeAt = (r, side, extra = 0) => [r.x + r.nx * (r.hw + extra) * side, r.y + r.ny * (r.hw + extra) * side];
+    // where it is, as a mask (game pixels), for the grass, reeds, trees and the bunny
+    const mask = new Uint8Array(W * H);
+    { const mc = canvas(W, H), m = mc.getContext("2d"); m.beginPath();
+      RIV.forEach((r, i) => { const [ex, ey] = edgeAt(r, 1, bankOf(r, 1) * 0.5); if (i) m.lineTo(ex, ey); else m.moveTo(ex, ey); });
+      for (let i = RIV.length - 1; i >= 0; i--) { const [ex, ey] = edgeAt(RIV[i], -1, bankOf(RIV[i], -1) * 0.5); m.lineTo(ex, ey); }
+      m.closePath(); m.fillStyle = "#fff"; m.fill();
+      const d = m.getImageData(0, 0, W, H).data; for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 100 ? 1 : 0; }
+    const wet = (px, py) => { const ix = Math.round(px), iy = Math.round(py); return ix >= 0 && iy >= 0 && ix < W && iy < H && mask[iy * W + ix] === 1; };
+    const inRiver = (px, py, pad = 0) => { if (wet(px, py)) return true; for (const [dx, dy] of [[pad, 0], [-pad, 0], [0, pad * 0.6], [0, -pad * 0.6]]) if (pad && wet(px + dx, py + dy)) return true; return false; };
+    // flower beds (the author, 2026-12-02: "the ground looks a little too green without much variety"): drifts of wildflowers,
+    // each mostly one kind, squashed by distance, kept out of the river; their colours steer clear of the dots' peach-pink
+    const BEDS = [["170,130,230", 1], ["235,200,80", 1], ["235,235,220", 0.8], ["120,150,240", 0.9], ["205,105,200", 0.8], ["240,140,60", 0.6]]; // lupine, buttercup, daisy, bluebell, fireweed, poppy
+    const beds = [];
+    // only beside the game's picture, never behind the maze (the author: they looked like its dots): so only a wide window in the
+    // plain look has any. offMaze(x, r): all of x-r..x+r clear of it
+    const offMaze = (fx, r = 0) => fx + r < ox - 2 || fx - r > ox + 226;
+    for (let n = Math.round(11 * A), tries = 0; beds.length < n && tries < n * 20; tries++) {
+      const y = HZ + 10 + Math.pow(Math.random(), 0.85) * (H - HZ - 14), near = (y - HZ) / (H - HZ), bx = rnd(0, W), rx = (10 + 42 * near) * rnd(0.6, 1.4);
+      if (inRiver(bx, y, rx * 0.5) || !offMaze(bx, rx * 1.15)) continue;
+      let k = 0, r = Math.random() * BEDS.reduce((a, bd) => a + bd[1], 0); while ((r -= BEDS[k][1]) > 0) k++;
+      beds.push({ x: bx, y, rx, ry: rx * (0.22 + 0.25 * near), col: BEDS[k][0], alt: BEDS[(k + 1 + Math.floor(rnd(0, BEDS.length - 1))) % BEDS.length][0], near });
+    }
+    // and far off, near the treeline (the author: "that bare area way back there needs a little life"): small, dense drifts, also
+    // only beside the maze
+    for (let n = Math.round(14 * W / 224), tries = 0, made = 0; made < n && tries < n * 20; tries++) {
+      const y = HZ + rnd(4, 34), near = (y - HZ) / (H - HZ), bx = rnd(0, W), rx = rnd(5, 15);
+      if (inRiver(bx, y, rx * 0.6) || !offMaze(bx, rx * 1.15)) continue;
+      const bd = BEDS[Math.floor(rnd(0, BEDS.length))];
+      beds.push({ x: bx, y, rx, ry: rx * rnd(0.18, 0.28), col: bd[0], alt: BEDS[Math.floor(rnd(0, BEDS.length))][0], near }); made++;
+    }
+    // the meadow's ground, baked: green going darker toward us, a little mottling
+    const ground = canvas(W, H), gd = ground.getContext("2d");
+    { const gg = gd.createLinearGradient(0, HZ, 0, H); gg.addColorStop(0, "#22341a"); gg.addColorStop(0.35, "#142816"); gg.addColorStop(1, "#08150a");
+      gd.fillStyle = gg; gd.fillRect(0, HZ, W, H - HZ);
+      const blob = (bx, by, rx, ry, col) => { gd.save(); gd.translate(bx, by); gd.scale(1, ry / rx); const gr = gd.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, "0)")); gd.fillStyle = gr; gd.fillRect(-rx, -rx, rx * 2, rx * 2); gd.restore(); };
+      for (let i = 0, n = 46 * A; i < n; i++) { // its tone, here sunnier and yellower, there darker and lusher
+        const y = rnd(HZ + 4, H), near = (y - HZ) / (H - HZ), rx = (14 + 60 * near) * rnd(0.6, 1.5);
+        blob(rnd(0, W), y, rx, rx * (0.25 + 0.25 * near), Math.random() < 0.5 ? `rgba(96,112,36,${rnd(0.06, 0.13)})` : `rgba(0,14,4,${rnd(0.1, 0.2)})`);
+      }
+      for (const bd of beds) blob(bd.x, bd.y, bd.rx * 1.1, bd.ry * 1.1, `rgba(${bd.col},0.07)`); // (a beds' colour, faintly, on the ground under it)
+      for (let i = 0; i < 900 * A; i++) { const yy = rnd(HZ, H); gd.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(80,110,50,0.08)"; gd.fillRect(rnd(0, W), yy, rnd(1, 3), 1); }
+      // the river (the author: "less cartoon"): one smooth outline, so its edges are soft; damp, muddy banks blurring into the
+      // grass; the water mirroring the sky (the warm dusk low down far off, the deeper blue overhead near us), the banks' dark
+      // reflections in along its edges (a sheen down the middle read as a stripe: the author)
+      const outline = (k = 0) => { gd.beginPath(); RIV.forEach((r, i) => { const [ex, ey] = edgeAt(r, 1, bankOf(r, 1) * k); if (i) gd.lineTo(ex, ey); else gd.moveTo(ex, ey); }); for (let i = RIV.length - 1; i >= 0; i--) { const [ex, ey] = edgeAt(RIV[i], -1, bankOf(RIV[i], -1) * k); gd.lineTo(ex, ey); } gd.closePath(); };
+      gd.lineJoin = "round";
+      // its banks (the author: "a bit of a bank, so it's not just a stark transition between grass and water"): a strip of
+      // earth, soft where it meets the grass, drier on top, darker and wet toward the water, pebbles and stones in it
+      outline(1.25); gd.fillStyle = "rgba(34,30,20,0.35)"; gd.fill(); // (the grass going thin and earthy at its edge)
+      const earth = gd.createLinearGradient(0, HZ, 0, RB); earth.addColorStop(0, "#3a3328"); earth.addColorStop(1, "#2c2418");
+      outline(1); gd.fillStyle = earth; gd.fill();
+      outline(0.45); gd.fillStyle = "rgba(14,11,7,0.35)"; gd.fill(); // (damp lower down)
+      for (let i = 0, n = 1400 * W / 224; i < n; i++) { // its pebbles and grit, lighter on top
+        const r = RIV[Math.floor(rnd(0, RIV.length))], k = rnd(0, 1), sdd = Math.random() < 0.5 ? -1 : 1, [ex, ey] = edgeAt(r, sdd, bankOf(r, sdd) * k);
+        if (ey < HZ || ey > H) continue;
+        gd.fillStyle = Math.random() < 0.55 ? `rgba(${90 + k * 40},${82 + k * 34},${66 + k * 24},${0.25 + k * 0.2})` : "rgba(10,8,5,0.35)";
+        const z = r.f > 0.6 && Math.random() < 0.25 ? 2 : 1; gd.fillRect(Math.round(ex), Math.round(ey), z, z === 2 && Math.random() < 0.5 ? 1 : z);
+      }
+      for (let i = 0, n = 26 * W / 224; i < n; i++) { // and a few stones at the water's edge
+        const r = RIV[Math.floor(rnd(0, RIV.length))], sdd = Math.random() < 0.5 ? -1 : 1, [ex, ey] = edgeAt(r, sdd, bankOf(r, sdd) * rnd(0.05, 0.6)), sz = Math.max(1, Math.round(1 + r.f * 3 * Math.random()));
+        if (ey < HZ || ey > H) continue;
+        const sx = Math.round(ex), y = Math.round(ey);
+        gd.fillStyle = "rgba(64,62,58,0.85)"; gd.fillRect(sx, y - sz + 1, sz + 1, sz); gd.fillStyle = "rgba(130,120,104,0.45)"; gd.fillRect(sx, y - sz + 1, Math.max(1, sz - 1), 1); gd.fillStyle = "rgba(0,0,0,0.3)"; gd.fillRect(sx, y + 1, sz + 1, 1);
+      }
+      for (const [lw, a] of [[2.5, 0.3], [1.2, 0.45]]) { outline(); gd.strokeStyle = `rgba(14,10,6,${a})`; gd.lineWidth = lw; gd.stroke(); } // the wet line at the water
+      const sky2 = gd.createLinearGradient(0, HZ, 0, RB); // (a mirror: the horizon's colour far off, the sky overhead nearer)
+      sky2.addColorStop(0, "#5e5054"); sky2.addColorStop(0.2, "#45445a"); sky2.addColorStop(0.55, "#283450"); sky2.addColorStop(1, "#142036");
+      outline(); gd.fillStyle = sky2; gd.fill();
+      gd.save(); outline(); gd.clip();
+      for (const [lw, a] of [[16, 0.16], [9, 0.22], [4, 0.3]]) { outline(); gd.strokeStyle = `rgba(6,10,8,${a})`; gd.lineWidth = lw; gd.stroke(); } // the banks' reflections
+      gd.restore();
+    }
+    // its ripples, drifting lazily downstream (quicker as it comes nearer), glinting where a sunbeam crosses
+    const FLOW = 2; // how quick the water runs (the author: "a little quicker"; 1 was the first, lazier pace)
+    const ripple = (anywhere) => ({ g: anywhere ? Math.random() * 0.999 : 0, u: rnd(-0.36, 0.36), len: rnd(0.6, 1.4), p: rnd(0, 7), warm: Math.random() < 0.5 });
+    const ripples = Array.from({ length: Math.round(110 * Math.max(1, H / 288)) }, () => ripple(true));
+    // clouds: soft, slow, baked once each
+    const cloud = () => { const cw = Math.round(rnd(40, 80)), ch = Math.round(cw * 0.35), k = canvas(cw, Math.ceil(ch * 1.3)), q = k.getContext("2d"); // (room for its puffs: a canvas their own height cut them off flat)
+      for (let i = 0; i < 7; i++) { const cx = rnd(cw * 0.15, cw * 0.85), cy = rnd(ch * 0.45, ch * 0.7), r = rnd(ch * 0.25, ch * 0.5), gr = q.createRadialGradient(cx, cy, 0, cx, cy, r);
+        gr.addColorStop(0, "rgba(150,130,140,0.22)"); gr.addColorStop(1, "rgba(150,130,140,0)"); q.fillStyle = gr; q.fillRect(0, 0, cw, ch * 1.3); }
+      return k; };
+    const clouds = Array.from({ length: Math.max(3, Math.round(3 * W / 224)) }, () => ({ img: cloud(), x: rnd(-40, W), y: rnd(oy + 8, oy + 60), v: rnd(1.2, 2.4) }));
+    // the pines in front, round the clearing: big and dark, swaying a little
+    const trees = [];
+    const TREE_COLS = [[8, 22, 12], [10, 26, 15], [12, 24, 13], [7, 19, 13], [11, 22, 10]];
+    for (let px = rnd(-6, 4); px < W + 10; px += Math.random() < 0.15 ? rnd(16, 26) : rnd(5, 14)) { // (in clumps, with gaps)
+      if (px > CL && px < CR) continue;
+      const edge = Math.min(Math.abs(px - CL), Math.abs(px - CR)), ht = Math.round(Math.min(160, 40 + edge * 0.9 + rnd(-10, 40)));
+      const y = HZ + 6 + Math.min(32, edge * 0.25) + rnd(0, 10);
+      if (inRiver(px, y, 4)) continue; // (none standing in the river: it comes out from between them)
+      trees.push({ img: pine(ht, TREE_COLS[Math.floor(rnd(0, TREE_COLS.length))], "rgba(170,135,70,0.32)", Math.max(0, 0.2 - (y - HZ) / 200)), x: px + rnd(-2, 2), y, p: rnd(0, 7) });
+    }
+    trees.sort((a, bb) => a.y - bb.y);
+    // the grass: blades from the far edge to the bottom, farther ones shorter and hazier; some carry a flower
+    const FLOWERS = ["200,170,230", "235,215,120", "235,235,225", "230,150,170", "150,170,240"];
+    const blades = Array.from({ length: Math.round(650 * A) }, () => {
+      const y = HZ + 3 + Math.pow(Math.random(), 0.8) * (H - HZ), near = (y - HZ) / (H - HZ);
+      const g0 = 38 + near * 22, flower = Math.random() < 0.035 ? FLOWERS[Math.floor(rnd(0, FLOWERS.length))] : null; // (dropped below if it's behind the maze)
+      let bx = rnd(-4, W + 4); for (let k = 0; k < 6 && inRiver(bx, y, 0.5); k++) bx = rnd(-4, W + 4); // (no grass in the river)
+      return { x: bx, y, h: (4 + near * 22) * rnd(0.6, 1.2), lean: rnd(-0.25, 0.25), flower,
+        col: `rgba(${Math.round(g0 * 0.55)},${Math.round(g0 * 1.2)},${Math.round(g0 * 0.45)},${0.4 + near * 0.3})` };
+    }).filter((bl) => !inRiver(bl.x, bl.y, 0.5));
+    for (const bl of blades) if (bl.flower && !offMaze(bl.x, 2)) bl.flower = null; // (no flowers among the dots)
+    for (let i = 0, n = Math.round(160 * A); i < n; i++) { // the grass creeping onto the banks' outer edge, in tufts
+      const r = RIV[Math.floor(rnd(0, RIV.length))], sdd = Math.random() < 0.5 ? -1 : 1, [ex, y] = edgeAt(r, sdd, bankOf(r, sdd) * rnd(0.55, 1.1)), near = Math.max(0, (y - HZ) / (H - HZ)), g0 = 38 + near * 22;
+      if (y < HZ + 3 || y > H + 3 || ex < -4 || ex > W + 4) continue;
+      for (let k = 0, nk = Math.floor(rnd(2, 5)); k < nk; k++) blades.push({ x: ex + rnd(-1.5, 1.5), y: y + rnd(-0.5, 0.5), h: (3 + near * 14) * rnd(0.5, 1), lean: rnd(-0.3, 0.3),
+        col: `rgba(${Math.round(g0 * 0.6)},${Math.round(g0 * 1.15)},${Math.round(g0 * 0.45)},${0.45 + near * 0.3})` });
+    }
+    for (let i = 0, n = Math.round(60 * A); i < n; i++) { // reeds along the banks, some with a cattail
+      const r = RIV[Math.floor(rnd(0, RIV.length))], sdd = Math.random() < 0.5 ? -1 : 1, [ex, y] = edgeAt(r, sdd, bankOf(r, sdd) * rnd(0.3, 1.3)), near = Math.max(0, (y - HZ) / (H - HZ)), g0 = 34 + near * 18;
+      if (y < HZ + 4 || y > H + 4 || ex < -4 || ex > W + 4) continue;
+      blades.push({ x: ex, y, h: (6 + near * 28) * rnd(0.7, 1.2), lean: rnd(-0.15, 0.15), cattail: Math.random() < 0.35,
+        col: `rgba(${Math.round(g0 * 0.75)},${Math.round(g0 * 1.1)},${Math.round(g0 * 0.4)},${0.5 + near * 0.3})` });
+    }
+    for (const bd of beds) { // the flowers in the beds: thick in the middle, thinning out to the edges, the odd one of another kind
+      for (let i = 0, n = Math.min(260, Math.round(bd.rx * bd.ry * 0.9)); i < n; i++) {
+        const a = rnd(0, Math.PI * 2), d = Math.min(1, Math.abs((Math.random() + Math.random() + Math.random() - 1.5) / 1.5) * 1.15), fx = bd.x + Math.cos(a) * bd.rx * d, fy = bd.y + Math.sin(a) * bd.ry * d;
+        if (inRiver(fx, fy, 1) || !offMaze(fx, 1)) continue;
+        const near = Math.max(0, (fy - HZ) / (H - HZ));
+        blades.push({ x: fx, y: fy, h: (2 + near * 11) * rnd(0.6, 1.2), lean: rnd(-0.2, 0.2), bed: true, flower: Math.random() < 0.88 ? bd.col : bd.alt,
+          col: `rgba(${Math.round(20 + near * 12)},${Math.round(48 + near * 22)},${Math.round(18 + near * 8)},${0.5 + near * 0.3})` });
+      }
+    }
+    // nothing stands up across the water: a blade rooted on the near bank (where the river runs sideways, just under it) is
+    // only as tall as the room it has before the water, and a pixel or two over (the author: tall grass in the foreground stood
+    // up over the river as if growing in it); reeds may lean out a little further
+    for (const bl of blades) for (let d = 1; d <= bl.h; d++) if (wet(bl.x, bl.y - d)) { bl.h = Math.min(bl.h, d + (bl.cattail !== undefined ? 4 : 1.5)); break; }
+    blades.sort((a, bb) => a.y - bb.y);
+    const scene = blades.map((bl) => ({ y: bl.y, bl })).concat(trees.map((tr) => ({ y: tr.y, tr }))).sort((a, bb) => a.y - bb.y);
+    const wind = (px, t) => 0.55 * Math.sin(px * 0.028 - t * 0.9) + 0.45 * Math.sin(px * 0.009 - t * 0.37) + 0.2; // (gusts rolling left to right)
+    // the sun's beams, slanting down from the upper left through the trees
+    const NB = Math.max(4, Math.round(4 * W / 224)), beams = Array.from({ length: NB }, (_, i) => ({ x: (i + rnd(0.2, 0.8)) * W / NB - (H - oy) * 0.3, w: rnd(10, 26), p: rnd(0, 7), sp: rnd(0.12, 0.25) }));
+    const motes = Array.from({ length: Math.round(45 * A) }, () => ({ x: rnd(0, W), y: rnd(oy + 40, H), v: rnd(0.8, 2.5), p: rnd(0, 7), a: rnd(0.25, 0.6) }));
+    let fly = null, nextFly = rnd(6, 14), flock = null, nextFlock = rnd(15, 35);
+    // the wildlife: on the ground (deer, a bunny, a fox: drawn far to near in among the grass) and in the air (songbirds, a hawk)
+    const critters = [];
+    let nextHerd = rnd(6, 18), nextBunny = rnd(4, 10), nextFox = rnd(30, 60), nextSong = rnd(3, 8), hawk = null, nextHawk = rnd(15, 35);
+    const px4 = (f, bx, by) => (dx, dy, w, h) => x.fillRect(f > 0 ? bx + dx : bx - dx - w + 1, by + dy, w, h); // (pixels, mirrored for the way it faces)
+    const spawn = (t) => {
+      if ((nextHerd -= t) <= 0) { // deer: one to three out of the trees, now and then a spotted fawn among them
+        nextHerd = rnd(40, 80);
+        const ltr = Math.random() < 0.5, dir = ltr ? 1 : -1, home = ltr ? CL - 4 : CR + 4, n = 1 + (Math.random() < 0.6 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0);
+        for (let i = 0; i < n; i++) critters.push({ kind: "deer", fawn: i > 0 && Math.random() < 0.45, x: home - dir * (8 + i * rnd(7, 12)), y: HZ + 5 + rnd(0, 6), dir, exit: home - dir * 10,
+          state: "out", walk: rnd(18, 48) + i * 8, stops: Math.floor(rnd(1, 3)), t: rnd(0, 5) });
+      }
+      if ((nextBunny -= t) <= 0) { // a bunny from the trees at one side, hopping out into the grass
+        nextBunny = rnd(18, 35);
+        const ltr = Math.random() < 0.5; let y = HZ + rnd(26, Math.min(150, H - HZ - 8)), bx = ltr ? CL - rnd(0, 20) : CR + rnd(0, 20);
+        for (let k = 0; k < 8 && inRiver(bx, y, 4); k++) y = HZ + rnd(26, Math.min(150, H - HZ - 8));
+        critters.push({ kind: "bunny", x: bx, y, dir: ltr ? 1 : -1, state: "sit", timer: rnd(0.3, 1), hop: 0, hops: Math.floor(rnd(10, 24)), t: 0 });
+      }
+      if ((nextFox -= t) <= 0) { const ltr = Math.random() < 0.5; nextFox = rnd(60, 110); critters.push({ kind: "fox", x: ltr ? -10 : W + 10, y: HZ + rnd(9, 22), dir: ltr ? 1 : -1, state: "trot", timer: 0, sniffs: 2, t: 0 }); }
+      if ((nextSong -= t) <= 0) { const ltr = Math.random() < 0.5; nextSong = rnd(5, 12); critters.push({ kind: "song", air: true, x: ltr ? -4 : W + 4, y: HZ + rnd(8, 70), dir: ltr ? 1 : -1, v: rnd(34, 48), p: rnd(0, 7), t: 0 }); }
+    };
+    const stepCritter = (c, dt) => { // false: it's gone
+      c.t += dt;
+      if (c.kind === "deer") {
+        const sp = c.fawn ? 4.2 : 3.5;
+        if (c.state === "out") { c.x += c.dir * sp * dt; if ((c.walk -= sp * dt) <= 0) { c.state = "graze"; c.graze = rnd(4, 10); } }
+        else if (c.state === "graze") { if ((c.graze -= dt) <= 0) { if (c.stops-- > 0) { c.state = "out"; c.walk = rnd(5, 15); } else { c.state = "back"; c.dir = -c.dir; } } }
+        else { c.x += c.dir * sp * dt; if (c.dir > 0 ? c.x >= c.exit : c.x <= c.exit) return false; }
+      } else if (c.kind === "bunny") {
+        if (c.state === "hop") {
+          c.hop += dt / 0.32; c.x += c.dir * 7 * dt / 0.32;
+          if (c.hop >= 1) { c.hop = 0; c.hops -= 1; c.state = "sit"; c.timer = c.hops > 0 ? rnd(0.2, 1.2) : 0.1; }
+        } else if ((c.timer -= dt) <= 0) {
+          const r = Math.random();
+          if (c.hops > 0 && r < 0.12) { c.state = "nibble"; c.timer = rnd(1.5, 4); }
+          else if (c.hops > 0 && r < 0.2) { c.state = "up"; c.timer = rnd(1, 2.5); }
+          else {
+            if (c.hops > 0 && Math.random() < 0.1) c.dir = -c.dir;
+            if (inRiver(c.x + c.dir * 9, c.y, 3)) c.dir = -c.dir; // (no swimming)
+            c.state = "hop"; c.hop = 0; c.y = Math.max(HZ + 20, Math.min(H - 6, c.y + rnd(-1.5, 1.5)));
+          }
+        }
+        if (c.x < -12 || c.x > W + 12) return false;
+      } else if (c.kind === "fox") {
+        if (c.state === "trot") { c.x += c.dir * 10 * dt; if (c.sniffs > 0 && Math.random() < dt * 0.1) { c.state = "sniff"; c.timer = rnd(1.5, 3); c.sniffs -= 1; } }
+        else if ((c.timer -= dt) <= 0) c.state = "trot";
+        if (c.x < -14 || c.x > W + 14) return false;
+      } else if (c.kind === "song") { c.x += c.dir * c.v * dt; if (c.x < -8 || c.x > W + 8) return false; }
+      return true;
+    };
+    const drawCritter = (c) => {
+      const bx = Math.round(c.x), by = Math.round(c.y), f = c.dir, p = px4(f, bx, by);
+      if (c.kind === "deer") {
+        const s = c.state === "graze" ? 0 : Math.round(Math.sin(c.t * (c.fawn ? 8 : 6))), down = c.state === "graze" && Math.sin(c.t * 0.7) > -0.6; // (head down to graze, up now and then to look about)
+        if (c.fawn) {
+          x.fillStyle = "rgba(132,90,52,0.95)"; p(-3, -5, 6, 2); p(-2 + s, -3, 1, 3); p(-1 - s, -3, 1, 3); p(1 - s, -3, 1, 3); p(2 + s, -3, 1, 3);
+          if (down) p(3, -4, 2, 2); else { p(3, -7, 1, 3); p(3, -8, 2, 2); p(3, -9, 1, 1); }
+          x.fillStyle = "rgba(220,200,165,0.7)"; p(-2, -5, 1, 1); p(0, -4, 1, 1); p(1, -5, 1, 1); // its spots
+        } else {
+          x.fillStyle = "rgba(112,76,44,0.95)"; p(-4, -6, 9, 3); p(-3 + s, -3, 1, 3); p(-2 - s, -3, 1, 3); p(3 - s, -3, 1, 3); p(4 + s, -3, 1, 3);
+          if (down) { p(5, -5, 2, 2); p(6, -3, 2, 2); } else { p(4, -9, 2, 4); p(5, -10, 3, 2); p(4, -12, 1, 2); } // neck, head, an ear
+          x.fillStyle = "rgba(230,222,205,0.75)"; p(-5, -6, 1, 1); // the white of its tail
+        }
+      } else if (c.kind === "bunny") {
+        const lift = c.state === "hop" ? Math.round(Math.sin(Math.PI * c.hop) * 3) : 0, q = px4(f, bx, by - lift), twitch = Math.sin(c.t * 3) > 0.92;
+        x.fillStyle = "rgba(118,100,80,0.97)";
+        if (c.state === "up") { q(-1, -6, 3, 6); q(0, -8, 2, 2); q(0, -11, 1, 3); q(1, twitch ? -9 : -10, 1, 2); }
+        else if (c.state === "hop") { q(-4, -3, 7, 2); q(-3, -4, 3, 1); q(3, -4, 2, 2); q(1, -6, 1, 2); q(2, -5, 1, 1); }
+        else if (c.state === "nibble") { q(-3, -3, 5, 3); q(-3, -4, 3, 1); q(2, -3, 2, 2); q(1, -6, 1, 3); q(2, twitch ? -5 : -6, 1, 2); }
+        else { q(-3, -3, 5, 3); q(-3, -4, 3, 1); q(2, -5, 2, 2); q(2, -8, 1, 3); q(3, twitch ? -6 : -7, 1, 2); }
+        x.fillStyle = "rgba(225,220,210,0.7)"; if (c.state === "up") q(-2, -1, 1, 1); else q(-4, -3, 1, 1); // its cottontail
+      } else if (c.kind === "fox") {
+        const s = c.state === "trot" ? Math.round(Math.sin(c.t * 9)) : 0;
+        x.fillStyle = "rgba(30,18,12,0.9)"; p(-3 + s, -3, 1, 3); p(-2 - s, -3, 1, 3); p(2 - s, -3, 1, 3); p(3 + s, -3, 1, 3); // legs
+        x.fillStyle = "rgba(160,80,34,0.95)"; p(-4, -5, 8, 2); p(-7, -5, 3, 1); p(-8, -4, 2, 1); // body, brush
+        if (c.state === "sniff") { p(4, -4, 2, 2); p(6, -3, 1, 1); p(4, -5, 1, 1); } else { p(4, -7, 2, 2); p(6, -6, 1, 1); p(4, -8, 1, 1); p(5, -8, 1, 1); } // head, snout, ears
+        x.fillStyle = "rgba(215,205,195,0.7)"; p(-9, -4, 1, 1); // the white tip of its brush
+      } else if (c.kind === "song") { // bobbing as it flies: a few beats, then wings tucked
+        const ph = Math.sin(c.t * 10.5 + c.p), yy = Math.round(c.y + ph * 2.5), q = px4(f, bx, yy);
+        x.fillStyle = "rgba(120,86,56,0.95)"; q(0, 0, 2, 1); q(2, -1, 1, 1); x.fillStyle = "rgba(190,110,70,0.9)"; q(1, 0, 1, 1); x.fillStyle = "rgba(120,86,56,0.95)"; // (a robin-ish brown, its breast warm)
+        if (ph > 0 && Math.sin(c.t * 30) > 0) { q(0, -1, 1, 1); q(-1, -2, 1, 1); } else q(-1, 0, 1, 1);
+      }
+    };
+    // the sun's beams shift lazily back and forth (the author, 2026-12-02): the whole set drifts (two slow waves, a minute or
+    // so each), leans a little more and less, and each beam fades in and out on its own slow breath
+    const beamShift = (t) => ({ dx: Math.sin(t * 0.07) * 22 + Math.sin(t * 0.031 + 1.3) * 12, slope: 0.55 + 0.1 * Math.sin(t * 0.043 + 0.7) });
+    const beamX = (bm, sh, t) => bm.x + sh.dx + Math.sin(t * bm.sp * 0.5 + bm.p) * 5;
+    const inBeam = (px, py, t) => { const sh = beamShift(t); for (const bm of beams) { const cx = beamX(bm, sh, t) + (py - oy) * sh.slope; if (Math.abs(px - cx) < bm.w / 2) return 1; } return 0; };
+    return { canvas: c, paint(t, dt) {
+      x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+      x.drawImage(skyC, 0, 0); // (the sky; the clouds drift over it, the land over them)
+      for (const k of clouds) {
+        k.x += k.v * dt; if (k.x > W + 10) { k.x = -k.img.width - rnd(0, 40); k.y = rnd(oy + 8, oy + 60); }
+        x.drawImage(k.img, Math.round(k.x), Math.round(k.y));
+      }
+      x.drawImage(back, 0, 0);
+      // birds: a loose few, flapping their way across the sky
+      if ((nextFlock -= dt) <= 0 && !flock) { const ltr = Math.random() < 0.5; flock = { x: ltr ? -20 : W + 20, y: rnd(oy + 20, oy + 70), dir: ltr ? 1 : -1, birds: Array.from({ length: Math.floor(rnd(3, 7)) }, (_, i) => ({ dx: -i * rnd(5, 9), dy: (i % 2 ? 1 : -1) * i * rnd(1.5, 3), p: rnd(0, 7) })) }; }
+      if (flock) {
+        flock.x += flock.dir * 14 * dt;
+        if (flock.x < -80 || flock.x > W + 80) { flock = null; nextFlock = rnd(25, 50); } else {
+          x.strokeStyle = "rgba(12,10,16,0.9)"; x.lineWidth = 1;
+          for (const bd of flock.birds) {
+            const bx = flock.x + bd.dx * flock.dir, by = flock.y + bd.dy + Math.sin(t * 0.8 + bd.p) * 2, wg = Math.sin(t * 7 + bd.p) * 1.6;
+            x.beginPath(); x.moveTo(bx - 3.5, by - wg); x.lineTo(bx, by); x.lineTo(bx + 3.5, by - wg); x.stroke();
+          }
+        }
+      }
+      // a hawk, now and then, circling slowly high over the clearing as it drifts across
+      if ((nextHawk -= dt) <= 0 && !hawk) { const ltr = Math.random() < 0.5; hawk = { cx: ltr ? -40 : W + 40, cy: oy + rnd(28, 55), r: rnd(18, 30), dir: ltr ? 1 : -1, ang: rnd(0, 7) }; }
+      if (hawk) {
+        hawk.cx += hawk.dir * 3.2 * dt; hawk.ang += dt * Math.PI * 2 / 13;
+        if (hawk.cx < -hawk.r - 50 || hawk.cx > W + hawk.r + 50) { hawk = null; nextHawk = rnd(70, 140); } else {
+          const hx = hawk.cx + Math.cos(hawk.ang) * hawk.r, hy = hawk.cy + Math.sin(hawk.ang) * hawk.r * 0.3, tilt = Math.sin(hawk.ang) * 1.2;
+          x.strokeStyle = "rgba(24,18,20,0.75)"; x.lineWidth = 1; x.beginPath(); x.moveTo(hx - 4.5, hy - 1 - tilt); x.lineTo(hx - 1.5, hy - 0.3); x.lineTo(hx, hy); x.lineTo(hx + 1.5, hy - 0.3); x.lineTo(hx + 4.5, hy - 1 + tilt); x.stroke();
+        }
+      }
+      // the meadow
+      x.drawImage(ground, 0, 0);
+      // the river's ripples
+      for (const r of ripples) {
+        const s0 = RIV[Math.floor(r.g * (RIV.length - 1))];
+        r.g += dt * FLOW * (0.004 + 0.009 * Math.min(1, s0.f)); if (r.g >= 1) Object.assign(r, ripple(false));
+        const rv = RIV[Math.floor(r.g * (RIV.length - 1))], wob = r.u + Math.sin(t * 0.8 + r.p) * 0.04, px = rv.x + rv.nx * rv.hw * 2 * wob, y = rv.y + rv.ny * rv.hw * 2 * wob;
+        if (y < HZ || y > H + 2) continue;
+        const L = Math.max(1.5, rv.hw * 0.44 * r.len * (0.4 + 0.6 * Math.abs(rv.nx)));
+        const a = (0.05 + 0.1 * Math.sin(t * 1.1 + r.p) ** 2) * (1 + 1.8 * inBeam(px, y, t)), col = r.warm ? "235,205,165" : "150,175,215";
+        const st = x.createLinearGradient(px - L / 2, 0, px + L / 2, 0); st.addColorStop(0, `rgba(${col},0)`); st.addColorStop(0.5, `rgba(${col},${a})`); st.addColorStop(1, `rgba(${col},0)`);
+        x.fillStyle = st; x.fillRect(px - L / 2, Math.round(y), L, rv.hw > 20 && r.len > 1.1 ? 2 : 1);
+      }
+      // the wildlife: new arrivals, everyone moves, and the ground ones go in among the grass by their depth
+      spawn(dt);
+      for (let i = critters.length - 1; i >= 0; i--) if (!stepCritter(critters[i], dt)) critters.splice(i, 1);
+      const onGround = critters.filter((cr) => !cr.air).sort((a, bb) => a.y - bb.y);
+      // the grass and the pines, far to near (the grass in front of a tree's foot hides it), all leaning with the wind
+      x.lineCap = "round";
+      let gi = 0;
+      for (const it of scene) {
+        while (gi < onGround.length && onGround[gi].y <= it.y) drawCritter(onGround[gi++]);
+        const bl = it.bl;
+        if (bl) {
+          const sw = (wind(bl.x, t) * 0.6 + bl.lean) * bl.h * 0.45, tx = bl.x + sw, ty = bl.y - bl.h;
+          x.strokeStyle = bl.col; x.lineWidth = bl.h > 16 ? 1.3 : 1; x.beginPath(); x.moveTo(bl.x, bl.y); x.quadraticCurveTo(bl.x + sw * 0.2, bl.y - bl.h * 0.6, tx, ty); x.stroke();
+          if (bl.cattail) { x.fillStyle = "rgba(60,38,22,0.85)"; x.fillRect(Math.round(tx - 0.5), Math.round(ty), 1, Math.max(2, Math.round(bl.h * 0.15))); }
+          if (bl.flower) {
+            const near = (bl.y - HZ) / (H - HZ);
+            x.fillStyle = `rgba(${bl.flower},${bl.bed ? 0.26 + 0.24 * near : 0.18 + 0.2 * near})`; /* (soft, and clustered in beds: never mistaken for dots) */
+            const fs = bl.bed ? (near > 0.45 ? 2 : 1) : bl.h > 14 ? 2 : 1; x.fillRect(Math.round(tx - fs / 2), Math.round(ty - fs / 2), fs, fs);
+          }
+        } else {
+          const tr = it.tr, sk = Math.sin(t * 0.45 + tr.p) * 0.015 + wind(tr.x, t) * 0.01;
+          x.fillStyle = "rgba(0,0,0,0.22)"; x.beginPath(); x.ellipse(tr.x + 3, tr.y, tr.img.width * 0.45, 2.5, 0, 0, Math.PI * 2); x.fill(); // its shade at its foot
+          x.save(); x.translate(tr.x, tr.y); x.transform(1, 0, -sk, 1, 0, 0); x.drawImage(tr.img, -tr.img.width / 2, -tr.img.height + 1); x.restore();
+        }
+      }
+      while (gi < onGround.length) drawCritter(onGround[gi++]);
+      for (const cr of critters) if (cr.air) drawCritter(cr);
+      // the low sun through the trees: warm beams slanting down, breathing
+      x.globalCompositeOperation = "lighter";
+      const sh = beamShift(t);
+      for (const bm of beams) {
+        const a = Math.max(0.006, 0.033 + 0.025 * Math.sin(t * bm.sp * 0.6 + bm.p)), sx = beamX(bm, sh, t);
+        const gr = x.createLinearGradient(0, oy, 0, H); gr.addColorStop(0, `rgba(255,205,130,${a})`); gr.addColorStop(0.7, `rgba(255,205,130,${a * 0.4})`); gr.addColorStop(1, "rgba(255,205,130,0)");
+        x.save(); x.translate(sx, oy); x.transform(1, 0, sh.slope, 1, 0, 0); x.fillStyle = gr; x.fillRect(-bm.w / 2, 0, bm.w, H - oy); x.restore();
+      }
+      const glow = x.createRadialGradient(ox - 20, oy + 10, 10, ox - 20, oy + 10, 260);
+      glow.addColorStop(0, "rgba(255,190,110,0.12)"); glow.addColorStop(1, "rgba(255,190,110,0)"); x.fillStyle = glow; x.fillRect(0, 0, W, H);
+      // pollen drifting, brighter where the sun catches it
+      for (const m of motes) {
+        m.y -= m.v * dt * 0.3; m.x += (1.2 + Math.sin(t * 0.6 + m.p) * 1.5) * dt * (0.6 + wind(m.x, t) * 0.4);
+        if (m.y < oy + 30) m.y = H; if (m.x > W) m.x -= W;
+        const lit = inBeam(m.x, m.y, t), a = m.a * (0.35 + 0.65 * lit) * (0.7 + 0.3 * Math.sin(t * 2 + m.p));
+        x.fillStyle = `rgba(255,230,160,${a})`; x.fillRect(Math.floor(m.x), Math.floor(m.y), 1, 1);
+      }
+      x.globalCompositeOperation = "source-over";
+      // a butterfly now and then, fluttering across the clearing
+      if ((nextFly -= dt) <= 0 && !fly) { const ltr = Math.random() < 0.5; fly = { x: ltr ? -6 : W + 6, y: rnd(HZ + 10, H - 30), dir: ltr ? 1 : -1, p: rnd(0, 7), col: ["235,225,170", "230,200,230", "200,220,240", "240,190,120"][Math.floor(rnd(0, 4))] }; }
+      if (fly) {
+        fly.x += fly.dir * (9 + 4 * Math.sin(t * 1.3 + fly.p)) * dt; fly.y += Math.sin(t * 2.1 + fly.p) * 10 * dt;
+        if (fly.x < -10 || fly.x > W + 10) { fly = null; nextFly = rnd(12, 25); } else {
+          const open = Math.sin(t * 16 + fly.p) > 0, fx = Math.round(fly.x), fy = Math.round(fly.y);
+          x.fillStyle = `rgba(${fly.col},0.75)`;
+          if (open) { x.fillRect(fx - 2, fy - 1, 2, 2); x.fillRect(fx + 1, fy - 1, 2, 2); } else { x.fillRect(fx - 1, fy - 2, 1, 2); x.fillRect(fx + 1, fy - 2, 1, 2); }
+          x.fillStyle = "rgba(30,25,20,0.8)"; x.fillRect(fx, fy - 1, 1, 2);
+        }
+      }
+    } };
+  }
+
+  const MAKERS = { space, ocean, meadow, bar };
+  root.BoozeLiving = { NAMES: Object.keys(MAKERS), create: (name, w, h) => MAKERS[name](w, h), WIDE: ["space", "ocean", "meadow"] };
 })(typeof self !== "undefined" ? self : this);

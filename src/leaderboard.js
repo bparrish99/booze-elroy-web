@@ -5,7 +5,7 @@
  *  - scenes "nameEntry" (arcade letter grid, up to 16 characters) and "leaderboard" (top 10 for the current settings)
  *  - arenas: 24-hour boards with fixed settings (scenes "arenas" = list, "arena" = one arena; nameEntry names new ones).
  *    Playing an arena applies its settings (starting level 1) until the player leaves it; their own options come back.
- *  - PLAY 1P on the Leaderboards page borrows the board's settings the same way (own starting level), until the player
+ *  - PLAY on the Leaderboards page borrows the board's settings the same way (own starting level), until the player
  *    leaves the leaderboard; quitting or finishing that game comes back to the board.
  * Works offline: with no server (file://, network down) the boards simply stay empty and name entry is skipped.
  */
@@ -244,7 +244,7 @@
     }
     let arena = null; // the arena being viewed / played
     let ownConfig = null; // the player's own settings while an arena's (or a leaderboard's) are applied
-    let playingBoard = null; // the board key while its settings are borrowed from the Leaderboards page (PLAY 1P)
+    let playingBoard = null; // the board key while its settings are borrowed from the Leaderboards page (PLAY)
     let borrowHome = null; // the page a borrowed board's games come back to ("leaderboard" now for picks too)
     let fromPick = false; // the borrowed board is one of Pinback's Picks: its leaderboard's Back goes to the picks
     const arenaOpen = (a) => !!a && serverNow() < a.endsAt;
@@ -269,7 +269,7 @@
     const quitGameTo = () => (!ownConfig ? null : playingBoard ? borrowHome : "arena");
     // straight into a game (the title's "play" step only runs on the title scene, which would give the settings back)
     // (the coin drop after the switch: starting the game scene silences every sound, so played first it was cut off at once
-    // on these pages; the title's Play 1P waits a moment before switching, so it kept its coin: the author noticed)
+    // on these pages; the title's Play waits a moment before switching, so it kept its coin: the author noticed)
     function startGame() { g.autoplay = false; g.attract = false; core.setScene("game"); sfx("coindrop"); }
     function arenaHeader() {
       const b = arena && arenaBoards.get(arena.id), leader = b && b.entries[0];
@@ -299,7 +299,7 @@
       return boardList.p;
     }
 
-    // PLAY 1P plays the board on show (its settings borrowed for the game); Share Config only when the page can copy
+    // PLAY plays the board on show (its settings borrowed for the game); Share Config only when the page can copy
     // links (opts.share; it shares the board on show)
     // (Add Favorite: the author, 2026-11-15; sharing settings is a favorite's job now, so no Share Config here)
     const SHARE_X = 216, DEL_X = 206; // (where render.js draws a replay's share icon, and the author's delete X, game px)
@@ -342,7 +342,7 @@
       return true;
     };
     const lbMenu = Object.assign([
-      { text: "Play 1P", x: 10.5, y: 31, action() { applyBoard(leaderboard.key); startGame(); } },
+      { text: "Play", x: 12, y: 31, action() { applyBoard(leaderboard.key); startGame(); } },
       ...(opts.addFavorite ? [{ text: "Add Favorite", x: 8, y: 33, action() { opts.addFavorite(leaderboard.key); } }] : []),
       { text: "Back", x: 12, y: 35, action() { core.setScene(fromPick ? "picks" : "attract", true); } }, // (a pick's board: back to the picks)
     ], { selectedItem: 1 });
@@ -405,7 +405,7 @@
       keypressed(key) {
         const bk = this.key;
         if (watchKey(this, key, api, () => core.setScene("leaderboard", { key: bk }))) return;
-        if (key === "return" || key === "space") { const it = lbMenu[lbMenu.selectedItem - 1]; if (it.text !== "Play 1P") wakka(); it.action(); }
+        if (key === "return" || key === "space") { const it = lbMenu[lbMenu.selectedItem - 1]; if (it.text !== "Play") wakka(); it.action(); }
         else if (key === "left") this.flip(-1);
         else if (key === "right") this.flip(1);
         else if (key === "up") lbMove(-1);
@@ -540,7 +540,7 @@
       links: [],
       build() {
         const items = [];
-        if (arenaOpen(arena) && api) items.push({ text: "Play 1P", coin: true, x: 10.5, y: 30, action: () => this.play() });
+        if (arenaOpen(arena) && api) items.push({ text: "Play", coin: true, x: 12, y: 30, action: () => this.play() });
         if (opts.addFavorite) items.push({ text: "Add Favorite", x: 8, y: 31.5, action: () => opts.addFavorite(arena.board) });
         if (opts.shareArena) items.push({ text: "Share Arena", share: true, x: 8.5, y: 33, action: () => opts.shareArena(arena.id) });
         items.push({ text: "Back", x: 12, y: 34.5, action: () => this.back() });
@@ -616,7 +616,7 @@
       },
       gamepadpressed(button) { if (button === "b") core.setScene("attract", true); else menuPad(this, button); },
     };
-    // one favorite: its settings and that board's top 10 (drawn like the leaderboard page); Play 1P makes them the
+    // one favorite: its settings and that board's top 10 (drawn like the leaderboard page); Play makes them the
     // player's settings and starts a game; Create Arena makes an arena with them; Remove
     const favoriteScene = {
       name: "favorite",
@@ -634,7 +634,7 @@
         }
         this.fc = 0; this.highlight = null; this.message = null;
         load(this.fav.board, true);
-        const items = [{ text: "Play 1P", coin: true, x: 10.5, y: 30, action: () => this.play() }];
+        const items = [{ text: "Play", coin: true, x: 12, y: 30, action: () => this.play() }];
         // (it had Share, copying a ?cfg= link; the author, 2026-11-16: nobody shares settings, they make an arena for their friends)
         items.push({ text: "Create Arena", x: 8, y: 31.5, action: () => createArena("favorite", this.fav.board) });
         items.push({ text: "Remove", x: 11, y: 33, action: () => this.remove() });

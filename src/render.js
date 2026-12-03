@@ -359,9 +359,18 @@
     // frame on their own clock, which stands still while the game is paused; made the first time they're shown
     const living = {}, clock = { t: 0, last: 0 };
     let saucerQuiet = false; // (Elroids is on: no saucer in the space background)
+    // the plain look (CRT off), space and ocean (the author, 2026-12-01: "the entire screen, not just the vertical CRT area"):
+    // made as wide / tall as the window (main.js setWide, in game pixels), the game showing its middle 224x288 (cropX / cropY)
+    // and main.js painting the whole of it behind the game's canvas (wideBackground), so the two meet without a seam
+    let wideSize = null, wideShown = null;
+    const wideFor = (name) => wideSize && g.config.crtEffect === false && BoozeLiving.WIDE && BoozeLiving.WIDE.includes(name) ? wideSize : null;
     function livingBackground(name) {
       if (typeof BoozeLiving === "undefined" || !BoozeLiving.NAMES.includes(name)) return null;
-      const L = living[name] || (living[name] = Object.assign(BoozeLiving.create(name), { at: 0, t0: null }));
+      const ws = wideFor(name), size = ws ? ws.w + "x" + ws.h : "";
+      if (living[name] && living[name].size !== size) delete living[name]; // (a new window size or look: made afresh)
+      const L = living[name] || (living[name] = Object.assign(BoozeLiving.create(name, ws && ws.w, ws && ws.h), { at: 0, t0: null, size }));
+      L.canvas.cropX = (L.canvas.width - GW) / 2; L.canvas.cropY = (L.canvas.height - GH) / 2;
+      if (ws) wideShown = { canvas: L.canvas, at: drawCount, dim: 0 };
       L.canvas.living = true; // (the vector presenter re-uploads it every frame)
       L.drawn = drawCount; // (Elroids: its saucer is only clickable while it's on screen)
       if (L.quietSaucer && L.quiet !== saucerQuiet) { L.quiet = saucerQuiet; L.quietSaucer(saucerQuiet); } // (and stays away while Elroids plays)
@@ -373,13 +382,15 @@
       return L.canvas;
     }
     const backgroundOf = (name) => assets.backgrounds[name] || livingBackground(name);
+    // a background into the picture: a wide living one by its middle
+    const paintBg = (c, bg) => { if (bg.cropX) c.drawImage(bg, bg.cropX, bg.cropY, GW, GH, 0, 0, GW, GH); else c.drawImage(bg, 0, 0, GW, GH); };
     function drawBackground() {
       if (!g.currentBackground) g.currentBackground = g.config.background;
       const bg = backgroundOf(g.currentBackground);
       // (not in the picture in the vector look, where the beam would trace it and it would hide dim lines like maze style
       // 9's dark grey; there it's handed to the presenter instead as a backdrop behind the glass: R.backdrop)
       if (bg && g.config.crtEffect === "vector") backdrop = bg;
-      else if (bg) ctx.drawImage(bg, 0, 0, GW, GH);   // baked at 25% (tools/prep_assets.py), the pictures brightened at load (main.js brighter)
+      else if (bg) paintBg(ctx, bg);   // baked at 25% (tools/prep_assets.py), the pictures brightened at load (main.js brighter)
       if (raveOn()) { // darkstar: a wash of colour from the middle on every beat
         const rb = raveBeat(), hue = HUES[rb.bar % HUES.length];
         const w = ctx.createRadialGradient(GW / 2, GH / 2, 10, GW / 2, GH / 2, 200);
@@ -673,6 +684,7 @@
         const v = g.config.crtEffect ? 13 : 0;
         const k = lanternDark();
         ctx.fillStyle = `rgba(${v},${v},${v},${(1 - LANTERN_BG) * k})`; ctx.fillRect(0, 0, GW, 24); ctx.fillRect(0, 272, GW, GH - 272);
+        if (wideShown && wideShown.at === drawCount) wideShown.dim = (1 - LANTERN_BG) * k; // (and the window round the game the same)
       }
 
       if (g.mode === "playerUp") {
@@ -1247,7 +1259,7 @@
       const v = g.config.crtEffect && g.config.crtEffect !== "vector" ? 13 : 0; // (clearScreen's blank)
       dctx.fillStyle = `rgb(${v},${v},${v})`; dctx.fillRect(0, 0, GW, GH);
       const bg = backgroundOf(g.currentBackground);
-      if (bg && g.config.crtEffect !== "vector") { dctx.globalAlpha = LANTERN_BG; dctx.drawImage(bg, 0, 0, GW, GH); dctx.globalAlpha = 1; }
+      if (bg && g.config.crtEffect !== "vector") { dctx.globalAlpha = LANTERN_BG; paintBg(dctx, bg); dctx.globalAlpha = 1; }
       dctx.globalCompositeOperation = "destination-out";
       const glow = dctx.createRadialGradient(cx, cy, LANTERN_R - LANTERN_SOFT, cx, cy, LANTERN_R);
       // (a wide, gradual fade: the light starts dimming halfway out; the author wanted more fade than 2 tiles, not less)
@@ -1442,7 +1454,7 @@
       masking = g.config.crtEffect === "vector";
       clearScreen();
       const bg = livingBackground(bgName || "space"); // (each hidden game's own: space, or Last Call's bar)
-      if (bg && g.config.crtEffect === "vector") backdrop = bg; else if (bg) ctx.drawImage(bg, 0, 0, GW, GH);
+      if (bg && g.config.crtEffect === "vector") backdrop = bg; else if (bg) paintBg(ctx, bg);
       setColor(1, 1, 1);
       paint(ctx, print, core.formatScore, (pts, x, y) => { const i = GHOST_SCORES[pts]; if (i) drawSprite("spr16", i, Math.round(x) - 8, Math.round(y) - 8); }, miniGfx); // (the arcade's own ghost scores)
       setColor(1, 1, 1); ctx.globalAlpha = 1;
@@ -1476,7 +1488,10 @@
     };
     function saucer() { const L = living.space; return L && L.drawn === drawCount ? L.saucer() : null; }
     const quietSaucer = (q) => { saucerQuiet = !!q; };
-    return { screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    // the wide background drawn this frame (main.js paints it round the game's canvas), or null
+    const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
+    const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
+    return { wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }

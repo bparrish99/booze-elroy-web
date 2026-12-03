@@ -1,6 +1,6 @@
 // End-to-end: leaderboard replays (EXPERIMENTAL, 2026-11-18). A real game played in the browser, its score posted with its
 // replay, then the replay watched: it must end exactly as the game did (score, board, dots left, where Pac-Man was caught).
-// Started from the title (inside a game step) and from a leaderboard's Play 1P (from a key press), the second with Rewind.
+// Started from the title (inside a game step) and from a leaderboard's Play (from a key press), the second with Rewind.
 //   node tests/replay.e2e.mjs
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

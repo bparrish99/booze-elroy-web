@@ -39,19 +39,19 @@ try {
   await ev(() => { const real = performance.now.bind(performance); performance.now = () => real() + 122000; });
   check(await until("g.highScore === 5000 && g.highScoreName === 'PINBACK'"), "(board restored)");
   await ev(() => { performance.now = window.__realNow; });
-  check(await ev(() => window.__core.attractMenu.map((i) => i.text).join(",")) === "Play 1P,Arenas,Favorites,Options,Leaderboards", "main menu: Play 1P, Arenas, Favorites, Options, Leaderboards");
-  // Play 1P drops a coin (it lost the sound when "Play" became "Play 1P"; the author noticed, 2026-11-17)
+  check(await ev(() => window.__core.attractMenu.map((i) => i.text).join(",")) === "Play,Arenas,Favorites,Options,Leaderboards", "main menu: Play, Arenas, Favorites, Options, Leaderboards");
+  // Play drops a coin (it lost the sound when "Play" became "Play 1P", the author noticed, 2026-11-17; "Play" again since 2026-12-02)
   await ev(() => { const c = window.__core, snd = c.g.sounds.coindrop, play = snd.play.bind(snd); window.__coins = 0; snd.play = () => { window.__coins += 1; window.__coinScene = c.g.scene.name; return play(); };
-    c.attractMenu.selectedItem = c.attractMenu.findIndex((i) => i.text === "Play 1P") + 1; });
+    c.attractMenu.selectedItem = c.attractMenu.findIndex((i) => i.text === "Play") + 1; });
   await p.keyboard.press("Enter"); await p.waitForTimeout(150);
-  check(await ev(() => window.__coins) >= 1, "Play 1P plays the coin drop");
-  // and Play 1P on a leaderboard page too, still sounding once the game has started (the switch silences every sound)
+  check(await ev(() => window.__coins) >= 1, "Play plays the coin drop");
+  // and Play on a leaderboard page too, still sounding once the game has started (the switch silences every sound)
   await until("g.scene.name === 'game'", 5000); await p.keyboard.press("Escape"); await until("g.scene.name === 'attract'");
   await ev(() => { window.__coins = 0; window.__core.setScene("leaderboard"); }); await p.waitForTimeout(300);
   await p.keyboard.press("Enter"); await p.waitForTimeout(250);
-  check(await ev(() => window.__coins >= 1 && window.__coinScene === "game"), "a leaderboard's Play 1P: the coin drop, played once the game has started (so the switch doesn't cut it off)");
+  check(await ev(() => window.__coins >= 1 && window.__coinScene === "game"), "a leaderboard's Play: the coin drop, played once the game has started (so the switch doesn't cut it off)");
   await until("g.scene.name === 'game'", 5000); await p.keyboard.press("Escape"); await until("g.scene.name === 'attract'");
-  // the attract demo: Enter starts a real game (the author, 2026-11-15), like Play 1P; the demo's mute is undone
+  // the attract demo: Enter starts a real game (the author, 2026-11-15), like Play; the demo's mute is undone
   await ev(() => { const c = window.__core; c.g.attract = true; c.g.originalVolume = c.g.config.volume; c.g.config.volume = 0; c.setScene("game"); });
   await p.waitForTimeout(300);
   check(await g("g.scene.name === 'game' && g.attract"), "the demo is playing");
@@ -194,10 +194,10 @@ try {
   await p.keyboard.press("Escape");
   check(await g("g.scene.name === 'attract'"), "and Esc goes back to the title");
 
-  for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown"); // (Play 1P, Arena, Favorites, Options, Leaderboards)
+  for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown"); // (Play, Arena, Favorites, Options, Leaderboards)
   await p.keyboard.press("Enter");
   check(await until("g.scene.name === 'leaderboard' && g.scene.board().entries.length === 1"), "leaderboard page lists the board");
-  check(await ev(() => window.__core.g.scene.menu.map((i) => i.text).join(",")) === "Play 1P,Add Favorite,Back", "leaderboard page has Play 1P, Add Favorite and Back (sharing is on a favorite's page)");
+  check(await ev(() => window.__core.g.scene.menu.map((i) => i.text).join(",")) === "Play,Add Favorite,Back", "leaderboard page has Play, Add Favorite and Back (sharing is on a favorite's page)");
   await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await p.waitForTimeout(200);
   check(await g("g.scene.name === 'leaderboard' && g.toast && g.toast.text === 'log in to save favorites'"), "Add Favorite, logged out, says to log in");
   await p.keyboard.press("ArrowDown");
@@ -222,14 +222,14 @@ try {
   await p.keyboard.press("Escape");
   check(await until("g.scene.name === 'attract'"), "Esc returns to the title");
 
-  // PLAY 1P on the Leaderboards page: a game with the board's settings (own starting level), for that game only
+  // PLAY on the Leaderboards page: a game with the board's settings (own starting level), for that game only
   const MSPAC = "mspac.0.f.f.f.3.1.f.0.4.t.f.f";
   await ev(() => { const c = window.__core; c.g.config.startingLevel = 3; c.setScene("leaderboard"); });
   await p.keyboard.press("ArrowRight");
   check(await until(`g.scene.key === '${MSPAC}'`), "on the mspac board");
-  check(await ev(() => { const m = window.__core.g.scene.menu; return m[m.selectedItem - 1].text; }) === "Play 1P", "PLAY 1P is selected first");
+  check(await ev(() => { const m = window.__core.g.scene.menu; return m[m.selectedItem - 1].text; }) === "Play", "PLAY is selected first");
   await p.keyboard.press("Enter");
-  check(await until("g.scene.name === 'game' && g.mode === 'normal' && g.config.mazepack === 'mspac' && g.config.startingLevel === 3", 12000), "PLAY 1P: a game with that board's settings, own starting level");
+  check(await until("g.scene.name === 'game' && g.mode === 'normal' && g.config.mazepack === 'mspac' && g.config.startingLevel === 3", 12000), "PLAY: a game with that board's settings, own starting level");
   { // HIGH SCORE in the game: that board's top score, not the player's own settings' (the author, 2026-11-16)
     const top = await ev((k) => fetch("/api/scores?board=" + encodeURIComponent(k)).then((r) => r.json()).then((d) => d.entries[0].score), MSPAC);
     check(await until(`g.highScore === ${top}`, 5000), "HIGH SCORE in a borrowed game: the borrowed board's (" + top + ")");
@@ -239,7 +239,7 @@ try {
   check(await until(`g.scene.name === 'leaderboard' && g.scene.key === '${MSPAC}' && g.config.mazepack === 'mspac'`), "Esc mid-game: back on that board");
   check(await ev(() => { const s = JSON.parse(localStorage.getItem("booze-elroy-options") || "null"); return !s || s.mazepack !== "mspac"; }), "the borrowed settings are never saved");
   await p.keyboard.press("Enter");
-  check(await until("g.scene.name === 'game' && g.mode === 'normal'", 12000), "PLAY 1P again");
+  check(await until("g.scene.name === 'game' && g.mode === 'normal'", 12000), "PLAY again");
   await ev(() => { const c = window.__core; c.g.score = 0; c.mode.setMode("gameover"); });
   check(await until(`g.scene.name === 'leaderboard' && g.scene.key === '${MSPAC}'`, 12000), "a game over that doesn't place comes back to the board");
   await ev(() => { window.__core.g.scene.menu.selectedItem = 1; }); await p.keyboard.press("Enter");

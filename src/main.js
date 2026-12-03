@@ -461,13 +461,32 @@
       const cw = fullBezel ? Math.min(availW, Math.round(cssW * MARGIN)) : cssW, chh = fullBezel ? Math.min(availH, Math.round(cssH * MARGIN)) : cssH;
       const left = Math.round((availW - cw) / 2), top = Math.round((availH - chh) / 2);
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
-      canvas.style.position = fullBezel ? "absolute" : ""; canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
+      canvas.style.position = fullBezel ? "absolute" : "relative"; // (relative: above #bezel, which the plain look paints the window on) canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
       scr = { x: (cw - cssW) / 2, y: (chh - cssH) / 2, w: cssW, h: cssH };
       const W = Math.round(availW * dpr), H = Math.round(availH * dpr);
       const bg = P.resize(Math.round(cw * dpr), Math.round(chh * dpr), chh, { x: scr.x / cw, y: scr.y / chh, w: cssW / cw, h: cssH / chh },
         fullBezel ? { w: W, h: H, x: Math.round(left * dpr), y: Math.round(top * dpr) } : null);
       if (bg) { bezelCanvas.width = W; bezelCanvas.height = H; bezelCanvas.getContext("2d").putImageData(bg, 0, 0); }
       bezelCanvas.style.display = bg ? "block" : "none";
+      // the plain look: space and ocean fill the whole window (the author, 2026-12-01). The renderer makes them this many game
+      // pixels wide / tall (the 224x288 in the middle, an even margin each side) and paintWide puts the lot behind the canvas
+      wide = null;
+      if (core.g.config && core.g.config.crtEffect === false) {
+        const s = cssW / 224, ww = 224 + 2 * Math.ceil(Math.max(0, availW / s - 224) / 2 + 1), wh = 288 + 2 * Math.ceil(Math.max(0, availH / s - 288) / 2 + 1);
+        wide = { s, ww, wh, left: (availW - cssW) / 2, top: (availH - cssH) / 2, W, H, dpr };
+        R.setWide(ww, wh);
+      } else R.setWide(null);
+      wideOn = false;
+    }
+    let wide = null, wideOn = false;
+    function paintWide() {
+      const wb = wide && R.wideBackground();
+      if (!wb) { if (wideOn) { wideOn = false; bezelCanvas.style.display = "none"; } return; }
+      if (!wideOn) { wideOn = true; bezelCanvas.width = wide.W; bezelCanvas.height = wide.H; bezelCanvas.style.display = "block"; }
+      const c = bezelCanvas.getContext("2d"), k = wide.s * wide.dpr, cv = wb.canvas;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(cv, Math.round((wide.left - cv.cropX * wide.s) * wide.dpr), Math.round((wide.top - cv.cropY * wide.s) * wide.dpr), Math.round(cv.width * k), Math.round(cv.height * k));
+      if (wb.dim > 0) { c.fillStyle = `rgba(0,0,0,${wb.dim})`; c.fillRect(0, 0, wide.W, wide.H); } // (Lantern's dark, round the game too)
     }
     let fitQueued = false;
     window.addEventListener("resize", () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fit(); }); } });
@@ -938,7 +957,7 @@
         if (wantsFullBezel() !== fullBezel || (core.g.config && core.g.config.crtEffect) !== fitLook) fit();
         rave.duck(true, false);
         if (elNaming) R.draw(); else R.drawWith(EL.draw, curMini && curMini.background);
-        P.present();
+        P.present(); paintWide();
         escBtn.classList.add("on");
         requestAnimationFrame(frame); return;
       }
@@ -958,7 +977,7 @@
         rave.duck(g.scene.name === "mina" || /intermission/i.test(g.mode || "") || poppedOut || (real && !live), real);
       }
       core.g.ogOn = replay && replay.playing() ? !replay.neat() : ogOn; // (the header's "og" while the original game is on, render.js; a replay as recorded)
-      R.draw(); P.present();
+      R.draw(); P.present(); paintWide();
       if (fpsOn) {
         fpsFrames += 1;
         if (now - fpsAt >= 500) { if (fpsAt) fpsText = Math.round(fpsFrames * 1000 / (now - fpsAt)) + " fps"; fpsFrames = 0; fpsAt = now; }

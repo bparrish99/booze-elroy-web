@@ -54,7 +54,7 @@
   const exactSetOf = (l) => (l.ghostSpeed <= 0.75 ? 3 : l.ghostSpeed <= 0.85 ? 4 : l.pacSpeed >= 1 ? 5 : 6);
   const BACKGROUND_OPTIONS = ["none", "stars", "beach", "arcade", "forest", "city", "canyon", "clouds", "planets", "abstract",
     "wave1", "wave2", "lines", "retro", "tan", "aqua", "green", "blue", "purple", "pac1", "pac2", "pac3",
-    "space", "ocean"]; // (purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22)
+    "space", "ocean", "meadow"]; // (purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow, 2026-12-02)
   const SOUND_NAMES = ["thrust", "crash", "bonk", "ping", "reload", "opening", "wakka1", "wakka2", "fruit", "died", "scared", "ateGhost", "siren1", "siren2", "siren3",
     "siren4", "siren5", "dead", "extrapac", "coindrop", "phase", "intermission1"];
   const LOOPING = new Set(["scared", "siren1", "siren2", "siren3", "siren4", "siren5", "dead"]);
@@ -1556,7 +1556,7 @@
     const wakka = () => { if (g.wakka) { g.sounds.wakka2.play(); g.wakka = false; } else { g.sounds.wakka1.play(); g.wakka = true; } };
     const menus = {
       main: Object.assign([
-        { text: "Play 1P", x: 10, y: 25, action() { g.autoplay = false; mode.setMode("play"); } },
+        { text: "Play", x: 12, y: 25, action() { g.autoplay = false; mode.setMode("play"); } },
         { text: "Options", x: 10, y: 27, action() { setScene("options"); } },
         { text: "Credits", x: 10, y: 28, action() { setScene("credits"); } },
         { text: "Exit", x: 10, y: 29, action() { if (env.quit) env.quit(); } },
@@ -2542,10 +2542,10 @@
 
     // love.keypressed from main.lua
     // web edition (the author, 2026-11-15): in the attract demo, Enter / Space (a tap on touch) / gamepad A or Start starts
-    // a real game, as Play 1P does (it used to take Esc to the title, then Play 1P); Esc still goes to the title
+    // a real game, as Play does (it used to take Esc to the title, then Play); Esc still goes to the title
     function playFromDemo() {
       setScene("attract", true);
-      const it = attractMenu.find((i) => i.text === "Play 1P");
+      const it = attractMenu.find((i) => i.text === "Play");
       g.sounds.coindrop.stop(); g.sounds.coindrop.play();
       if (it) it.action();
     }
