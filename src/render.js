@@ -283,7 +283,36 @@
       c2.fillStyle = grad; c2.fillRect(0, 0, w, h);
       c2.globalCompositeOperation = "source-over";
     }
-    function drawRainbowMaze(cm, showMaze, fadeOn) {
+    // web edition: maze style "28" (config 101; the author, 2026-12-02, made for the Sun background): the standard walls in the
+    // sun's colours, swirling (arms of white, yellow, orange and deep red sweeping round a centre that wanders), the whole maze
+    // fading in and out between brilliance and total darkness on slow waves of unrelated lengths (no rhythm). Render only
+    const SOLAR = 101;
+    const SOLAR_STOPS = [[0, "#000"], [0.1, "#3a0600"], [0.2, "#b02a00"], [0.3, "#ff8a10"], [0.38, "#ffd84a"], [0.44, "#fffbe8"], [0.5, "#ffd84a"], [0.58, "#ff8a10"], [0.68, "#b02a00"], [0.8, "#3a0600"], [0.9, "#000"], [1, "#000"]];
+    function solarPaint(c2, w, h, t) {
+      c2.globalCompositeOperation = "source-atop";
+      const cx = w * (0.5 + 0.3 * Math.sin(t * 0.13) + 0.1 * Math.sin(t * 0.31 + 2)), cy = h * (0.5 + 0.3 * Math.sin(t * 0.17 + 1) + 0.1 * Math.sin(t * 0.27 + 4));
+      const turn = t * 0.35 + Math.sin(t * 0.21) * 1.2;
+      let grad;
+      if (c2.createConicGradient) {
+        grad = c2.createConicGradient(turn, cx, cy);
+        for (let arm = 0; arm < 2; arm++) for (const [o, col2] of SOLAR_STOPS) grad.addColorStop(Math.min(1, (arm + o) / 2), col2); // (two arms round)
+      } else { // (no conic gradients: a sweep across instead)
+        const dx = Math.cos(turn) * w, dy = Math.sin(turn) * h; grad = c2.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+        for (const [o, col2] of SOLAR_STOPS) grad.addColorStop(o, col2);
+      }
+      c2.fillStyle = grad; c2.fillRect(0, 0, w, h);
+      // a glow round the wandering centre, so the swirl burns hottest there
+      const r = Math.max(w, h) * 0.45, gl = c2.createRadialGradient(cx, cy, 0, cx, cy, r);
+      gl.addColorStop(0, "rgba(255,240,190,0.55)"); gl.addColorStop(0.5, "rgba(255,150,40,0.15)"); gl.addColorStop(1, "rgba(255,120,20,0)");
+      c2.fillStyle = gl; c2.fillRect(0, 0, w, h); // (source-atop: on the walls only; "lighter" lit the empty space round them too)
+      // and the whole maze fading between brilliance and total darkness, on unrelated waves (no rhythm)
+      const wv = (Math.sin(t * 0.29) + Math.sin(t * 0.47 + 1.9) + 0.6 * Math.sin(t * 0.83 + 3.3)) / 2.6, dark = Math.max(0, Math.min(0.9, 0.25 - 0.65 * wv)); // (darker less often and never quite black, the author)
+      if (dark > 0) { c2.fillStyle = `rgba(0,0,0,${dark})`; c2.fillRect(0, 0, w, h); }
+      const boost = Math.max(0, Math.min(1, (wv - 0.25) / 0.6)); // and brighter at its brightest (the author)
+      if (boost > 0) { c2.fillStyle = `rgba(255,245,215,${0.55 * boost})`; c2.fillRect(0, 0, w, h); }
+      c2.globalCompositeOperation = "source-over";
+    }
+    function drawRainbowMaze(cm, showMaze, fadeOn, paint = rainbowPaint) {
       const INDEXES = core.INDEXES, MAXC = core.MAX_COLORS, map = cm.map, s = sheets.spr8, ad = g.config.afterDark;
       const w = cm.w * TILE, h = (map.length + 3) * TILE;
       if (rainbowCanvas.width !== w || rainbowCanvas.height !== h) { rainbowCanvas.width = w; rainbowCanvas.height = h; rctx.imageSmoothingEnabled = false; }
@@ -303,18 +332,18 @@
         }
       }
       rctx.globalAlpha = 1;
-      rainbowPaint(rctx, w, h, performance.now() / 1000);
+      paint(rctx, w, h, performance.now() / 1000);
       ctx.globalAlpha = col[3];
       ctx.drawImage(rainbowCanvas, camX(), camY());
       ctx.globalAlpha = 1;
     }
     const swatch = document.createElement("canvas"); swatch.width = 8; swatch.height = 8;
     const sctx = swatch.getContext("2d");
-    function rainbowSwatch(x, y) { // style 1's swatch, rainbowed (the Options page)
+    function rainbowSwatch(x, y, paint = rainbowPaint) { // style 1's swatch, rainbowed (the Options page; style 28's too)
       const s = sheets.spr8, j = 2;
       sctx.clearRect(0, 0, 8, 8);
       sctx.drawImage(s.img, (j % s.cols) * 8, Math.floor(j / s.cols) * 8, 8, 8, 0, 0, 8, 8);
-      rainbowPaint(sctx, 24, 24, performance.now() / 1000);
+      paint(sctx, 24, 24, performance.now() / 1000);
       ctx.drawImage(swatch, x, y);
     }
     function drawMaze(cm, color) {
@@ -322,8 +351,8 @@
       const ad = g.config.afterDark;
       const showMaze = !T(ad) || ad === 2 || ad >= 4;
       const fadeOn = (ad === 4 || ad === 5) && g.mode !== "gameover"; // (Haunted / Blackout fade; Lantern, 6, doesn't)
-      const rainbow = color === RAINBOW;
-      if (rainbow) drawRainbowMaze(cm, showMaze, fadeOn); // (the decorations still go on top, below)
+      const rainbow = color === RAINBOW || color === SOLAR;
+      if (rainbow) drawRainbowMaze(cm, showMaze, fadeOn, color === SOLAR ? solarPaint : rainbowPaint); // (the decorations still go on top, below)
       color = rainbow ? 0 : (color || 1) - 1;
       const INDEXES = core.INDEXES, MAXC = core.MAX_COLORS, map = cm.map;
       for (let y = 0; y < map.length; y++) {
@@ -950,6 +979,7 @@
       drawMenu(core.optMenu, 18, 5, 1);
       const mc = g.config.mazeColor;
       if (mc === RAINBOW) rainbowSwatch(21 * TILE, 25 * TILE);
+      else if (mc === SOLAR) rainbowSwatch(21 * TILE, 25 * TILE, solarPaint);
       else if (mc > 0 && mc < 99) drawSpriteAtTile("spr8", mc + 2, 21, 25);
     }
 

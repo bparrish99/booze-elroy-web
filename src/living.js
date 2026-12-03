@@ -854,6 +854,169 @@
     } };
   }
 
-  const MAKERS = { space, ocean, meadow, bar };
-  root.BoozeLiving = { NAMES: Object.keys(MAKERS), create: (name, w, h) => MAKERS[name](w, h), WIDE: ["space", "ocean", "meadow"] };
+  // ---------------------------------------------------------------- sun
+  // the author, 2026-12-02: "a rather stark black background, a few stars bright enough to overcome the brilliant, shining,
+  // pulsing / flaming sun larger than the screen, so we just see a segment of it over on the left side". The sun's centre is
+  // off past the left edge (its limb about a quarter of the way across whatever shows: the window in the plain look); its
+  // surface churns (granulation drifting two ways; sunspots "read as melanomas": gone), white-hot ("full, insane brightness", the
+  // author: the sun in Sunshine), gold to orange only at the rim; flame tongues flicker all
+  // along the limb, prominences arch off it and writhe, the corona glows out into the black; it all breathes slowly. Kept
+  // bright but not blinding (the maze goes over it), and nothing flashes
+  function sun(w, h) {
+    const { W, H } = frame(w, h), A = (W * H) / (224 * 288), ox = (W - 224) / 2;
+    const c = canvas(W, H), x = c.getContext("2d");
+    // a second sun, not far off (the author): small and fierce, upper right, only where there's room beside the maze
+    const room = W - (ox + 224), twin = room >= 60 ? { x: ox + 224 + room * 0.55, y: Math.max(30, H * 0.17), r: 4 } : null;
+    const R = Math.max(W, H) * 1.15, CY = H * 0.3, CX = W * 0.27 - Math.sqrt(R * R - (H * 0.5 - CY) ** 2); // (higher than the middle, the author: not symmetrical; the limb 27% across at mid-height)
+    // the visible stretch of the limb: angles from the centre whose limb point is on the screen (with room for flames)
+    const aMax = Math.asin(Math.min(1, (H - CY + 60) / R)), aMin = -Math.asin(Math.min(1, (CY + 60) / R));
+    const noise = (a, t, s) => Math.sin(a * 23 + t * 1.7 + s) * 0.5 + Math.sin(a * 57 - t * 2.9 + s * 2) * 0.3 + Math.sin(a * 131 + t * 4.3 + s * 3) * 0.2;
+    // the surface's granulation, baked once: a tile of soft bright cells and dark lanes
+    const GT = 160, gran = canvas(GT, GT), gq = gran.getContext("2d");
+    for (let i = 0; i < 1100; i++) {
+      const gx = rnd(0, GT), gy = rnd(0, GT), r = rnd(1.5, 4), bright = Math.random() < 0.55;
+      for (const [ox2, oy2] of [[0, 0], [GT, 0], [-GT, 0], [0, GT], [0, -GT]]) { // (wrapped, so the tile repeats seamlessly)
+        const gr = gq.createRadialGradient(gx + ox2, gy + oy2, 0, gx + ox2, gy + oy2, r);
+        gr.addColorStop(0, bright ? "rgba(255,255,230,0.2)" : "rgba(230,110,20,0.12)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+        gq.fillStyle = gr; gq.fillRect(gx + ox2 - r, gy + oy2 - r, r * 2, r * 2);
+      }
+    }
+    const granPat = x.createPattern(gran, "repeat");
+    // the plasma, baked once: big boiling cells, orange lanes round white-hot hearts, drawn twice over the disc, drifting and
+    // swelling against each other (the author: "the whole thing moving, pumping out power"; it was still but for its edge)
+    const PT = 256, plasma = canvas(PT, PT), pq = plasma.getContext("2d");
+    for (let i = 0; i < 260; i++) {
+      const gx = rnd(0, PT), gy = rnd(0, PT), r = rnd(6, 22), hot = Math.random() < 0.5;
+      for (const [ox2, oy2] of [[0, 0], [PT, 0], [-PT, 0], [0, PT], [0, -PT], [PT, PT], [-PT, -PT], [PT, -PT], [-PT, PT]]) {
+        const gr = pq.createRadialGradient(gx + ox2, gy + oy2, 0, gx + ox2, gy + oy2, r);
+        if (hot) { gr.addColorStop(0, "rgba(255,240,190,0.5)"); gr.addColorStop(1, "rgba(255,220,150,0)"); }
+        else { gr.addColorStop(0, "rgba(255,150,40,0)"); gr.addColorStop(0.7, "rgba(255,130,30,0.18)"); gr.addColorStop(1, "rgba(255,130,30,0)"); }
+        pq.fillStyle = gr; pq.fillRect(gx + ox2 - r, gy + oy2 - r, r * 2, r * 2);
+      }
+    }
+    const plasmaPat = x.createPattern(plasma, "repeat");
+    // flares blooming on the face near the limb, and now and then an eruption
+    const flares = [], blasts = []; // (sparks streaming off it, a solar wind, were tried and removed: the author)
+    let lastT = null, nextFlare = 0.5, nextBlast = rnd(3, 6);
+    const randA = () => rnd(aMin * 0.9, aMax * 0.9), onScreen = (a) => { const yy = CY + Math.sin(a) * R; return yy > -10 && yy < H + 10; };
+    // prominences: loops off the limb, each with its own slow writhing
+    const proms = Array.from({ length: Math.max(2, Math.round(3 * H / 288)) }, () => ({ a: rnd(aMin * 0.85, aMax * 0.85), span: rnd(0.025, 0.07), hgt: rnd(18, 42), p: rnd(0, 7), sp: rnd(0.15, 0.3) }));
+    const stars = Array.from({ length: Math.round(16 * A) }, () => ({ x: rnd(W * 0.45, W), y: rnd(0, H), b: rnd(0.5, 1), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: Math.random() < 0.3,
+      tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))] }));
+    const limbAt = (a, r = R) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
+    return { canvas: c, paint(t) {
+      const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
+      // its power swelling and ebbing with no rhythm to it: waves of unrelated lengths added up, so it never repeats (a heartbeat
+      // every 2.4 s, with waves of light rolling out on each, was too clockwork: "it disturbs my SUN MADNESS", the author)
+      const sw = Math.sin(t * 0.37) + Math.sin(t * 0.61 + 1.3) + Math.sin(t * 1.03 + 4.1) + 0.5 * Math.sin(t * 1.71 + 2.2), surge = Math.max(0, sw) / 3.5;
+      const breath = 0.9 + 0.05 * Math.sin(t * 0.5) + 0.03 * Math.sin(t * 1.3 + 1) + 0.08 * surge;
+      // the living things: flares, eruptions
+      if ((nextFlare -= dt) <= 0) { nextFlare = rnd(0.4, 1.2); let a = randA(); for (let k = 0; k < 6 && !onScreen(a); k++) a = randA(); flares.push({ a, d: rnd(0.002, 0.03), s: rnd(10, 30), age: 0, life: rnd(2, 4.5) }); }
+      if ((nextBlast -= dt) <= 0) { nextBlast = rnd(5, 10); let a = randA(); for (let k = 0; k < 6 && !onScreen(a); k++) a = randA(); blasts.push({ a, age: 0, life: rnd(3.5, 5.5), sp: rnd(40, 70), size: rnd(14, 26) }); }
+      for (const f of flares) f.age += dt; for (const b2 of blasts) b2.age += dt;
+      for (const arr of [flares, blasts]) for (let k = arr.length - 1; k >= 0; k--) if (arr[k].age >= arr[k].life) arr.splice(k, 1);
+
+      x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+      x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
+      // the stars, few and bright, twinkling a little; the bigger ones with a soft cross
+      for (const s of stars) {
+        const k = s.b * (0.75 + 0.25 * Math.sin(t * s.tw + s.p)), fade = Math.min(1, (s.x - (W * 0.27)) / (W * 0.25)); // (lost in the glare nearer the sun)
+        if (fade <= 0) continue;
+        x.fillStyle = `rgba(${s.tint},${k * fade})`; x.fillRect(Math.floor(s.x), Math.floor(s.y), 1, 1);
+        if (s.big) { x.fillStyle = `rgba(${s.tint},${0.3 * k * fade})`; x.fillRect(Math.floor(s.x) - 1, Math.floor(s.y), 3, 1); x.fillRect(Math.floor(s.x), Math.floor(s.y) - 1, 1, 3); }
+      }
+      // the corona: a glow out into the black, breathing
+      x.globalCompositeOperation = "lighter";
+      if (twin) { // the second sun, a red one (the author): a hot core in its own glow, faint diffraction spikes fading out, pulsing out of step with the big one
+        // (25 px across with drawn rays was "three times too large, and too cartoonish": the author)
+        const { x: tx, y: ty, r } = twin, tb = 0.9 + 0.06 * Math.sin(t * 0.8 + 2) + 0.04 * Math.sin(t * 2.1);
+        let gr = x.createRadialGradient(tx, ty, 0, tx, ty, r * 9); gr.addColorStop(0, `rgba(255,170,130,${0.5 * tb})`); gr.addColorStop(0.12, `rgba(255,110,70,${0.24 * tb})`); gr.addColorStop(0.4, `rgba(220,60,40,${0.07 * tb})`); gr.addColorStop(1, "rgba(200,40,30,0)");
+        x.fillStyle = gr; x.fillRect(tx - r * 9, ty - r * 9, r * 18, r * 18);
+        for (let k = 0; k < 4; k++) { // (the spikes turning slowly round it, a turn every ~2 minutes; the author)
+          const ang = t * 0.05 + k * Math.PI / 4, dx = Math.cos(ang), dy = Math.sin(ang), L = k % 2 ? r * 3.5 : r * 7, Lk = L * (0.9 + 0.1 * Math.sin(t * 1.3 + k * 2));
+          gr = x.createLinearGradient(tx - dx * Lk, ty - dy * Lk, tx + dx * Lk, ty + dy * Lk);
+          gr.addColorStop(0, "rgba(255,140,100,0)"); gr.addColorStop(0.5, `rgba(255,190,160,${0.35 * tb})`); gr.addColorStop(1, "rgba(255,140,100,0)");
+          x.strokeStyle = gr; x.lineWidth = 1; x.beginPath(); x.moveTo(tx - dx * Lk, ty - dy * Lk); x.lineTo(tx + dx * Lk, ty + dy * Lk); x.stroke();
+        }
+        gr = x.createRadialGradient(tx, ty, 0, tx, ty, r * 1.4); gr.addColorStop(0, "rgba(255,235,220,1)"); gr.addColorStop(0.55, `rgba(255,170,130,${0.95 * tb})`); gr.addColorStop(1, "rgba(240,90,60,0)");
+        x.fillStyle = gr; x.fillRect(tx - r * 1.5, ty - r * 1.5, r * 3, r * 3);
+      }
+      { const gr = x.createRadialGradient(CX, CY, R * 0.995, CX, CY, R + 280 * breath); // the bloom pouring off it
+        gr.addColorStop(0, `rgba(255,245,215,${0.95 * breath})`); gr.addColorStop(0.04, `rgba(255,215,140,${0.7 * breath})`); gr.addColorStop(0.14, `rgba(255,160,70,${0.38 * breath})`);
+        gr.addColorStop(0.4, `rgba(255,110,35,${0.14 * breath})`); gr.addColorStop(1, "rgba(255,80,20,0)");
+        x.fillStyle = gr; x.fillRect(0, 0, W, H); }
+      for (let i = 0; i < 9; i++) { // light streaming out of it, turning very slowly
+        const a = aMin + (aMax - aMin) * ((i + 0.5) / 9) + Math.sin(t * 0.12 + i * 1.7) * 0.08, spread = 0.04 + 0.03 * Math.sin(t * 0.7 + i), k = (0.07 + 0.05 * Math.sin(t * 1.1 + i * 2.3)) * (1 + 0.8 * surge);
+        const gr = x.createRadialGradient(CX, CY, R, CX, CY, R + W * 1.1); gr.addColorStop(0, `rgba(255,220,160,${k * breath})`); gr.addColorStop(1, "rgba(255,200,140,0)");
+        x.fillStyle = gr; x.beginPath(); x.moveTo(CX, CY); x.arc(CX, CY, R + W * 1.1, a - spread, a + spread); x.closePath(); x.fill();
+      }
+      x.fillStyle = `rgba(255,200,150,${0.05 * breath + 0.03 * surge})`; x.fillRect(0, 0, W, H); // the glare over everything
+      // eruptions: a great blob of plasma thrown off the limb, swelling and fading as it goes
+      for (const b2 of blasts) {
+        const f = b2.age / b2.life, [bx2, by2] = limbAt(b2.a, R + b2.age * b2.sp), sz = b2.size * (1 + f * 2.5), al = Math.sin(Math.PI * Math.min(1, f * 1.4 + 0.05)) * (1 - f);
+        const gr = x.createRadialGradient(bx2, by2, 0, bx2, by2, sz);
+        gr.addColorStop(0, `rgba(255,250,220,${0.7 * al})`); gr.addColorStop(0.35, `rgba(255,170,70,${0.45 * al})`); gr.addColorStop(1, "rgba(255,90,20,0)");
+        x.fillStyle = gr; x.fillRect(bx2 - sz, by2 - sz, sz * 2, sz * 2);
+        const [lx, ly] = limbAt(b2.a, R); x.strokeStyle = `rgba(255,200,120,${0.35 * al})`; x.lineWidth = sz * 0.5; x.beginPath(); x.moveTo(lx, ly); x.lineTo(bx2, by2); x.stroke(); // (the stream behind it)
+      }
+      // prominences: glowing loops arching off the limb, writhing
+      x.lineCap = "round";
+      for (const pr of proms) {
+        // each slowly morphs (the author): its feet creep along the limb, it rises and sags, leans one way and the other, and its
+        // top swells into a bulge or pinches thin, on slow unrelated waves, so no two moments look alike
+        const m = t * pr.sp, wob = Math.sin(m * 0.8 + pr.p);
+        const ac = pr.a + 0.02 * Math.sin(m * 0.21 + pr.p * 2), span = pr.span * (0.75 + 0.35 * Math.sin(m * 0.33 + pr.p)), hh = pr.hgt * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(m * 0.27 + pr.p * 3)));
+        const lean = span * 0.9 * Math.sin(m * 0.19 + pr.p * 1.7), bulge = 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(m * 0.41 + pr.p * 2.3));
+        const a0 = ac - span, a1 = ac + span;
+        const [x0, y0] = limbAt(a0, R - 2), [x1, y1] = limbAt(a1, R - 2), [cx1, cy1] = limbAt(ac - span * bulge + lean, R + hh * (1.3 + 0.2 * wob)), [cx2, cy2] = limbAt(ac + span * bulge + lean, R + hh * (1.2 - 0.2 * wob));
+        x.strokeStyle = `rgba(255,170,80,${0.14 * breath})`; x.lineWidth = 14; x.beginPath(); x.moveTo(x0, y0); x.bezierCurveTo(cx1, cy1, cx2, cy2, x1, y1); x.stroke(); // its glow
+        for (let k = 0; k < 9; k++) { // its strands, twisting about each other
+          const ph = pr.p + k * 0.7, j1 = Math.sin(t * 0.5 + ph) * 6, j2 = Math.cos(t * 0.37 + ph * 1.3) * 6, f0 = Math.sin(ph * 2 + t * 0.2) * 2;
+          x.strokeStyle = k % 3 === 0 ? `rgba(255,250,220,${0.35 * breath})` : `rgba(255,${170 + k * 8},${80 + k * 6},${0.24 * breath})`; x.lineWidth = k % 3 === 0 ? 1.2 : 1.8;
+          x.beginPath(); x.moveTo(x0 + f0, y0 + f0); x.bezierCurveTo(cx1 + j1, cy1 + j2, cx2 - j2, cy2 + j1, x1 - f0, y1 + f0); x.stroke();
+        }
+      }
+      // flame tongues all along the limb, flickering
+      for (let a = aMin; a <= aMax; a += 0.0035) {
+        const n = noise(a, t * 1.6, 0), len = Math.max(0, (6 + 11 * n + 6 * Math.sin(a * 9 + t * 0.9)) * (1 + 0.5 * surge)), [bx, by] = limbAt(a, R - 3), [tx, ty] = limbAt(a + 0.002 * Math.sin(t * 2 + a * 40), R + len);
+        if (by < -20 || by > H + 20) continue;
+        x.strokeStyle = `rgba(255,${Math.round(150 + 50 * n)},60,${0.3 * breath})`; x.lineWidth = 3.4; x.beginPath(); x.moveTo(bx, by); x.lineTo(tx, ty); x.stroke();
+        const [mx, my] = limbAt(a, R + len * 0.45); x.strokeStyle = `rgba(255,${Math.round(235 + 20 * n)},190,${0.45 * breath})`; x.lineWidth = 1.6; x.beginPath(); x.moveTo(bx, by); x.lineTo(mx, my); x.stroke();
+      }
+      x.globalCompositeOperation = "source-over";
+      // the disc: darker and redder toward the limb, brighter inward
+      x.save(); x.beginPath(); x.arc(CX, CY, R, 0, Math.PI * 2); x.clip();
+      { const gr = x.createRadialGradient(CX, CY, R * 0.6, CX, CY, R);
+        const sh = (r, g2, b2) => `rgb(${Math.round(r * breath)},${Math.round(g2 * breath)},${Math.round(b2 * breath)})`;
+        gr.addColorStop(0, sh(250, 190, 80)); gr.addColorStop(0.8, sh(250, 180, 70)); gr.addColorStop(0.93, sh(245, 160, 55)); gr.addColorStop(0.985, sh(240, 130, 40)); gr.addColorStop(1, sh(230, 100, 30));
+        x.fillStyle = gr; x.fillRect(0, 0, W, H); }
+      x.globalCompositeOperation = "lighter";
+      // its boiling surface: the plasma twice, at different scales, flowing different ways, swelling and ebbing in turn
+      for (const [dx, dy, sc, a] of [[t * 2.2, -t * 1, 1.6, 0.5 + 0.06 * Math.sin(t * 0.23)], [-t * 1.5, t * 1.8 + 90, 1.1, 0.5 + 0.06 * Math.sin(t * 0.23 + Math.PI)]]) { // (toned down: it waved, the author)
+        x.save(); x.globalAlpha = Math.max(0, a); x.scale(sc, sc); x.translate((dx / sc) % PT, (dy / sc) % PT); x.fillStyle = plasmaPat; x.fillRect(-PT, -PT, W / sc + PT * 2, H / sc + PT * 2); x.restore();
+      }
+      x.globalCompositeOperation = "source-over";
+      // and the fine granulation over it, churning
+      for (const [dx, dy, a] of [[t * 5, t * 2, 0.8], [-t * 3.5, t * 4 + 50, 0.6]]) {
+        x.save(); x.globalAlpha = a; x.translate(dx % GT, dy % GT); x.fillStyle = granPat; x.fillRect(-GT, -GT, W + GT * 2, H + GT * 2); x.restore();
+      }
+      // flares blooming white-hot on the face
+      x.globalCompositeOperation = "lighter";
+      { const gr = x.createRadialGradient(CX, CY, R * 0.55, CX, CY, R); // the face's own brilliance, brightest toward the limb we see
+        gr.addColorStop(0, `rgba(255,220,140,${0.12 + 0.1 * surge})`); gr.addColorStop(0.85, `rgba(255,225,150,${0.2 + 0.12 * surge})`); gr.addColorStop(0.97, `rgba(255,240,200,${0.4 + 0.15 * surge})`); gr.addColorStop(1, `rgba(255,200,120,${0.25 + 0.1 * surge})`);
+        x.fillStyle = gr; x.fillRect(0, 0, W, H); }
+      for (const f of flares) {
+        const ph = f.age / f.life, al = Math.sin(Math.PI * ph) ** 1.5, [fx, fy] = limbAt(f.a, R * (1 - f.d)), sz = f.s * (0.6 + 0.6 * ph);
+        const gr = x.createRadialGradient(fx, fy, 0, fx, fy, sz); gr.addColorStop(0, `rgba(255,255,255,${0.6 * al})`); gr.addColorStop(0.4, `rgba(255,240,200,${0.3 * al})`); gr.addColorStop(1, "rgba(255,220,150,0)");
+        x.fillStyle = gr; x.fillRect(fx - sz, fy - sz, sz * 2, sz * 2);
+      }
+      x.globalCompositeOperation = "source-over";
+      // the limb itself: a deep red rim
+      { const gr = x.createRadialGradient(CX, CY, R - 6, CX, CY, R); gr.addColorStop(0, "rgba(255,120,30,0)"); gr.addColorStop(1, "rgba(255,120,30,0.35)"); x.fillStyle = gr; x.fillRect(0, 0, W, H); }
+      x.restore();
+    } };
+  }
+
+  const MAKERS = { space, ocean, meadow, sun, bar };
+  root.BoozeLiving = { NAMES: Object.keys(MAKERS), create: (name, w, h) => MAKERS[name](w, h), WIDE: ["space", "ocean", "meadow", "sun"] };
 })(typeof self !== "undefined" ? self : this);

@@ -54,7 +54,7 @@
   const exactSetOf = (l) => (l.ghostSpeed <= 0.75 ? 3 : l.ghostSpeed <= 0.85 ? 4 : l.pacSpeed >= 1 ? 5 : 6);
   const BACKGROUND_OPTIONS = ["none", "stars", "beach", "arcade", "forest", "city", "canyon", "clouds", "planets", "abstract",
     "wave1", "wave2", "lines", "retro", "tan", "aqua", "green", "blue", "purple", "pac1", "pac2", "pac3",
-    "space", "ocean", "meadow"]; // (purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow, 2026-12-02)
+    "space", "ocean", "meadow", "sun"]; // (purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow and sun, 2026-12-02)
   const SOUND_NAMES = ["thrust", "crash", "bonk", "ping", "reload", "opening", "wakka1", "wakka2", "fruit", "died", "scared", "ateGhost", "siren1", "siren2", "siren3",
     "siren4", "siren5", "dead", "extrapac", "coindrop", "phase", "intermission1"];
   const LOOPING = new Set(["scared", "siren1", "siren2", "siren3", "siren4", "siren5", "dead"]);
@@ -2432,7 +2432,8 @@
     const AV_KEYS = ["background", "mazeColor", "crtEffect", "volume", "musicVolume", "proMode"]; // the Audio/Video section
     // web edition: 100 = style "27": DARKSTAR, the author's rave (2026-11-17; src/rave.js, render.js; the living rainbow
     // maze, music and lights); 27 itself is the white flash at a board's end. Random never picks it
-    const MAZE_COLORS = [99].concat(range(1, 26), [100, 0]);
+    // 101 = style "28": the sun's colours swirling and fading to darkness, made for the Sun background (the author, 2026-12-02)
+    const MAZE_COLORS = [99].concat(range(1, 26), [100, 101, 0]);
     const optMenu = Object.assign([
       Object.assign(opt("mazepack", PACKS, PACK_TEXTS, (v) => { g.currentMaze = setCurrentMaze(v); }), { y: 4 }),
       Object.assign(opt("startingLevel", range(1, 21)), { y: 5 }),
@@ -2449,7 +2450,7 @@
       Object.assign(opt("scatterOption", [false, 1, 2, 3], ["Normal", "Random", "mspac", "Never"]), { y: 20 }),
       Object.assign(ON_OFF("freeGhost"), { y: 21 }),
       Object.assign(opt("background", bgNames, bgNames.map(cap), (v) => { g.currentBackground = v === "random" ? BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.length) - 1] : v; }), { y: 24 }),
-      Object.assign(opt("mazeColor", MAZE_COLORS, ["Default"].concat(range(1, 26), [27, "Random"])), { y: 25 }),
+      Object.assign(opt("mazeColor", MAZE_COLORS, ["Default"].concat(range(1, 26), [27, 28, "Random"])), { y: 25 }),
       Object.assign(ON_OFF("crtEffect"), { y: 26 }),
       Object.assign(opt("volume", range(0, 10), null, () => applyVolume()), { y: 27, x: 18 }),
       { text: "Reset Classic Pac-Man", sound: "phase", x: 6, y: 29, action() {
