@@ -227,9 +227,11 @@
       const sunPac = inGame && maze && g.chars && o === g.chars.pac && solarOn(); // the Sun style: Pac-Man shimmering in sunlight, a brief afterimage behind him
       if (sx % 1 || sy % 1) ctx.imageSmoothingEnabled = true;
       if (sunPac && !angle) sunAfterimage(o, s, frameIndex - 1);
-      if (sunPac && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && !angle) { blit(s, frameIndex - 1, camX() + x, camY() + y + 24, 0, 8, 8); sunBody(s, frameIndex - 1, camX() + x, camY() + y + 24, styleClock()); }
+      const shimmering = sunPac && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && !angle; // (his own sunlight: not lit again below)
+      if (shimmering) { blit(s, frameIndex - 1, camX() + x, camY() + y + 24, 0, 8, 8); sunBody(s, frameIndex - 1, camX() + x, camY() + y + 24, styleClock()); }
       else blit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, angle, 8, 8);
-      if (o.target && !T(o.dead) && !angle && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && sunShown === drawCount && !raveOn())
+      const lightable = o.target ? !T(o.dead) : (g.chars && o === g.chars.pac) || o === g.attractPac; // (ghosts, not eyes; Pac-Man)
+      if (lightable && !shimmering && !angle && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && sunShown === drawCount && !raveOn())
         sunlit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, col[3]);
       ctx.imageSmoothingEnabled = false;
       if (inGame) setColor(1, 1, 1);
@@ -648,16 +650,18 @@
       litX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
       let gr = lg(); gr.addColorStop(0, "rgb(255,246,230)"); gr.addColorStop(0.45, "rgb(235,215,200)"); gr.addColorStop(1, `rgb(${Math.round(255 - 140 * I)},${Math.round(255 - 165 * I)},${Math.round(255 - 150 * I)})`);
       litX.globalCompositeOperation = "multiply"; litX.fillStyle = gr; litX.fillRect(0, 0, 16, 16); // shade, the far side darkest (a cool dusky red)
-      gr = lg(); gr.addColorStop(0, `rgba(255,170,70,${0.55 * I})`); gr.addColorStop(0.5, "rgba(255,150,50,0)");
+      gr = lg(); gr.addColorStop(0, `rgba(255,190,40,${0.55 * I})`); gr.addColorStop(0.5, "rgba(255,170,30,0)");
       litX.globalCompositeOperation = "lighter"; litX.fillStyle = gr; litX.fillRect(0, 0, 16, 16); // warm light on the near side
       litX.globalCompositeOperation = "destination-in"; litX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
       // the rim: its pixels whose neighbour toward the sun is empty (the sprite less itself moved a pixel away from the sun)
       rimX.globalCompositeOperation = "source-over"; rimX.clearRect(0, 0, 16, 16); rimX.imageSmoothingEnabled = true;
       rimX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
       rimX.globalCompositeOperation = "destination-out"; rimX.drawImage(s.img, sx, sy, s.fw, s.fh, -ux * 1.2, -uy * 1.2, s.fw, s.fh);
-      rimX.globalCompositeOperation = "source-in"; rimX.fillStyle = "rgb(255,236,190)"; rimX.fillRect(0, 0, 16, 16);
+      rimX.globalCompositeOperation = "source-in"; rimX.fillStyle = "rgb(255,200,40)"; rimX.fillRect(0, 0, 16, 16);
+      // (hot sun yellow: laid over in its colour, then a little added as light; all added, it washed out to white: the author)
       ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(litC, px - 8, py - 8);
-      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.min(1, 0.85 * I); ctx.drawImage(rimC, px - 8, py - 8);
+      ctx.globalAlpha = Math.min(1, 0.8 * I); ctx.drawImage(rimC, px - 8, py - 8);
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.min(1, 0.3 * I); ctx.drawImage(rimC, px - 8, py - 8);
       ctx.restore();
     }
     const wallShape = document.createElement("canvas"), wsctx = wallShape.getContext("2d"); let wallShapeKey = null, wallShapeMap = null;
@@ -1206,7 +1210,8 @@
         const fl = cm.fruitLoc;
         let f = g.level.fruit;
         if (g.config.plusMode) f = core.levels.plusModeFruitMap(f);
-        drawSprite(f.sheet, f.quad, fl.x - 8, fl.y + 24 - 8 + fruitHop(), true);
+        const hop = fruitHop(); drawSprite(f.sheet, f.quad, fl.x - 8, fl.y + 24 - 8 + hop, true);
+        if (sunShown === drawCount && !raveOn() && sheets[f.sheet] && col[3] === 1) sunlit(sheets[f.sheet], f.quad - 1, camX() + fl.x, camY() + fl.y + 24 + hop, 1); // (the sun on it too)
       }
       if (T(g.fruitScoreTimer) && !solarOn()) { // (the Sun style: sunScores, below)
         const fl = cm.fruitLoc;
