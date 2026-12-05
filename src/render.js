@@ -2042,10 +2042,14 @@
     // others (uneven dots); this keeps every game pixel a solid block of the same size and only blends the one screen pixel
     // its edge falls inside (sampled with LINEAR, the uv pushed to the texel centre everywhere else)
     // (soft = 1: Mina's film is on screen, a photo: plain bilinear like any video player, no pixel blocks)
-    // (and 2001: the game drawn into the monolith a little under its own size, at a slant; blurry beats jagged, the author)
+    // (and 2001: the game drawn into the monolith under its own size, at a slant; blurry beats jagged, the author)
     const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft;
       void main(){
-        if (soft > 0.5) { gl_FragColor = vec4(texture2D(tex, vuv).rgb, 1.0); return; }
+        if (soft > 0.5) { // (shrunk, each screen pixel the average of all it covers: 4 x 4 samples over its footprint, so thin
+          // lines thin out evenly instead of breaking up; enlarged, the samples gather into plain bilinear)
+          vec2 fp = max(srcSize / outSize, 1.0) / srcSize; vec3 acc = vec3(0.0);
+          for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) acc += texture2D(tex, vuv + (vec2(float(i), float(j)) - 1.5) * 0.25 * fp).rgb;
+          gl_FragColor = vec4(acc / 16.0, 1.0); return; }
         vec2 texel = vuv * srcSize, scale = outSize / srcSize;
         vec2 cd = fract(texel) - 0.5, region = max(0.5 - 0.5 / scale, 0.0);
         vec2 f = (cd - clamp(cd, -region, region)) * scale + 0.5;
