@@ -860,9 +860,9 @@
       }
       return L.canvas;
     }
-    // christmas in the plain look: the game is on the side of the present (main.js diorama), its own picture the wrapping paper
+    // 2001 in the plain look: the game is inside the monolith (main.js stage), its own picture plain black like the monolith
     let diorama = false;
-    const backgroundOf = (name) => assets.backgrounds[name] || livingBackground(name === "christmas" && diorama ? "giftwrap" : name);
+    const backgroundOf = (name) => (name === "2001" && diorama ? null : assets.backgrounds[name] || livingBackground(name));
     // heat shimmer with the Sun background (the author, 2026-12-04: "a shimmering mirage"): everything in the picture wavers
     // gently, as if seen through rising hot air: its rows nudged sideways by under a pixel, in soft patches drifting upward, on
     // the styles' clock (a pause holds it). Pictures only; the governor's level 2 drops it, level 1 makes the bands coarser
