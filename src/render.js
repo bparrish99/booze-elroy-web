@@ -468,11 +468,11 @@
     function glowOf(r, gg, b) {
       const k = r + "," + gg + "," + b; if (glows.has(k)) return glows.get(k);
       const c = document.createElement("canvas"); c.width = 16; c.height = 16;
-      const c2 = c.getContext("2d"), gr = c2.createRadialGradient(8, 8, 0, 8, 8, 5), m = (v, w) => Math.round(v * 0.55 + w * 0.45);
+      const c2 = c.getContext("2d"), gr = c2.createRadialGradient(8, 8, 0, 8, 8, 5), m = (v, w) => Math.round(v * 0.3 + w * 0.7);
       gr.addColorStop(0, `rgba(${m(255, r)},${m(245, gg)},${m(200, b)},1)`); gr.addColorStop(0.35, `rgba(${m(255, r)},${m(190, gg)},${m(90, b)},0.55)`); gr.addColorStop(1, "rgba(255,120,20,0)");
       c2.fillStyle = gr; c2.fillRect(0, 0, 16, 16); glows.set(k, c); return c;
     }
-    const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.45; // (frames white-hot and whole; frames over which it comes apart; how much of its own colour it keeps)
+    const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.72; // (frames white-hot and whole; frames over which it comes apart; how much of its own colour it keeps)
     function spawnScore(quads, cx, cy, W) { // the sprites side by side (16 px each), centred on cx, cy (maze pixels)
       const px = [], n = quads.length;
       quads.forEach((q, j) => { for (const [x, y, r, gg, b] of litPixels(q)) px.push([x + 16 * j - 8 * n + 0.5, y - 7.5, r, gg, b]); });
