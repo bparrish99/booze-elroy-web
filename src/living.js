@@ -924,8 +924,15 @@
     const randA = () => rnd(aMin * 0.9, aMax * 0.9), onScreen = (a) => { const yy = CY + Math.sin(a) * R; return yy > -10 && yy < H + 10; };
     // prominences: loops off the limb, each with its own slow writhing
     const proms = Array.from({ length: Math.max(2, Math.round(3 * H / 288)) }, () => ({ a: rnd(aMin * 0.85, aMax * 0.85), span: rnd(0.025, 0.07), hgt: rnd(18, 42), p: rnd(0, 7), sp: rnd(0.15, 0.3) }));
-    const stars = Array.from({ length: Math.round(16 * A) }, () => ({ x: rnd(W * 0.45, W), y: rnd(0, H), b: rnd(0.5, 1), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: Math.random() < 0.3,
-      tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))] }));
+    // (never behind the maze: rows 3-33 of the game's picture, 24-272, a tile's margin each side; they read as dots there: the author,
+    // 2026-12-04. Where the window has no room round the game, only the strips above and below it have any)
+    const oy = (H - 288) / 2, behindMaze = (sx, sy) => sx > ox - 2 && sx < ox + 226 && sy > oy + 22 && sy < oy + 274;
+    const stars = [];
+    for (let i = 0, n = Math.round(16 * A); i < n; i++) { // (the ones that would be behind it just aren't there: the rest as thin as before)
+      const sx = rnd(W * 0.45, W), sy = rnd(0, H);
+      if (!behindMaze(sx, sy)) stars.push({ x: sx, y: sy, b: rnd(0.5, 1), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: Math.random() < 0.3,
+        tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))] });
+    }
     const limbAt = (a, r = R) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
     return { canvas: c, paint(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
