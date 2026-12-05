@@ -890,8 +890,8 @@
     // the limb 27% across at mid-height, but never over the maze (the author): where the window has no room beside it (the other
     // looks, narrow windows) only a sliver shows at the left edge
     // (2026-12-04: in between, windows a little wider than the game, the limb came in up to 5 px over the maze and its flames
-    // washed out the upper-left corridor: now kept 30 px off the game's edge wherever there's room for it, the flames just touching)
-    const LX = Math.min(W * 0.27, Math.max(ox - 30, 8));
+    // washed out the upper-left corridor: now kept 15 px off the game's edge wherever there's room for it, its flames creeping over a little (30 was "too clean"))
+    const LX = Math.min(W * 0.27, Math.max(ox - 15, 8));
     const R = Math.max(W, H) * 1.15, CY = H * 0.3, CX = LX - Math.sqrt(R * R - (H * 0.5 - CY) ** 2); // (higher than the middle, the author: not symmetrical)
     // the visible stretch of the limb: angles from the centre whose limb point is on the screen (with room for flames)
     const aMax = Math.asin(Math.min(1, (H - CY + 60) / R)), aMin = -Math.asin(Math.min(1, (CY + 60) / R));
