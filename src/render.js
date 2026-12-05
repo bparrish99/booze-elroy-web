@@ -720,6 +720,35 @@
       }
     }
 
+    // Blackout's corner brackets (the author, 2026-12-04): with everything faded it's fair to know where the maze is on the screen,
+    // just not what's in it: four small L's at its outer corners, dim, in the maze style's colour, never fading; they scroll with
+    // the big mazes like the maze does
+    const bracketBox = new WeakMap(), bracketTint = new Map();
+    function drawBrackets(cm) {
+      const map = cm.map, INDEXES = core.INDEXES;
+      let B = bracketBox.get(map);
+      if (!B) { // the outer walls' extent, in maze pixels
+        B = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+        map.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = cm.upperCase(row[x]); if (INDEXES.indexOf(c) >= 0 && c !== "P") {
+          B.x0 = Math.min(B.x0, x * TILE); B.x1 = Math.max(B.x1, x * TILE + TILE); B.y0 = Math.min(B.y0, (y + 3) * TILE); B.y1 = Math.max(B.y1, (y + 4) * TILE); } } });
+        bracketBox.set(map, B);
+      }
+      if (!isFinite(B.x0)) return;
+      const mc = raveOn() ? RAINBOW : g.currentBackground === "sun" ? SOLAR : g.currentMazeColor;
+      let rgb = mc === SOLAR ? "255,176,64" : mc === RAINBOW ? "225,225,255" : bracketTint.get(mc);
+      if (!rgb) { // the style's own wall colour: the brightest pixel of a straight wall in it
+        const s2 = sheets.spr8, j = (INDEXES.indexOf("2")) * core.MAX_COLORS + 2 + ((mc || 1) - 1), c = document.createElement("canvas"); c.width = 8; c.height = 8;
+        const c2 = c.getContext("2d"); c2.drawImage(s2.img, (j % s2.cols) * 8, Math.floor(j / s2.cols) * 8, 8, 8, 0, 0, 8, 8);
+        const d = c2.getImageData(0, 0, 8, 8).data; let best = [33, 33, 255], bv = -1;
+        for (let k = 0; k < 64; k++) if (d[k * 4 + 3] > 0 && d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2] > bv) { bv = d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]; best = [d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]; }
+        rgb = best.join(","); bracketTint.set(mc, rgb);
+      }
+      const L = 6, I = 2, ox = camX(), oy = camY(), x0 = ox + B.x0 + I, y0 = oy + B.y0 + I, x1 = ox + B.x1 - I - 1, y1 = oy + B.y1 - I - 1;
+      ctx.fillStyle = `rgba(${rgb},0.3)`;
+      for (const [x, y, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+        ctx.fillRect(sx > 0 ? x : x - L + 1, y, L, 1); ctx.fillRect(x, sy > 0 ? y : y - L + 1, 1, L);
+      }
+    }
     function clearScreen() {
       const v = g.config.crtEffect && g.config.crtEffect !== "vector" ? 13 : 0; // (vector: true black, so faint fades still count)
       ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(0, 0, GW, GH);
@@ -1107,6 +1136,7 @@
         if (g.mode === "playerUp") setColor(1, 1, 1);
         drawParticles();
         updateFlames(); drawFlames(); setColor(1, 1, 1);
+        if (g.config.afterDark === 5) drawBrackets(cm);
         unclip();
         if (!g.state.hideLives) {
           for (let i = 1; i <= Math.min(5, g.lives); i++) drawSpriteAtTile("spr16", 85, i * 2, 34);
