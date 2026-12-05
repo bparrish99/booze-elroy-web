@@ -472,7 +472,7 @@
       gr.addColorStop(0, `rgba(${m(255, r)},${m(245, gg)},${m(200, b)},1)`); gr.addColorStop(0.35, `rgba(${m(255, r)},${m(190, gg)},${m(90, b)},0.55)`); gr.addColorStop(1, "rgba(255,120,20,0)");
       c2.fillStyle = gr; c2.fillRect(0, 0, 16, 16); glows.set(k, c); return c;
     }
-    const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.8; // (frames white-hot and whole; frames over which it comes apart; how much of its own colour it keeps)
+    const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.76; // (frames white-hot and whole; frames over which it comes apart; how much of its own colour it keeps)
     function spawnScore(quads, cx, cy, W) { // the sprites side by side (16 px each), centred on cx, cy (maze pixels)
       const px = [], n = quads.length;
       quads.forEach((q, j) => { for (const [x, y, r, gg, b] of litPixels(q)) px.push([x + 16 * j - 8 * n + 0.5, y - 7.5, r, gg, b]); });
@@ -529,15 +529,16 @@
           if (p.free < 0) { // white-hot with a little of its own colour, warming as it waits; drawn where it falls as it turns, between pixels
             const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = mix([255, 255 - 25 * warm, 235 - 120 * warm], p.rgb); a = 1;
             const b = body(f, p); x = ox + b[0] - 0.5; y = oy + b[1] - 0.5;
-            ctx.globalAlpha = 0.05 * whole; ctx.drawImage(f.glow, x - 7.5, y - 7.5); // (the glow round it, fading as it comes apart; 0.12 piled up to white)
+            ctx.globalAlpha = 0.085 * whole; ctx.drawImage(f.glow, x - 7.5, y - 7.5); // (the glow round it, fading as it comes apart; 0.12 piled up to white, 0.05 a bit flat: halfway, the author)
           } else {
             const k2 = p.free / LIFE; if (k2 >= 1) continue;
             c = mix(SPARK_HUE(0.2 + 0.8 * k2), p.rgb); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3));
             x = Math.round(ox + p.x); y = Math.round(oy + p.y);
           }
-          ctx.globalCompositeOperation = "source-over"; // (the pixel in its own colour, not added on: added, every glow under it turned it white)
+          ctx.globalCompositeOperation = "source-over"; // (the pixel in its own colour, then half of it again added as light: all added, every glow
+          // under it turned it white; none added was a bit flat)
           ctx.globalAlpha = a; ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(x, y, 1, 1);
-          ctx.globalCompositeOperation = "lighter";
+          ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = a * 0.5; ctx.fillRect(x, y, 1, 1);
         }
       }
       ctx.restore();
