@@ -397,7 +397,7 @@
     window.__rave = rave; // tests: darkstar's music clock
     const canvas = document.getElementById("screen");
     const stage = document.getElementById("stage"); let cursorHidden = false; // (the cursor hidden during play: the frame loop)
-    const P = BoozeRender.createPresenter(canvas, R.screen, () => core.g.config, () => R.filmOn(), R.textMask, () => R.backdrop());
+    const P = BoozeRender.createPresenter(canvas, R.screen, () => core.g.config, () => R.filmOn() || R.diorama(), R.textMask, () => R.backdrop());
     // THE HIDDEN GAMES (the author, 2026-11-22): ELROIDS (src/elroids.js: click the flying saucer crossing the space
     // background) and BOOZE INVADERS (src/invaders.js: how it's reached is the author's call; ?invaders for now). One host
     // for both: everything stands still meanwhile (no steps of the game, its sounds paused), anywhere but a replay; Esc

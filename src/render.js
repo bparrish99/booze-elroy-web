@@ -1998,7 +1998,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { setDiorama: (on) => { diorama = !!on; }, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }
@@ -2042,6 +2042,7 @@
     // others (uneven dots); this keeps every game pixel a solid block of the same size and only blends the one screen pixel
     // its edge falls inside (sampled with LINEAR, the uv pushed to the texel centre everywhere else)
     // (soft = 1: Mina's film is on screen, a photo: plain bilinear like any video player, no pixel blocks)
+    // (and 2001: the game drawn into the monolith a little under its own size, at a slant; blurry beats jagged, the author)
     const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft;
       void main(){
         if (soft > 0.5) { gl_FragColor = vec4(texture2D(tex, vuv).rgb, 1.0); return; }
