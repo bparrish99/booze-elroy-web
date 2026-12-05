@@ -224,16 +224,29 @@
         if (!sh || drawCount - sh.at >= SHAKE_EVERY) { sh = { at: drawCount, x: (Math.floor(Math.random() * 3) - 1) * SHAKE_PX, y: (Math.floor(Math.random() * 3) - 1) * SHAKE_PX }; shakes.set(o, sh); }
         sx = sh.x; sy = sh.y;
       }
+      const sunPac = inGame && maze && g.chars && o === g.chars.pac && solarOn(); // the Sun style: Pac-Man shimmering in sunlight, a brief afterimage behind him
       if (sx % 1 || sy % 1) ctx.imageSmoothingEnabled = true;
-      blit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, angle, 8, 8);
+      if (sunPac && !angle) sunAfterimage(o, s, frameIndex - 1);
+      if (sunPac && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && !angle) { blit(s, frameIndex - 1, camX() + x, camY() + y + 24, 0, 8, 8); sunBody(s, frameIndex - 1, camX() + x, camY() + y + 24, styleClock()); }
+      else blit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, angle, 8, 8);
       ctx.imageSmoothingEnabled = false;
       if (inGame) setColor(1, 1, 1);
     }
 
+    let dotGlowC = null; // a dot's soft sunlit glow, 16x16, made once (the Sun style)
+    function dotGlow() {
+      if (dotGlowC) return dotGlowC;
+      dotGlowC = document.createElement("canvas"); dotGlowC.width = 16; dotGlowC.height = 16;
+      const c2 = dotGlowC.getContext("2d"), gr = c2.createRadialGradient(8, 8, 0, 8, 8, 5);
+      gr.addColorStop(0, "rgba(255,240,180,1)"); gr.addColorStop(0.35, "rgba(255,190,70,0.55)"); gr.addColorStop(1, "rgba(255,120,20,0)");
+      c2.fillStyle = gr; c2.fillRect(0, 0, 16, 16);
+      return dotGlowC;
+    }
     function drawScenery(o, x, y, fade) {
       const a = o.animator();
       o.frame = o.frame || 1;
       const fadeA = fade ? g.fadeTimer / g.fadeLength() : 1;
+      const baseA = fade ? fadeA : col[3]; // (PLAYER ONE fades the dots in from outside)
       if (fade) setColor(1, 1, 1, fadeA);
       const rv = raveOn();
       if (rv) { // darkstar: the dots change colour in waves rolling across the maze; the energizers pulse with the beat
@@ -244,6 +257,24 @@
       }
       // (and the energizers dance, on the offbeat like the fruit: the author, 2026-11-17)
       const hop = rv && g.powers && g.powers.includes(o) ? fruitHop() : 0;
+      if (!rv && g.powers && g.powers.includes(o) && solarOn()) { // the Sun style: each energizer a little sun, blazing when lit, an ember between blinks
+        const lit = a.frames[o.frame - 1] !== 1000, t = styleClock(), seed = x * 1.7 + y * 2.9;
+        const cx = camX() + x * TILE + 4, cy = camY() + (y + 3) * TILE + 4;
+        if (lit) { setColor(1, 0.96, 0.82, baseA); drawSprite(a.spr, a.frames[o.frame - 1], x * TILE, (y + 3) * TILE, true); }
+        sunGlow(cx, cy, lit ? 13 : 7, baseA * (lit ? 1 : 0.4), t, seed, lit ? 8 : 0);
+        setColor(1, 1, 1, fade ? 1 : baseA);
+        return;
+      }
+      if (!rv && solarOn()) { // the Sun style: the dots warm, shimmering a little with faded sunlight, waves of it rolling across the maze
+        const t = styleClock(), sh = 0.5 + 0.5 * Math.sin(t * 1.9 - (x * 0.55 + y * 0.35)) * Math.sin(t * 0.7 + x * 0.21 - y * 0.27 + 1.3);
+        const tw = Math.max(0, Math.sin(t * 5.3 + x * 12.9898 + y * 78.233)); // (and each its own faint twinkle)
+        setColor(1, 0.9 + 0.08 * sh, 0.7 + 0.15 * sh, baseA);
+        drawSprite(a.spr, a.frames[o.frame - 1], x * TILE, (y + 3) * TILE, true);
+        const ga = baseA * (0.1 + 0.3 * sh * sh + 0.12 * tw * tw * tw);
+        if (ga > 0.02) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = ga; ctx.drawImage(dotGlow(), camX() + x * TILE - 4, camY() + (y + 3) * TILE - 4); ctx.restore(); }
+        setColor(1, 1, 1, fade ? 1 : baseA);
+        return;
+      }
       drawSprite(a.spr, a.frames[o.frame - 1], x * TILE, (y + 3) * TILE + hop, true);
       if (fade || rv) setColor(1, 1, 1);
     }
@@ -290,7 +321,8 @@
     const SOLAR_STOPS = [[0, "#000"], [0.1, "#3a0600"], [0.2, "#b02a00"], [0.3, "#ff8a10"], [0.38, "#ffd84a"], [0.44, "#fffbe8"], [0.5, "#ffd84a"], [0.58, "#ff8a10"], [0.68, "#b02a00"], [0.8, "#3a0600"], [0.9, "#000"], [1, "#000"]];
     function solarSwell(t) { // (shared by the walls and the lettering, so they swell together)
       const wv = (Math.sin(t * 0.29) + Math.sin(t * 0.47 + 1.9) + 0.6 * Math.sin(t * 0.83 + 3.3)) / 2.6;
-      return { dark: Math.max(0, Math.min(0.9, 0.25 - 0.65 * wv)), boost: Math.max(0, Math.min(1, (wv - 0.25) / 0.6)) }; // (darker less often, never quite black, and brighter at its brightest: the author)
+      return { dark: Math.max(0, Math.min(0.9, 0.25 - 0.65 * wv)), boost: Math.max(0, Math.min(1, (wv - 0.05) / 0.45)) }; // (darker less often, never quite black, and brighter at its brightest: the author;
+      // 2026-12-04: brighter still, and at its brightest more often, from (wv - 0.25) / 0.6; the dark kept as it was)
     }
     // the lettering (BO OZE ELR OY) with the Sun style (the author, 2026-12-02): shining brilliantly and constantly in sun yellow, each
     // letter shimmering a little on its own, in a glow that flares and settles like flames (no rhythm); never dark (cycling
@@ -300,19 +332,27 @@
       ctx.shadowBlur = 8 + 3 * fl; ctx.shadowColor = `rgba(255,${Math.round(150 + 25 * fl)},40,1)`;
       return [1, 0.9 + 0.03 * fl, 0.5 + 0.07 * fl]; // (a hint whiter than plain yellow: the author)
     }
-    function solarPaint(c2, w, h, t) {
-      c2.globalCompositeOperation = "source-atop";
-      const cx = w * (0.5 + 0.3 * Math.sin(t * 0.13) + 0.1 * Math.sin(t * 0.31 + 2)), cy = h * (0.5 + 0.3 * Math.sin(t * 0.17 + 1) + 0.1 * Math.sin(t * 0.27 + 4));
-      const turn = t * 0.35 + Math.sin(t * 0.21) * 1.2;
+    // the swirl's shape at time t: its wandering centre and how far it has turned (the walls' paint and their sparks share it)
+    const solarGeom = (w, h, t) => ({ cx: w * (0.5 + 0.3 * Math.sin(t * 0.13) + 0.1 * Math.sin(t * 0.31 + 2)), cy: h * (0.5 + 0.3 * Math.sin(t * 0.17 + 1) + 0.1 * Math.sin(t * 0.27 + 4)),
+      turn: t * 0.35 + Math.sin(t * 0.21) * 1.2, r: Math.max(w, h) * 0.45 });
+    // the swirl at its most intense: the same arms, every colour pushed hotter, the black between them still black (so the
+    // dark swaths stay dark while the bright ones blaze), laid over the plain swirl as the maze swells
+    const SOLAR_HOT = [[0, "#000"], [0.1, "#a02000"], [0.2, "#ff6a10"], [0.3, "#ffd040"], [0.38, "#fff4b0"], [0.44, "#fff"], [0.5, "#fff4b0"], [0.58, "#ffd040"], [0.68, "#ff6a10"], [0.8, "#a02000"], [0.9, "#000"], [1, "#000"]];
+    function solarSwirl(c2, w, h, G, stops) {
       let grad;
       if (c2.createConicGradient) {
-        grad = c2.createConicGradient(turn, cx, cy);
-        for (let arm = 0; arm < 2; arm++) for (const [o, col2] of SOLAR_STOPS) grad.addColorStop(Math.min(1, (arm + o) / 2), col2); // (two arms round)
+        grad = c2.createConicGradient(G.turn, G.cx, G.cy);
+        for (let arm = 0; arm < 2; arm++) for (const [o, col2] of stops) grad.addColorStop(Math.min(1, (arm + o) / 2), col2); // (two arms round)
       } else { // (no conic gradients: a sweep across instead)
-        const dx = Math.cos(turn) * w, dy = Math.sin(turn) * h; grad = c2.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
-        for (const [o, col2] of SOLAR_STOPS) grad.addColorStop(o, col2);
+        const dx = Math.cos(G.turn) * w, dy = Math.sin(G.turn) * h; grad = c2.createLinearGradient(G.cx - dx, G.cy - dy, G.cx + dx, G.cy + dy);
+        for (const [o, col2] of stops) grad.addColorStop(o, col2);
       }
       c2.fillStyle = grad; c2.fillRect(0, 0, w, h);
+    }
+    function solarPaint(c2, w, h, t) {
+      c2.globalCompositeOperation = "source-atop";
+      const G = solarGeom(w, h, t), { cx, cy } = G;
+      solarSwirl(c2, w, h, G, SOLAR_STOPS);
       // a glow round the wandering centre, so the swirl burns hottest there
       const r = Math.max(w, h) * 0.45, gl = c2.createRadialGradient(cx, cy, 0, cx, cy, r);
       gl.addColorStop(0, "rgba(255,240,190,0.55)"); gl.addColorStop(0.5, "rgba(255,150,40,0.15)"); gl.addColorStop(1, "rgba(255,120,20,0)");
@@ -320,8 +360,144 @@
       // and the whole maze fading between brilliance and total darkness, on unrelated waves (no rhythm)
       const { dark, boost } = solarSwell(t);
       if (dark > 0) { c2.fillStyle = `rgba(0,0,0,${dark})`; c2.fillRect(0, 0, w, h); }
-      if (boost > 0) { c2.fillStyle = `rgba(255,245,215,${0.55 * boost})`; c2.fillRect(0, 0, w, h); }
+      if (boost > 0) {
+        c2.globalAlpha = boost; solarSwirl(c2, w, h, G, SOLAR_HOT); c2.globalAlpha = 1;
+        c2.fillStyle = `rgba(255,245,215,${0.25 * boost})`; c2.fillRect(0, 0, w, h); // (and a little over everything, as before)
+      }
       c2.globalCompositeOperation = "source-over";
+    }
+    // ---- the Sun style's fire (the author, 2026-12-04; render only, Math.random, never the game's): the walls fleck and spark
+    // where the swirl burns hottest, the energizers blaze like little suns, and Pac-Man shimmers in sunlight
+    const solarOn = () => g.scene.name === "game" && !raveOn() && (g.currentBackground === "sun" || g.currentMazeColor === SOLAR);
+    const sunFx = { last: null, dt: 0 };
+    function sunTick() { // frames (60ths of a second) since the last frame, on the styles' clock (so a pause holds it all still)
+      const t = styleClock();
+      if (sunFx.at !== drawCount) { sunFx.dt = sunFx.last === null ? 0 : Math.min(6, (t - sunFx.last) * 60); sunFx.last = t; sunFx.at = drawCount; }
+      return sunFx.dt;
+    }
+    // how hot the swirl is at a wall pixel (0-1): the white-hot band of each arm (stop 0.44), hotter near the centre, and the
+    // whole maze's swell (none while it's dark)
+    function solarHeat(x, y, G, sw) {
+      let o = ((Math.atan2(y - G.cy, x - G.cx) - G.turn) / (2 * Math.PI)) % 1; if (o < 0) o += 1;
+      const band = Math.max(0, 1 - Math.abs(((o * 2) % 1) - 0.44) / 0.13);
+      const near = Math.max(0, 1 - Math.hypot(x - G.cx, y - G.cy) / (G.r * 0.7));
+      return Math.min(1, band * (0.55 + 0.6 * near)) * Math.max(0, 1 - sw.dark * 1.15) * (0.75 + 0.5 * sw.boost);
+    }
+    let wallPx = null, wallKey = null; const sparks = [];
+    const SPARK_HUE = (k) => k < 0.25 ? [255, 250, 225] : k < 0.5 ? [255, 215, 90] : k < 0.75 ? [255, 140, 30] : [200, 50, 10]; // white-hot, cooling to deep red
+    // the solar wind the sparks ride: one way for all of them, its heading wandering slowly from any side (it was always
+    // roughly left to right at first) and its strength gusting, no rhythm
+    // (each page load starts somewhere random in its wandering, heading any way: from the clock's zero it always began blowing
+    // right and swung through the downward half first, so the first minutes blew mostly down: the author noticed)
+    const WIND_T = Math.random() * 1000, WIND_A = Math.random() * Math.PI * 2;
+    function solarWind(t) {
+      t += WIND_T;
+      const a = WIND_A + t * 0.025 + 2.2 * Math.sin(t * 0.041) + 0.9 * Math.sin(t * 0.11 + 1.1) + 0.25 * Math.sin(t * 0.43 + 2.3); // (any way round, over time: the author)
+      const v = 0.3 + 0.12 * Math.sin(t * 0.31 + 0.5) + 0.07 * Math.sin(t * 0.73 + 2); // (slow: ashes on the wind, the author)
+      return { a, v };
+    }
+    function wallSparks(w, h, alpha) {
+      const dt = sunTick(), W = solarWind(styleClock());
+      if (dt > 0 && wallPx && wallPx.length && alpha > 0.05) {
+        const G = solarGeom(w, h, styleClock()), sw = solarSwell(styleClock());
+        for (let n = Math.round(400 * dt); n > 0; n--) {
+          const p = wallPx[Math.floor(Math.random() * wallPx.length)], x = p % w, y = (p / w) | 0;
+          const heat = solarHeat(x + 0.5, y + 0.5, G, sw);
+          if (heat < 0.3 || Math.random() > (heat - 0.3) * 2.5 * alpha) continue;
+          if (sparks.length > 900) break;
+          if (Math.random() < 0.7) sparks.push({ x, y, vx: 0, vy: 0, age: 0, life: 3 + Math.random() * 7, fleck: true }); // a fleck: the wall itself flaring
+          else { // a spark: torn off by the solar wind and blown away like ash from a fire, drifting, tumbling, cooling as it goes
+            const off = (Math.random() - 0.5) * 1.3, a = W.a + off + (Math.random() - 0.5) * 1.2, v = 0.1 + Math.random() * 0.25; // (each its own slant off the wind: a wide fan)
+            sparks.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 50 + Math.random() * 70, seed: Math.random() * 6.3, off });
+          }
+        }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        if (dt > 0 && !s.fleck) { // (carried along: each eases into the wind's speed and way, with a little flutter of its own)
+          const e = 1 - Math.pow(0.97, dt), fl = s.off + 0.8 * Math.sin(s.age * 0.09 + s.seed) + 0.3 * Math.sin(s.age * 0.23 + s.seed * 2);
+          const ta = W.a + fl; s.vx += (Math.cos(ta) * W.v - s.vx) * e; s.vy += (Math.sin(ta) * W.v - s.vy) * e; // (the wind's way, turned by its own slant and flutter)
+          s.x += s.vx * dt; s.y += s.vy * dt;
+        }
+        if (dt > 0) s.age += dt;
+        if (s.age >= s.life) sparks.splice(i, 1);
+      }
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      const ox = camX(), oy = camY();
+      for (const s of sparks) {
+        const k = s.age / s.life, c = SPARK_HUE(s.fleck ? k * 0.6 : k);
+        ctx.globalAlpha = Math.max(0, 1 - k * k) * col[3] * (s.fleck ? 1 : 0.65 + 0.35 * Math.sin(s.age * 0.35 + s.seed * 3)); // (ash tumbling: catching the light and losing it)
+        ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+        ctx.fillRect(Math.round(ox + s.x), Math.round(oy + s.y), 1, 1);
+      }
+      ctx.restore();
+    }
+    // a little sun: a blazing core and corona, slow flickering rays (the energizers)
+    function sunGlow(cx, cy, r, a, t, seed, rays) {
+      if (a <= 0) return;
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      const fl = 1 + 0.12 * Math.sin(t * 7.3 + seed) + 0.08 * Math.sin(t * 12.1 + seed * 2.3);
+      const R = r * fl, gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+      gr.addColorStop(0, `rgba(255,248,220,${0.85 * a})`); gr.addColorStop(0.25, `rgba(255,200,80,${0.5 * a})`);
+      gr.addColorStop(0.55, `rgba(255,110,20,${0.18 * a})`); gr.addColorStop(1, "rgba(255,80,10,0)");
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < rays; i++) { // rays turning slowly, each breathing on its own
+        const ang = t * 0.4 + seed + (i / rays) * Math.PI * 2, L = R * (0.6 + 0.3 * (0.5 + 0.5 * Math.sin(t * 3.1 + i * 2.7 + seed))); // (dialled down: the author)
+        const rg = ctx.createLinearGradient(cx, cy, cx + Math.cos(ang) * L, cy + Math.sin(ang) * L);
+        rg.addColorStop(0, `rgba(255,230,150,${0.2 * a})`); rg.addColorStop(1, "rgba(255,140,30,0)");
+        ctx.strokeStyle = rg; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * L, cy + Math.sin(ang) * L); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // Pac-Man in the Sun style: his sprite shimmering in intense sunlight, his shape and mouth just as they are, and a brief
+    // afterimage as he moves: faint copies of himself over the last few frames, glowing amber and fading smoothly out (like a bright
+    // light's image left on the eye); kept in maze pixels, on the styles' clock (a pause holds them)
+    const afterPac = []; let afterAt = null; const AFTER_STEP = 1, AFTER_N = 20; // (one copy a frame, 20 frames back: 3 copies 3 frames apart, then 14, were short; 28 too much: the author)
+    const ghostSpr = document.createElement("canvas"); ghostSpr.width = 16; ghostSpr.height = 16;
+    const ghostCtx = ghostSpr.getContext("2d");
+    function sunAfterimage(o, s, i) {
+      const dt = sunTick();
+      if (afterAt === null || drawCount - afterAt > 2) afterPac.length = 0; // (he was away: a death, another scene)
+      afterAt = drawCount;
+      if (dt > 0) {
+        const last = afterPac[afterPac.length - 1];
+        if (last && Math.hypot(o.x - last.x, o.y - last.y) > 6) afterPac.length = 0; // (a tunnel: no copies across the maze)
+        afterPac.push({ x: o.x, y: o.y, i });
+        while (afterPac.length > AFTER_STEP * AFTER_N + 1) afterPac.shift();
+      }
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      for (let k = AFTER_N; k >= 1; k--) {
+        const p = afterPac[afterPac.length - 1 - k * AFTER_STEP];
+        if (!p || (p.x === o.x && p.y === o.y)) continue;
+        const sx = (p.i % s.cols) * s.fw, sy = Math.floor(p.i / s.cols) * s.fh;
+        ghostCtx.globalCompositeOperation = "source-over"; ghostCtx.clearRect(0, 0, 16, 16);
+        ghostCtx.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
+        ghostCtx.globalCompositeOperation = "source-atop"; const u = (k - 1) / (AFTER_N - 1); // (0 nearest .. 1 last: amber cooling to deep red, fading smoothly)
+        ghostCtx.fillStyle = `rgb(255,${Math.round(176 - 120 * u)},${Math.round(64 - 48 * u)})`; ghostCtx.fillRect(0, 0, 16, 16);
+        ctx.globalAlpha = 0.13 * Math.pow(1 - u, 1.4) * col[3];
+        ctx.drawImage(ghostSpr, camX() + p.x - 8, camY() + p.y + 24 - 8);
+      }
+      ctx.restore();
+    }
+    const sunSpr = document.createElement("canvas"); sunSpr.width = 16; sunSpr.height = 16;
+    const sunSctx = sunSpr.getContext("2d");
+    function sunBody(s, i, x, y, t) {
+      const sx = (i % s.cols) * s.fw, sy = Math.floor(i / s.cols) * s.fh;
+      sunSctx.globalCompositeOperation = "source-over"; sunSctx.clearRect(0, 0, 16, 16);
+      sunSctx.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
+      sunSctx.globalCompositeOperation = "source-atop"; // (light on his pixels only)
+      for (let k = 0; k < 2; k++) { // two bands of sunlight rippling across him at different angles and speeds
+        const ang = t * (0.9 + k * 0.6) + k * 2.1, ph = ((t * (1.7 + k * 0.9)) % 1) * 28 - 14;
+        const dx = Math.cos(ang), dy = Math.sin(ang), gr = sunSctx.createLinearGradient(8 + dx * (ph - 4), 8 + dy * (ph - 4), 8 + dx * (ph + 4), 8 + dy * (ph + 4));
+        gr.addColorStop(0, "rgba(255,255,230,0)"); gr.addColorStop(0.5, `rgba(255,255,230,${0.55 + 0.2 * Math.sin(t * 9 + k)})`); gr.addColorStop(1, "rgba(255,255,230,0)");
+        sunSctx.fillStyle = gr; sunSctx.fillRect(0, 0, 16, 16);
+      }
+      const fl = Math.sin(t * 6.3) + 0.6 * Math.sin(t * 10.7 + 1.3); // (-1.6..1.6) the glow round him, flickering like flame
+      ctx.save();
+      ctx.shadowBlur = 7 + 2.5 * fl; ctx.shadowColor = `rgba(255,${Math.round(150 + 20 * fl)},30,0.95)`;
+      ctx.drawImage(sunSpr, x - 8, y - 8);
+      ctx.restore();
     }
     function drawRainbowMaze(cm, showMaze, fadeOn, paint = rainbowPaint) {
       const INDEXES = core.INDEXES, MAXC = core.MAX_COLORS, map = cm.map, s = sheets.spr8, ad = g.config.afterDark;
@@ -343,10 +519,21 @@
         }
       }
       rctx.globalAlpha = 1;
+      const solar = paint === solarPaint && solarOn();
+      if (solar) { // the Sun's sparks: where the walls' pixels are (read once a maze, before they're painted)
+        const key = cm.name + "|" + w + "|" + h + "|" + showMaze + "|" + (fadeOn ? "f" : "");
+        if (key !== wallKey || cm.map !== wallPx.map) {
+          const d = rctx.getImageData(0, 0, w, h).data, px = [];
+          for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 0) px.push(i);
+          wallPx = px; wallPx.map = cm.map; wallKey = key;
+        }
+      }
       paint(rctx, w, h, styleClock());
       ctx.globalAlpha = col[3];
       ctx.drawImage(rainbowCanvas, camX(), camY());
       ctx.globalAlpha = 1;
+      if (solar) wallSparks(w, h, fadeOn ? Math.max(0, Math.min(1, g.fadeTimer / g.fadeLength())) : 1);
+      else sparks.length = 0;
     }
     const swatch = document.createElement("canvas"); swatch.width = 8; swatch.height = 8;
     const sctx = swatch.getContext("2d");
