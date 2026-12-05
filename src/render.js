@@ -233,6 +233,20 @@
       if (inGame) setColor(1, 1, 1);
     }
 
+    // the dot warmed to each of 16 steps of the shimmer, made once each (tinting every dot afresh each frame, ~1000 canvas
+    // operations, was the Sun style's biggest cost: 2026-12-04)
+    const sunDots = new Map();
+    function sunDot(spr, idx, lvl) {
+      const k = spr + "|" + idx + "|" + lvl; let c = sunDots.get(k);
+      if (c) return c;
+      const sh = lvl / 15, sheet = sheets[spr], i = idx - 1, sx = (i % sheet.cols) * sheet.fw, sy = Math.floor(i / sheet.cols) * sheet.fh;
+      c = document.createElement("canvas"); c.width = sheet.fw; c.height = sheet.fh;
+      const c2 = c.getContext("2d");
+      c2.drawImage(sheet.img, sx, sy, sheet.fw, sheet.fh, 0, 0, sheet.fw, sheet.fh);
+      c2.globalCompositeOperation = "multiply"; c2.fillStyle = `rgb(255,${Math.round((0.9 + 0.08 * sh) * 255)},${Math.round((0.7 + 0.15 * sh) * 255)})`; c2.fillRect(0, 0, sheet.fw, sheet.fh);
+      c2.globalCompositeOperation = "destination-in"; c2.drawImage(sheet.img, sx, sy, sheet.fw, sheet.fh, 0, 0, sheet.fw, sheet.fh);
+      sunDots.set(k, c); return c;
+    }
     let dotGlowC = null; // a dot's soft sunlit glow, 16x16, made once (the Sun style)
     function dotGlow() {
       if (dotGlowC) return dotGlowC;
@@ -268,8 +282,7 @@
       if (!rv && solarOn()) { // the Sun style: the dots warm, shimmering a little with faded sunlight, waves of it rolling across the maze
         const t = styleClock(), sh = 0.5 + 0.5 * Math.sin(t * 1.9 - (x * 0.55 + y * 0.35)) * Math.sin(t * 0.7 + x * 0.21 - y * 0.27 + 1.3);
         const tw = Math.max(0, Math.sin(t * 5.3 + x * 12.9898 + y * 78.233)); // (and each its own faint twinkle)
-        setColor(1, 0.9 + 0.08 * sh, 0.7 + 0.15 * sh, baseA);
-        drawSprite(a.spr, a.frames[o.frame - 1], x * TILE, (y + 3) * TILE, true);
+        ctx.globalAlpha = baseA; ctx.drawImage(sunDot(a.spr, a.frames[o.frame - 1], Math.round(sh * 15)), camX() + x * TILE, camY() + (y + 3) * TILE); ctx.globalAlpha = 1;
         const ga = baseA * (0.1 + 0.3 * sh * sh + 0.12 * tw * tw * tw);
         if (ga > 0.02) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = ga; ctx.drawImage(dotGlow(), camX() + x * TILE - 4, camY() + (y + 3) * TILE - 4); ctx.restore(); }
         setColor(1, 1, 1, fade ? 1 : baseA);
@@ -592,26 +605,36 @@
       ctx.drawImage(sunSpr, x - 8, y - 8);
       ctx.restore();
     }
+    const wallShape = document.createElement("canvas"), wsctx = wallShape.getContext("2d"); let wallShapeKey = null, wallShapeMap = null;
     function drawRainbowMaze(cm, showMaze, fadeOn, paint = rainbowPaint) {
       const INDEXES = core.INDEXES, MAXC = core.MAX_COLORS, map = cm.map, s = sheets.spr8, ad = g.config.afterDark;
       const w = cm.w * TILE, h = (map.length + 3) * TILE;
       if (rainbowCanvas.width !== w || rainbowCanvas.height !== h) { rainbowCanvas.width = w; rainbowCanvas.height = h; rctx.imageSmoothingEnabled = false; }
-      rctx.clearRect(0, 0, w, h);
-      for (let y = 0; y < map.length; y++) {
-        const row = map[y];
-        for (let x = 0; x < row.length; x++) {
-          let c = row[x];
-          const fadeable = ad === 5 || INDEXES.indexOf(c) === -1;
-          if (showMaze || g.mode === "gameover") c = cm.upperCase(c);
-          const spriteNum = INDEXES.indexOf(c) + 1;
-          if (spriteNum > 0 && c !== "P") { // (the door: drawMaze, in its own pink)
-            const j = (spriteNum - 1) * MAXC + 2; // style 1 (the standard walls)
-            rctx.globalAlpha = fadeOn && fadeable ? Math.max(0, Math.min(1, g.fadeTimer / g.fadeLength())) : 1;
-            rctx.drawImage(s.img, (j % s.cols) * 8, Math.floor(j / s.cols) * 8, 8, 8, x * TILE, (y + 3) * TILE, 8, 8);
+      // the walls' shapes, drawn tile by tile only when they change (a new maze, the Blindfold showing them, a fade's step); every
+      // other frame they're one copy (2026-12-04: drawing ~800 tiles a frame was the biggest cost of styles 27 and 28)
+      const upper = showMaze || g.mode === "gameover", fadeA = fadeOn ? Math.round(Math.max(0, Math.min(1, g.fadeTimer / g.fadeLength())) * 64) / 64 : 1;
+      const shapeKey = cm.name + "|" + w + "|" + h + "|" + upper + "|" + ad + "|" + fadeOn + "|" + fadeA;
+      if (shapeKey !== wallShapeKey || map !== wallShapeMap) {
+        if (wallShape.width !== w || wallShape.height !== h) { wallShape.width = w; wallShape.height = h; }
+        wsctx.clearRect(0, 0, w, h);
+        for (let y = 0; y < map.length; y++) {
+          const row = map[y];
+          for (let x = 0; x < row.length; x++) {
+            let c = row[x];
+            const fadeable = ad === 5 || INDEXES.indexOf(c) === -1;
+            if (upper) c = cm.upperCase(c);
+            const spriteNum = INDEXES.indexOf(c) + 1;
+            if (spriteNum > 0 && c !== "P") { // (the door: drawMaze, in its own pink)
+              const j = (spriteNum - 1) * MAXC + 2; // style 1 (the standard walls)
+              wsctx.globalAlpha = fadeOn && fadeable ? fadeA : 1;
+              wsctx.drawImage(s.img, (j % s.cols) * 8, Math.floor(j / s.cols) * 8, 8, 8, x * TILE, (y + 3) * TILE, 8, 8);
+            }
           }
         }
+        wsctx.globalAlpha = 1; wallShapeKey = shapeKey; wallShapeMap = map;
       }
-      rctx.globalAlpha = 1;
+      rctx.clearRect(0, 0, w, h);
+      rctx.drawImage(wallShape, 0, 0);
       const solar = paint === solarPaint && solarOn();
       if (solar) { // the Sun's sparks: where the walls' pixels are (read once a maze, before they're painted)
         const key = cm.name + "|" + w + "|" + h + "|" + showMaze + "|" + (fadeOn ? "f" : "");
