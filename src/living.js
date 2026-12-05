@@ -943,7 +943,7 @@
     const limbAt = (a, r = R) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
     // where it is and how hard it's shining, for render.js to light the ghosts by (in this canvas's pixels; the game's picture
     // is its middle, from ox, oy)
-    const light = { x: CX, y: CY, r: R, ox, oy: (H - 288) / 2, power: 0.9 };
+    const light = { x: CX, y: CY, r: R, reach: W * 1.1, ox, oy: (H - 288) / 2, power: 0.9, rays: [] }; // (rays: the beams, { a, spread, k })
     return { canvas: c, light, paint(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
       // its power swelling and ebbing with no rhythm to it: waves of unrelated lengths added up, so it never repeats (a heartbeat
@@ -986,8 +986,10 @@
         gr.addColorStop(0, `rgba(255,245,215,${0.95 * breath})`); gr.addColorStop(0.04, `rgba(255,215,140,${0.7 * breath})`); gr.addColorStop(0.14, `rgba(255,160,70,${0.38 * breath})`);
         gr.addColorStop(0.4, `rgba(255,110,35,${0.14 * breath})`); gr.addColorStop(1, "rgba(255,80,20,0)");
         x.fillStyle = gr; x.fillRect(0, 0, W, H); }
+      light.rays.length = 0;
       for (let i = 0; i < 9; i++) { // light streaming out of it, turning very slowly
         const a = aMin + (aMax - aMin) * ((i + 0.5) / 9) + Math.sin(t * 0.12 + i * 1.7) * 0.08, spread = 0.04 + 0.03 * Math.sin(t * 0.7 + i), k = (0.07 + 0.05 * Math.sin(t * 1.1 + i * 2.3)) * (1 + 0.8 * surge);
+        light.rays.push({ a, spread, k: k * breath });
         const gr = x.createRadialGradient(CX, CY, R, CX, CY, R + W * 1.1); gr.addColorStop(0, `rgba(255,220,160,${k * breath})`); gr.addColorStop(1, "rgba(255,200,140,0)");
         x.fillStyle = gr; x.beginPath(); x.moveTo(CX, CY); x.arc(CX, CY, R + W * 1.1, a - spread, a + spread); x.closePath(); x.fill();
       }

@@ -645,24 +645,37 @@
     function sunDir(px, py) { // the way to the sun from (px, py) and how strongly it shines there (nearer the limb, brighter)
       const L = living.sun && living.sun.light; if (!L) return null;
       const dx = L.x - L.ox - px, dy = L.y - L.oy - py, dist = Math.hypot(dx, dy);
-      return { ux: dx / dist, uy: dy / dist, I: L.power * (0.6 + 0.4 * Math.max(0, 1 - (dist - L.r) / 220)) };
+      // how much of the sun's beams falls on it (the wedges streaming out of it: their light where it stands, soft at their edges)
+      const phi = Math.atan2(-dy, -dx), fall = Math.max(0, 1 - (dist - L.r) / L.reach); let beam = 0;
+      for (const r of L.rays) beam += r.k * fall * Math.max(0, Math.min(1, (r.spread - Math.abs(phi - r.a)) / 0.012 + 0.5));
+      return { ux: dx / dist, uy: dy / dist, I: L.power * (0.6 + 0.4 * Math.max(0, 1 - (dist - L.r) / 220)), beam: Math.min(1, beam / 0.14) };
     }
-    // its shadow, drawn before it: its silhouette thrown away from the sun, a hard dark one 2 px off and a softer one further
-    // (the author, 2026-12-04: "a little shadow effect on the opposite side of the sunlight")
-    const shC = document.createElement("canvas"), shX = shC.getContext("2d"); shC.width = shC.height = 16;
+    // its shadow, drawn before it: its silhouette stretched away from the sun, long and faint, about one and a half times its width,
+    // fading toward the far end, longer and darker as the sun swells (the author, 2026-12-04: "a little shadow effect on the
+    // opposite side of the sunlight"; then "longer, but lighter": a short, firm 2-3 px drop shadow came first)
+    const shC = document.createElement("canvas"), shX = shC.getContext("2d"), SHW = 80; shC.width = shC.height = SHW;
+    const slC = document.createElement("canvas"), slX = slC.getContext("2d"); slC.width = slC.height = 16;
     function sunShadow(s, i, px, py, alpha) {
       const d = sunDir(px, py); if (!d) return;
       const sx = (i % s.cols) * s.fw, sy = Math.floor(i / s.cols) * s.fh;
-      shX.globalCompositeOperation = "source-over"; shX.clearRect(0, 0, 16, 16);
-      shX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
-      shX.globalCompositeOperation = "source-in"; shX.fillStyle = "rgb(12,3,0)"; shX.fillRect(0, 0, 16, 16);
-      ctx.save(); ctx.imageSmoothingEnabled = true;
-      for (const [off, a] of [[3.2, 0.18], [2, 0.42]]) { ctx.globalAlpha = Math.min(1, a * d.I) * alpha; ctx.drawImage(shC, px - 8 - d.ux * off, py - 8 - d.uy * off); }
+      slX.globalCompositeOperation = "source-over"; slX.clearRect(0, 0, 16, 16);
+      slX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
+      slX.globalCompositeOperation = "source-in"; slX.fillStyle = "rgb(10,2,0)"; slX.fillRect(0, 0, 16, 16);
+      const L = living.sun.light, k = Math.max(0, Math.min(1, (L.power - 0.86) / 0.12)); // (the sun's swells: 0 to 1)
+      const len = (19 + 9 * k) * (0.75 + 0.35 * d.beam), step = qual() === 2 ? 2 : 1, c = SHW / 2 - 8;
+      shX.clearRect(0, 0, SHW, SHW); shX.imageSmoothingEnabled = true;
+      for (let o = len; o >= 1; o -= step) { // (far end first, fading; the near copies laid over it)
+        shX.globalAlpha = 0.12 + 0.88 * (1 - o / len) ** 1.5;
+        shX.drawImage(slC, c - d.ux * o, c - d.uy * o);
+      }
+      shX.globalAlpha = 1;
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, (0.06 + 0.06 * k + 0.26 * d.beam) * d.I) * alpha; // (faint in the dark between the beams, clear in one)
+      ctx.drawImage(shC, px - SHW / 2, py - SHW / 2);
       ctx.restore();
     }
     function sunlit(s, i, px, py, alpha) {
       const d = sunDir(px, py); if (!d) return;
-      const ux = d.ux, uy = d.uy, I = d.I * alpha;
+      const ux = d.ux, uy = d.uy, I = d.I * (0.85 + 0.3 * d.beam) * alpha; // (a beam on it lights it up a little more)
       const sx = (i % s.cols) * s.fw, sy = Math.floor(i / s.cols) * s.fh;
       const lg = () => litX.createLinearGradient(8 + ux * 8, 8 + uy * 8, 8 - ux * 8, 8 - uy * 8); // (from the sun's side across)
       litX.globalCompositeOperation = "source-over"; litX.clearRect(0, 0, 16, 16);
