@@ -2047,6 +2047,7 @@
     // the "discarded" look (an experiment): the monitor tilted by RUIN_ANGLE radians (also in main.js toGame, via
     // presenter.ruinAngle), its glass cracked, lying in a ruin
     const RUIN_ANGLE = 0.09; // the backdrop's brightness (the pictures are already at 25%)
+    const CRT_SAT = 1.35; // (the CRT look's saturation boost: 1 = none)
     const pU = mk(HDR + `
       uniform sampler2D bezTex, back; uniform float backOn; uniform vec4 zmap; uniform vec2 res; uniform vec4 frame; uniform float time, dpr, hourAngle, tv, vec, ruin; // frame: the screen's rect in the canvas (uv); tv: 1 = living-room TV; vec: 1 = vector
       float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -2278,6 +2279,12 @@
           float vg = 1.0 - 0.55 * pow(length(q * vec2(0.82, 0.74)), 2.6);
           c *= clamp(vg, 0.0, 1.0) * (vec > 0.5 ? 1.15 : 1.4);
           c = pow(max(c, 0.0), vec3(0.88, 0.88, 0.8));   // lift shadows, blues most
+          // the CRT look's colours a little more vivid (the author, 2026-12-04: washed out and bland beside the plain look and the TV;
+          // the glow, the grille and the lifted shadows all pale them); not the TV, vector or discarded looks
+          if (tv < 0.5 && vec < 0.5 && ruin < 0.5) {
+            float sl = dot(c, vec3(0.299, 0.587, 0.114)); c = max(mix(vec3(sl), c, ${CRT_SAT.toFixed(2)}), 0.0);
+            float pk = max(max(c.r, c.g), c.b); c /= mix(1.0, max(pk, 1.0), 0.6); // (over-bright colours brought partway down keeping their hue: clipped, light pink went white)
+          }
           // mains flicker, rolling hum bar
           c *= 1.0 - (vec > 0.5 ? 0.07 : 0.05) * hash(vec2(floor(time * 60.0), 1.0)); // a vector's refresh flickers a bit more
           if (vec < 0.5) c *= 1.0 + 0.1 * pow(0.5 + 0.5 * sin(6.2832 * (ty * 1.0 - time * 0.09)), 10.0);
