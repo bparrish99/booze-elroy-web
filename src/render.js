@@ -664,12 +664,15 @@
       const L = living.sun.light, k = Math.max(0, Math.min(1, (L.power - 0.86) / 0.12)); // (the sun's swells: 0 to 1)
       const len = (19 + 9 * k) * (0.75 + 0.35 * d.beam), step = qual() === 2 ? 2 : 1, c = SHW / 2 - 8;
       shX.clearRect(0, 0, SHW, SHW); shX.imageSmoothingEnabled = true;
-      for (let o = len; o >= 1; o -= step) { // (far end first, fading; the near copies laid over it)
-        shX.globalAlpha = 0.12 + 0.88 * (1 - o / len) ** 1.5;
-        shX.drawImage(slC, c - d.ux * o, c - d.uy * o);
-      }
-      shX.globalAlpha = 1;
-      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, (0.06 + 0.06 * k + 0.26 * d.beam) * d.I) * alpha; // (faint in the dark between the beams, clear in one)
+      shX.globalCompositeOperation = "source-over";
+      for (let o = 1; o <= len; o += step) shX.drawImage(slC, c - d.ux * o, c - d.uy * o); // (its whole length, solid)
+      // then faded evenly from where it stands to the far end (copies at falling strengths piled up, so it stayed dark most of
+      // the way and faded only at the end: the author wanted it linear)
+      const m = SHW / 2, gr = shX.createLinearGradient(m, m, m - d.ux * (len + 8), m - d.uy * (len + 8));
+      gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+      shX.globalCompositeOperation = "destination-in"; shX.fillStyle = gr; shX.fillRect(0, 0, SHW, SHW);
+      shX.globalCompositeOperation = "source-over";
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = Math.min(1, (0.07 + 0.07 * k + 0.34 * d.beam) * d.I) * alpha; // (faint in the dark between the beams, clear in one)
       ctx.drawImage(shC, px - SHW / 2, py - SHW / 2);
       ctx.restore();
     }
