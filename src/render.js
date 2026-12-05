@@ -860,7 +860,9 @@
       }
       return L.canvas;
     }
-    const backgroundOf = (name) => assets.backgrounds[name] || livingBackground(name);
+    // christmas in the plain look: the game is on the side of the present (main.js diorama), its own picture the wrapping paper
+    let diorama = false;
+    const backgroundOf = (name) => assets.backgrounds[name] || livingBackground(name === "christmas" && diorama ? "giftwrap" : name);
     // heat shimmer with the Sun background (the author, 2026-12-04: "a shimmering mirage"): everything in the picture wavers
     // gently, as if seen through rising hot air: its rows nudged sideways by under a pixel, in soft patches drifting upward, on
     // the styles' clock (a pause holds it). Pictures only; the governor's level 2 drops it, level 1 makes the bands coarser
@@ -1996,7 +1998,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { setDiorama: (on) => { diorama = !!on; }, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }

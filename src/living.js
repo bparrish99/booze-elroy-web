@@ -1062,6 +1062,8 @@
     } };
   }
 
-  const MAKERS = { space, ocean, meadow, sun, bar };
+  // christmas (the author, 2026-12-05): src/christmas.js; "giftwrap" is the game's own picture while it's on the present
+  const christmas = (w, h) => root.BoozeChristmas.background(w, h), giftwrap = () => root.BoozeChristmas.giftwrap();
+  const MAKERS = { space, ocean, meadow, sun, bar, christmas, giftwrap };
   root.BoozeLiving = { NAMES: Object.keys(MAKERS), create: (name, w, h) => MAKERS[name](w, h), WIDE: ["space", "ocean", "meadow", "sun"] };
 })(typeof self !== "undefined" ? self : this);

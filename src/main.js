@@ -471,22 +471,37 @@
       const dpr = window.devicePixelRatio || 1;
       const st = document.getElementById("stage"); const availH = st.clientHeight, availW = st.clientWidth;
       const scale = Math.min(availH / 288, availW / 224);
-      const cssW = Math.floor(224 * scale), cssH = Math.floor(288 * scale);
+      let cssW = Math.floor(224 * scale), cssH = Math.floor(288 * scale);
       fullBezel = wantsFullBezel(); fitLook = core.g.config && core.g.config.crtEffect; // the bezel is baked per look
-      const cw = fullBezel ? Math.min(availW, Math.round(cssW * MARGIN)) : cssW, chh = fullBezel ? Math.min(availH, Math.round(cssH * MARGIN)) : cssH;
-      const left = Math.round((availW - cw) / 2), top = Math.round((availH - chh) / 2);
+      let cw = fullBezel ? Math.min(availW, Math.round(cssW * MARGIN)) : cssW, chh = fullBezel ? Math.min(availH, Math.round(cssH * MARGIN)) : cssH;
+      let left = Math.round((availW - cw) / 2), top = Math.round((availH - chh) / 2);
+      // Christmas in the plain look: the room behind it all (made for this window), and once the camera has pulled back, the
+      // canvas made the size of the present's side and put there, so the game is drawn sharp at that size
+      const dpr0 = window.devicePixelRatio || 1, dioNow = dioOn();
+      R.setDiorama(dioNow);
+      if (dioNow) {
+        const DW = Math.round(availW * dpr0), DH = Math.round(availH * dpr0);
+        if (!dio || dio.W !== DW || dio.H !== DH) dio = BoozeChristmas.room(DW, DH, { faceMin: 288 });
+        dioNormal = { left: (availW - cssW) / 2, top: (availH - cssH) / 2, w: cssW, h: cssH, dpr: dpr0 };
+      } else { dio = null; dioE = 0; dioSettled = false; canvas.style.transform = ""; }
+      const dioFace = dioNow && dioSettled ? dio.face : null;
+      if (dioFace) { left = Math.round(dioFace.x / dpr0); top = Math.round(dioFace.y / dpr0); }
+      if (dioFace) { cssW = cw = Math.round(dioFace.w / dpr0); cssH = chh = Math.round(dioFace.h / dpr0); }
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
-      canvas.style.position = fullBezel ? "absolute" : "relative"; // (relative: above #bezel, which the plain look paints the window on) canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
+      canvas.style.left = dioFace ? left + "px" : ""; canvas.style.top = dioFace ? top + "px" : "";
+      canvas.style.position = fullBezel || dioFace ? "absolute" : "relative"; // (relative: above #bezel, which the plain look paints the window on) canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
       scr = { x: (cw - cssW) / 2, y: (chh - cssH) / 2, w: cssW, h: cssH };
       const W = Math.round(availW * dpr), H = Math.round(availH * dpr);
       const bg = P.resize(Math.round(cw * dpr), Math.round(chh * dpr), chh, { x: scr.x / cw, y: scr.y / chh, w: cssW / cw, h: cssH / chh },
         fullBezel ? { w: W, h: H, x: Math.round(left * dpr), y: Math.round(top * dpr) } : null);
       if (bg) { bezelCanvas.width = W; bezelCanvas.height = H; bezelCanvas.getContext("2d").putImageData(bg, 0, 0); }
       bezelCanvas.style.display = bg ? "block" : "none";
+      dioShown = false; // (Christmas shows it again on its next paint)
       // the plain look: space and ocean fill the whole window (the author, 2026-12-01). The renderer makes them this many game
       // pixels wide / tall (the 224x288 in the middle, an even margin each side) and paintWide puts the lot behind the canvas
       wide = null;
-      if (core.g.config && core.g.config.crtEffect === false) {
+      if (dioNow) R.setWide(null); // (the room is the window: no wide background)
+      else if (core.g.config && core.g.config.crtEffect === false) {
         const s = cssW / 224, ww = 224 + 2 * Math.ceil(Math.max(0, availW / s - 224) / 2 + 1), wh = 288 + 2 * Math.ceil(Math.max(0, availH / s - 288) / 2 + 1);
         wide = { s, ww, wh, left: (availW - cssW) / 2, top: (availH - cssH) / 2, W, H, dpr };
         R.setWide(ww, wh);
@@ -494,7 +509,33 @@
       wideOn = false;
     }
     let wide = null, wideOn = false;
+    // Christmas (the author, 2026-12-05): in the plain look, an idyllic living room fills the window and the game is on one side
+    // of the biggest present under the tree, a small part of the picture (src/christmas.js). Only in a game: the camera starts
+    // close, the present's side exactly over the game's usual place, and pulls back to the whole room when a game starts, and
+    // pushes in again when it's over, so the menus stay full size. During the move the canvas is just scaled (CSS); once it
+    // has pulled back, fit() makes it the present's size (sharp)
+    let dio = null, dioE = 0, dioSettled = false, dioNormal = null, dioShown = false, dioLast = 0, dioSkip = 0;
+    const dioOn = () => typeof BoozeChristmas !== "undefined" && !!(core.g.config && core.g.config.crtEffect === false && core.g.config.background === "christmas");
+    function paintDiorama() {
+      const now = performance.now(), dt = Math.min(0.1, (now - dioLast) / 1000); dioLast = now;
+      if (!dioOn()) { if (dio) fit(); if (dioShown) { dioShown = false; bezelCanvas.style.display = "none"; } return false; }
+      if (!dio) fit();
+      const want = core.g.scene.name === "game", was = dioE;
+      dioE = Math.max(0, Math.min(1, dioE + (want ? dt / 1.8 : -dt / 1.1)));
+      if (was === 1 && dioE < 1) { dioSettled = false; fit(); } // (pushing in: the canvas back to its usual size, scaled down to start)
+      if (dioE === 1 && !dioSettled) { dioSettled = true; fit(); }
+      const N = dioNormal, d = N.dpr, e = dioE * dioE * (3 - 2 * dioE);
+      const cam = dio.cam(e, { x: N.left * d, y: N.top * d, w: N.w * d, h: N.h * d });
+      if (!dioSettled && dioE > 0) { const f = dio.faceAt(cam); canvas.style.transformOrigin = "0 0"; canvas.style.transform = `translate(${f.x / d - N.left}px,${f.y / d - N.top}px) scale(${f.w / d / N.w})`; }
+      else canvas.style.transform = "";
+      if (!dioShown || bezelCanvas.width !== dio.W || bezelCanvas.height !== dio.H) { dioShown = true; wideOn = false; bezelCanvas.width = dio.W; bezelCanvas.height = dio.H; bezelCanvas.style.display = "block"; }
+      // (the quality governor stepped down: the room repainted every other / third frame once the camera is still)
+      const ql = R.quality().level; dioSkip = (dioSkip + 1) % (ql + 1);
+      if (!dioSettled || !ql || dioSkip === 0) dio.paint(bezelCanvas.getContext("2d"), now / 1000, dt * (dioSettled ? ql + 1 : 1), cam);
+      return true;
+    }
     function paintWide() {
+      if (paintDiorama()) return;
       const wb = wide && R.wideBackground();
       if (!wb) { if (wideOn) { wideOn = false; bezelCanvas.style.display = "none"; } return; }
       if (!wideOn) { wideOn = true; bezelCanvas.width = wide.W; bezelCanvas.height = wide.H; bezelCanvas.style.display = "block"; }
@@ -670,8 +711,8 @@
     window.addEventListener("keyup", (e) => { const k = KEYMAP[e.code]; if (k) { down[k] = false; e.preventDefault(); if (EL.active()) EL.key(k, false); } });
     // mouse / touch for the menus (pointer position is mapped back through the CRT barrel distortion)
     function toGame(e) {
-      const rc = canvas.getBoundingClientRect();
-      let ux = (e.clientX - rc.left - scr.x) / scr.w, uy = 1 - (e.clientY - rc.top - scr.y) / scr.h;
+      const rc = canvas.getBoundingClientRect(), k = rc.width / (canvas.offsetWidth || rc.width || 1); // (k: Christmas's camera scaling the canvas)
+      let ux = ((e.clientX - rc.left) / k - scr.x) / scr.w, uy = 1 - ((e.clientY - rc.top) / k - scr.y) / scr.h;
       let sx = ux, sy = uy;
       if (core.g.config.crtEffect) {
         if (core.g.config.crtEffect === "discarded" && P.ruinAngle) { // the tilted monitor (the same turn as render.js tilt)

@@ -54,7 +54,7 @@
   const exactSetOf = (l) => (l.ghostSpeed <= 0.75 ? 3 : l.ghostSpeed <= 0.85 ? 4 : l.pacSpeed >= 1 ? 5 : 6);
   const BACKGROUND_OPTIONS = ["none", "stars", "beach", "arcade", "forest", "city", "canyon", "clouds", "planets", "abstract",
     "wave1", "wave2", "lines", "retro", "tan", "aqua", "green", "blue", "purple", "pac1", "pac2", "pac3",
-    "space", "ocean", "meadow", "sun"]; // (purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow and sun, 2026-12-02)
+    "space", "ocean", "meadow", "sun", "christmas"]; // (christmas, 2026-12-05: last, and Random never picks it, RANDOM_BGS; purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow and sun, 2026-12-02)
   const SOUND_NAMES = ["thrust", "crash", "bonk", "ping", "reload", "opening", "wakka1", "wakka2", "fruit", "died", "scared", "ateGhost", "siren1", "siren2", "siren3",
     "siren4", "siren5", "dead", "extrapac", "coindrop", "phase", "intermission1"];
   const LOOPING = new Set(["scared", "siren1", "siren2", "siren3", "siren4", "siren5", "dead"]);
@@ -113,6 +113,9 @@
     // (env.styleRand, 2026-11-18: a viewer's Random styles drew from the game's RNG and threw replays out of step, a
     // phone's replay of a PC's game went its own way); without it, as in the original
     const styleRand = (m, n) => (env.styleRand ? env.styleRand(m, n, rand) : rand(m, n));
+    // Random's background picks: every background but none and christmas (the game on a present in a room: never sprung on
+    // anyone; the same range Random had before christmas came, so its draws are unchanged)
+    const RANDOM_BG = () => BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.length - 1) - 1];
     const rand = (m, n) => {
       const r = rng();
       if (m === undefined) return r;
@@ -360,7 +363,7 @@
         if (g.config.mazeColor === 99) g.currentMazeColor = defaultColor;
         else if (g.config.mazeColor === 0) g.currentMazeColor = styleRand(1, maze.maxColors - 1); // Random: 1-26 (never 27, darkstar: the author)
         else g.currentMazeColor = g.config.mazeColor;
-        g.currentBackground = g.config.background === "random" ? BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.length) - 1] : g.config.background;
+        g.currentBackground = g.config.background === "random" ? RANDOM_BG() : g.config.background;
         g.startX = (getCurrentMaze().w * 8 / 2) - 224 / 2;
         g.startY = (getCurrentMaze().h * 8 / 2) - 248 / 2;
         g.xDelta = 0;
@@ -2451,7 +2454,7 @@
       Object.assign(ON_OFF("pinkyBug"), { y: 19 }),
       Object.assign(opt("scatterOption", [false, 1, 2, 3], ["Normal", "Random", "mspac", "Never"]), { y: 20 }),
       Object.assign(ON_OFF("freeGhost"), { y: 21 }),
-      Object.assign(opt("background", bgNames, bgNames.map(cap), (v) => { g.currentBackground = v === "random" ? BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.length) - 1] : v; }), { y: 24 }),
+      Object.assign(opt("background", bgNames, bgNames.map(cap), (v) => { g.currentBackground = v === "random" ? RANDOM_BG() : v; }), { y: 24 }),
       Object.assign(opt("mazeColor", MAZE_COLORS, ["Default"].concat(range(1, 26), [27, 28, "Random"])), { y: 25 }),
       Object.assign(ON_OFF("crtEffect"), { y: 26 }),
       Object.assign(opt("volume", range(0, 10), null, () => applyVolume()), { y: 27, x: 18 }),
@@ -2587,7 +2590,7 @@
       const saved = env.loadConfig ? env.loadConfig() : null;
       if (saved && typeof saved === "object") for (const k of Object.keys(saved)) if (g.defaultConfig[k] !== undefined && k !== "fullscreen") g.config[k] = saved[k];
       if (env.fixedVolume != null) g.config.volume = g.defaultConfig.volume = env.fixedVolume; // web edition: a saved volume no longer counts
-      if (g.config.background === "random") g.currentBackground = BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.length) - 1];
+      if (g.config.background === "random") g.currentBackground = RANDOM_BG();
       setCurrentMaze(g.config.mazepack);
       applyVolume(); applyMusicVolume();
       setScene("attract");
