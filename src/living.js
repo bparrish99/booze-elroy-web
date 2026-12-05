@@ -941,12 +941,16 @@
       stars.push({ x: sx, y: sy, b: rnd(0.15, 0.4), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: false, tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))], dim: over });
     }
     const limbAt = (a, r = R) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
-    return { canvas: c, paint(t) {
+    // where it is and how hard it's shining, for render.js to light the ghosts by (in this canvas's pixels; the game's picture
+    // is its middle, from ox, oy)
+    const light = { x: CX, y: CY, r: R, ox, oy: (H - 288) / 2, power: 0.9 };
+    return { canvas: c, light, paint(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
       // its power swelling and ebbing with no rhythm to it: waves of unrelated lengths added up, so it never repeats (a heartbeat
       // every 2.4 s, with waves of light rolling out on each, was too clockwork: "it disturbs my SUN MADNESS", the author)
       const sw = Math.sin(t * 0.37) + Math.sin(t * 0.61 + 1.3) + Math.sin(t * 1.03 + 4.1) + 0.5 * Math.sin(t * 1.71 + 2.2), surge = Math.max(0, sw) / 3.5;
       const breath = 0.9 + 0.05 * Math.sin(t * 0.5) + 0.03 * Math.sin(t * 1.3 + 1) + 0.08 * surge;
+      light.power = breath;
       // the living things: flares, eruptions
       if ((nextFlare -= dt) <= 0) { nextFlare = rnd(0.4, 1.2); let a = randA(); for (let k = 0; k < 6 && !onScreen(a); k++) a = randA(); flares.push({ a, d: rnd(0.002, 0.03), s: rnd(10, 30), age: 0, life: rnd(2, 4.5) }); }
       if ((nextBlast -= dt) <= 0) { nextBlast = rnd(5, 10); let a = randA(); for (let k = 0; k < 6 && !onScreen(a); k++) a = randA(); blasts.push({ a, age: 0, life: rnd(3.5, 5.5), sp: rnd(40, 70), size: rnd(14, 26) }); }

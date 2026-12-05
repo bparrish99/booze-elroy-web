@@ -229,6 +229,8 @@
       if (sunPac && !angle) sunAfterimage(o, s, frameIndex - 1);
       if (sunPac && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && !angle) { blit(s, frameIndex - 1, camX() + x, camY() + y + 24, 0, 8, 8); sunBody(s, frameIndex - 1, camX() + x, camY() + y + 24, styleClock()); }
       else blit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, angle, 8, 8);
+      if (o.target && !T(o.dead) && !angle && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && sunShown === drawCount && !raveOn())
+        sunlit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, col[3]);
       ctx.imageSmoothingEnabled = false;
       if (inGame) setColor(1, 1, 1);
     }
@@ -628,6 +630,34 @@
       ctx.save();
       ctx.shadowBlur = qual() === 2 ? 0 : 7 + 2.5 * fl; ctx.shadowColor = `rgba(255,${Math.round(150 + 20 * fl)},30,0.95)`;
       ctx.drawImage(sunSpr, x - 8, y - 8);
+      ctx.restore();
+    }
+    // the Sun background shining on the ghosts (the author, 2026-12-04: "in the natural way they would, considering their position
+    // and the position of the giant sun"): lit from the sun's centre wherever each one is, so the light comes from the left, more
+    // from above low down and from below up top; warm light on the side facing it, shade on the far side, a bright rim where its
+    // edge faces the sun; stronger nearer the limb and with the sun's swells. Every maze style, every look; not eyes; render only
+    const litC = document.createElement("canvas"), litX = litC.getContext("2d"), rimC = document.createElement("canvas"), rimX = rimC.getContext("2d");
+    litC.width = litC.height = rimC.width = rimC.height = 16;
+    function sunlit(s, i, px, py, alpha) {
+      const L = living.sun && living.sun.light; if (!L) return;
+      const dx = L.x - L.ox - px, dy = L.y - L.oy - py, dist = Math.hypot(dx, dy), ux = dx / dist, uy = dy / dist;
+      const I = L.power * (0.6 + 0.4 * Math.max(0, 1 - (dist - L.r) / 220)) * alpha; // (nearer the limb, brighter)
+      const sx = (i % s.cols) * s.fw, sy = Math.floor(i / s.cols) * s.fh;
+      const lg = () => litX.createLinearGradient(8 + ux * 8, 8 + uy * 8, 8 - ux * 8, 8 - uy * 8); // (from the sun's side across)
+      litX.globalCompositeOperation = "source-over"; litX.clearRect(0, 0, 16, 16);
+      litX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
+      let gr = lg(); gr.addColorStop(0, "rgb(255,246,230)"); gr.addColorStop(0.45, "rgb(235,215,200)"); gr.addColorStop(1, `rgb(${Math.round(255 - 140 * I)},${Math.round(255 - 165 * I)},${Math.round(255 - 150 * I)})`);
+      litX.globalCompositeOperation = "multiply"; litX.fillStyle = gr; litX.fillRect(0, 0, 16, 16); // shade, the far side darkest (a cool dusky red)
+      gr = lg(); gr.addColorStop(0, `rgba(255,170,70,${0.55 * I})`); gr.addColorStop(0.5, "rgba(255,150,50,0)");
+      litX.globalCompositeOperation = "lighter"; litX.fillStyle = gr; litX.fillRect(0, 0, 16, 16); // warm light on the near side
+      litX.globalCompositeOperation = "destination-in"; litX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
+      // the rim: its pixels whose neighbour toward the sun is empty (the sprite less itself moved a pixel away from the sun)
+      rimX.globalCompositeOperation = "source-over"; rimX.clearRect(0, 0, 16, 16); rimX.imageSmoothingEnabled = true;
+      rimX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
+      rimX.globalCompositeOperation = "destination-out"; rimX.drawImage(s.img, sx, sy, s.fw, s.fh, -ux * 1.2, -uy * 1.2, s.fw, s.fh);
+      rimX.globalCompositeOperation = "source-in"; rimX.fillStyle = "rgb(255,236,190)"; rimX.fillRect(0, 0, 16, 16);
+      ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(litC, px - 8, py - 8);
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.min(1, 0.85 * I); ctx.drawImage(rimC, px - 8, py - 8);
       ctx.restore();
     }
     const wallShape = document.createElement("canvas"), wsctx = wallShape.getContext("2d"); let wallShapeKey = null, wallShapeMap = null;
