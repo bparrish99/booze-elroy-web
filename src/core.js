@@ -2432,7 +2432,8 @@
     const AV_KEYS = ["background", "mazeColor", "crtEffect", "volume", "musicVolume", "proMode"]; // the Audio/Video section
     // web edition: 100 = style "27": DARKSTAR, the author's rave (2026-11-17; src/rave.js, render.js; the living rainbow
     // maze, music and lights); 27 itself is the white flash at a board's end. Random never picks it
-    // 101 = style "Sun": the sun's colours swirling (render.js SOLAR; the author, 2026-12-02). The Sun background always has it,
+    // 101 = style "28": the sun's colours swirling (render.js SOLAR; the author, 2026-12-02; shown as "Sun" for a while, back to
+    // "28" on 2026-12-04: every other style is a number). The Sun background always has it,
     // whatever the style; any other background has it when it's picked. Random never picks it
     const MAZE_COLORS = [99].concat(range(1, 26), [100, 101, 0]);
     const optMenu = Object.assign([
@@ -2451,7 +2452,7 @@
       Object.assign(opt("scatterOption", [false, 1, 2, 3], ["Normal", "Random", "mspac", "Never"]), { y: 20 }),
       Object.assign(ON_OFF("freeGhost"), { y: 21 }),
       Object.assign(opt("background", bgNames, bgNames.map(cap), (v) => { g.currentBackground = v === "random" ? BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.length) - 1] : v; }), { y: 24 }),
-      Object.assign(opt("mazeColor", MAZE_COLORS, ["Default"].concat(range(1, 26), [27, "Sun", "Random"])), { y: 25 }),
+      Object.assign(opt("mazeColor", MAZE_COLORS, ["Default"].concat(range(1, 26), [27, 28, "Random"])), { y: 25 }),
       Object.assign(ON_OFF("crtEffect"), { y: 26 }),
       Object.assign(opt("volume", range(0, 10), null, () => applyVolume()), { y: 27, x: 18 }),
       { text: "Reset Classic Pac-Man", sound: "phase", x: 6, y: 29, action() {
