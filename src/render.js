@@ -771,6 +771,7 @@
     }
     function livingBackground(name) {
       if (typeof BoozeLiving === "undefined" || !BoozeLiving.NAMES.includes(name)) return null;
+      if (name === "sun") sunShown = drawCount;
       const ws = wideFor(name), size = ws ? ws.w + "x" + ws.h : "";
       if (living[name] && living[name].size !== size) delete living[name]; // (a new window size or look: made afresh)
       const L = living[name] || (living[name] = Object.assign(BoozeLiving.create(name, ws && ws.w, ws && ws.h), { at: 0, t0: null, size }));
@@ -788,6 +789,25 @@
       return L.canvas;
     }
     const backgroundOf = (name) => assets.backgrounds[name] || livingBackground(name);
+    // heat shimmer with the Sun background (the author, 2026-12-04: "a shimmering mirage"): everything in the picture wavers
+    // gently, as if seen through rising hot air: its rows nudged sideways by under a pixel, in soft patches drifting upward, on
+    // the styles' clock (a pause holds it). Pictures only; the governor's level 2 drops it, level 1 makes the bands coarser
+    let sunShown = -1;
+    const shimmerCopy = document.createElement("canvas"), shctx = shimmerCopy.getContext("2d");
+    function heatShimmer() {
+      if (shimmerCopy.width !== GW || shimmerCopy.height !== GH) { shimmerCopy.width = GW; shimmerCopy.height = GH; }
+      shctx.clearRect(0, 0, GW, GH); shctx.drawImage(screen, 0, 0);
+      const t = styleClock(), band = qual() ? 4 : 2, A = 0.7;
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
+      for (let y = 0; y < GH; y += band) {
+        const yy = y + t * 14; // (the pattern rising, like hot air)
+        const patch = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(yy * 0.021 + 0.7 * Math.sin(t * 0.23)));
+        const dx = A * patch * (0.6 * Math.sin(yy * 0.13 - t * 2.3) + 0.3 * Math.sin(yy * 0.31 + t * 3.7) + 0.25 * Math.sin(yy * 0.047 - t * 0.9));
+        if (Math.abs(dx) < 0.05) continue;
+        ctx.drawImage(shimmerCopy, 0, y, GW, band, dx, y, GW, band);
+      }
+      ctx.restore(); ctx.imageSmoothingEnabled = false;
+    }
     // a background into the picture: a wide living one by its middle
     const paintBg = (c, bg) => { if (bg.cropX) c.drawImage(bg, bg.cropX, bg.cropY, GW, GH, 0, 0, GW, GH); else c.drawImage(bg, 0, 0, GW, GH); };
     function drawBackground() {
@@ -1787,6 +1807,7 @@
       else if (scene === "nameEntry") drawNameEntry();
       else if (scene === "profile") drawProfile();
       else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, GW, GH); print(scene, 2, 2, 0); }
+      if (sunShown === drawCount && scene !== "mina" && qual() < 2) heatShimmer();
       if (raveOn()) drawRave(); else confetti = []; // (none kept through a stretch without the lights, an intermission, to pop up after it)
       if (shaking) { ctx.restore(); mctx.restore(); }
       drawToast();
