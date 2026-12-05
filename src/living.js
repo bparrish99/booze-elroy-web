@@ -949,7 +949,7 @@
       const breath = 0.9 + 0.05 * Math.sin(t * 0.5) + 0.03 * Math.sin(t * 1.3 + 1) + 0.08 * surge;
       // the living things: flares, eruptions
       if ((nextFlare -= dt) <= 0) { nextFlare = rnd(0.4, 1.2); let a = randA(); for (let k = 0; k < 6 && !onScreen(a); k++) a = randA(); flares.push({ a, d: rnd(0.002, 0.03), s: rnd(10, 30), age: 0, life: rnd(2, 4.5) }); }
-      if ((nextBlast -= dt) <= 0) { nextBlast = rnd(5, 10); let a = randA(); for (let k = 0; k < 6 && !onScreen(a); k++) a = randA(); blasts.push({ a, age: 0, life: rnd(4.5, 6.5), span: rnd(0.03, 0.055), H: rnd(26, 44), sp: rnd(60, 110), lean: rnd(-0.6, 0.6), p: rnd(0, 7), drops: [], knots: [], tore: false }); }
+      if ((nextBlast -= dt) <= 0) { nextBlast = rnd(5, 10); let a = randA(); for (let k = 0; k < 6 && !onScreen(a); k++) a = randA(); blasts.push({ a, age: 0, life: rnd(3.5, 5.5), sp: rnd(40, 70), size: rnd(14, 26) }); }
       for (const f of flares) f.age += dt; for (const b2 of blasts) b2.age += dt;
       for (const arr of [flares, blasts]) for (let k = arr.length - 1; k >= 0; k--) if (arr[k].age >= arr[k].life) arr.splice(k, 1);
 
@@ -988,90 +988,14 @@
         x.fillStyle = gr; x.beginPath(); x.moveTo(CX, CY); x.arc(CX, CY, R + W * 1.1, a - spread, a + spread); x.closePath(); x.fill();
       }
       x.fillStyle = `rgba(255,200,150,${0.05 * breath + 0.03 * surge})`; x.fillRect(0, 0, W, H); // the glare over everything
-      // eruptions (2026-12-04: a ball on a stick read as cartoony, the author): an eruptive prominence. A bundle of glowing strands
-      // rises off the limb in an arch, swelling, faster as it goes; then its top tears free and balloons outward, slowing, a bright
-      // rim round a darker hollow with a glowing core, coming apart into broken threads; the legs left behind drain and sink back,
-      // knots of plasma sliding down them, and clumps thrown off at the tear arc back down onto the surface (coronal rain)
-      const toward = (px, py) => { const dx = px - CX, dy = py - CY, d = Math.sqrt(dx * dx + dy * dy) || 1; return [dx / d, dy / d, d]; };
-      const strandCol = (k, al) => k % 3 === 0 ? `rgba(255,250,220,${0.4 * al})` : `rgba(255,${170 + k * 8},${80 + k * 6},${0.28 * al})`;
+      // eruptions: a great blob of plasma thrown off the limb, swelling and fading as it goes
       for (const b2 of blasts) {
-        const f = b2.age / b2.life, T1 = 0.32, al = Math.min(1, f / 0.1) * (1 - Math.max(0, (f - 0.55) / 0.45)) * breath;
-        const a0 = b2.a - b2.span, a1 = b2.a + b2.span, F0 = limbAt(a0, R - 2), F1 = limbAt(a1, R - 2);
-        if (f < T1) { // rising: the arch lifting and swelling, its strands twisting
-          const gr = f / T1, hh = b2.H * (0.35 + 0.65 * gr * gr), sw = 0.5 + 0.6 * gr, ln = b2.lean * b2.span * gr;
-          const C1 = limbAt(b2.a - b2.span * sw + ln, R + hh * 1.35), C2 = limbAt(b2.a + b2.span * sw + ln, R + hh * 1.3);
-          x.strokeStyle = `rgba(255,170,80,${0.16 * al})`; x.lineWidth = 12 + 6 * gr; x.beginPath(); x.moveTo(F0[0], F0[1]); x.bezierCurveTo(C1[0], C1[1], C2[0], C2[1], F1[0], F1[1]); x.stroke();
-          for (let k = 0; k < 9; k++) {
-            const ph = b2.p + k * 0.7, j1 = Math.sin(t * 1.4 + ph) * (3 + 5 * gr), j2 = Math.cos(t * 1.1 + ph * 1.3) * (3 + 5 * gr);
-            x.strokeStyle = strandCol(k, al); x.lineWidth = k % 3 === 0 ? 1.2 : 1.8;
-            x.beginPath(); x.moveTo(F0[0], F0[1]); x.bezierCurveTo(C1[0] + j1, C1[1] + j2, C2[0] - j2, C2[1] + j1, F1[0], F1[1]); x.stroke();
-          }
-          continue;
-        }
-        const g2 = (f - T1) / (1 - T1);
-        if (!b2.tore) { // the moment it tears: what's thrown off, and what will drain down the legs
-          b2.tore = true;
-          for (let k = 0; k < 6; k++) {
-            const [px, py] = limbAt(b2.a + rnd(-1, 1) * b2.span, R + b2.H * rnd(0.8, 1.2)), [ux, uy] = toward(px, py), v = rnd(25, 60), side = rnd(-30, 30);
-            b2.drops.push({ x: px, y: py, vx: ux * v - uy * side, vy: uy * v + ux * side, s: rnd(1.2, 2.4) });
-          }
-          for (let k = 0; k < 8; k++) b2.knots.push({ leg: k % 2, u: rnd(0.75, 1), v: 0, d: rnd(0, 0.25), s: rnd(1, 2) });
-        }
-        // the torn top, ballooning out: rising, slowing (gravity), widening, its rim breaking into threads
-        const rise = R + b2.H * 1.15 + b2.sp * (1 - (1 - g2) * (1 - g2)), ang = b2.a + b2.lean * b2.span * (1 + g2);
-        const [ccx, ccy] = limbAt(ang, rise), [ux, uy] = toward(ccx, ccy), vx = -uy, vy = ux;
-        const rt = R * b2.span * (0.8 + 1.2 * g2), rr = rt * 0.8, bal = al * (1 - g2 * 0.4);
-        { const core = x.createRadialGradient(ccx - ux * rr * 0.25, ccy - uy * rr * 0.25, 0, ccx - ux * rr * 0.25, ccy - uy * rr * 0.25, rr * 0.55); // its glowing core
-          core.addColorStop(0, `rgba(255,220,150,${0.3 * bal})`); core.addColorStop(1, "rgba(255,140,50,0)"); x.fillStyle = core; x.fillRect(ccx - rr * 2, ccy - rr * 2, rr * 4, rr * 4); }
-        x.setLineDash([]);
-        for (let k = 0; k < 8; k++) { // the rim: strands round the outer side, open toward the sun
-          const jr = 1 + 0.12 * Math.sin(b2.p + k * 1.9 + t * 0.9), dash = 3 + 14 * (1 - g2), gap = 1 + 9 * g2 * g2;
-          x.setLineDash([dash, gap]); x.lineDashOffset = k * 5 + t * 6;
-          x.strokeStyle = strandCol(k, bal); x.lineWidth = k % 3 === 0 ? 1.1 : 1.6;
-          x.beginPath();
-          for (let i = 0; i <= 24; i++) {
-            const th = -1.95 + (3.9 * i) / 24, wob = 1 + 0.06 * Math.sin(th * 5 + k + t * 1.3);
-            const px = ccx + ux * Math.cos(th) * rr * jr * wob + vx * Math.sin(th) * rt * jr * wob, py = ccy + uy * Math.cos(th) * rr * jr * wob + vy * Math.sin(th) * rt * jr * wob;
-            if (i) x.lineTo(px, py); else x.moveTo(px, py);
-          }
-          x.stroke();
-        }
-        x.setLineDash([]); x.lineDashOffset = 0;
-        // its legs, still tied to the surface (a lightbulb shape): from each foot up to the rim's open end, thinning and breaking up
-        // as it rises, until they snap
-        const rimEnd = (th) => [ccx + ux * Math.cos(th) * rr + vx * Math.sin(th) * rt, ccy + uy * Math.cos(th) * rr + vy * Math.sin(th) * rt];
-        const legs = [[F0, rimEnd(-1.95)], [F1, rimEnd(1.95)]].map(([P0, P2]) => { const mx = (P0[0] + P2[0]) / 2, my = (P0[1] + P2[1]) / 2, [lx, ly] = toward(mx, my);
-          return [P0, [mx - lx * 6, my - ly * 6], P2]; }); // (bowed in a little, the way the field lines pinch)
-        const legA = al * Math.max(0, 1 - g2 * 1.3);
-        if (legA > 0) for (const [P0, P1, P2] of legs) for (let k = 0; k < 5; k++) {
-          const j = Math.sin(b2.p + k * 1.3 + t) * 2;
-          x.setLineDash(g2 > 0.25 ? [2 + 10 * (1 - g2), 2 + 10 * g2] : []); x.lineDashOffset = -t * 10 + k * 3; // (draining down, then breaking up)
-          x.strokeStyle = strandCol(k, legA); x.lineWidth = k % 3 === 0 ? 1 : 1.4;
-          x.beginPath(); x.moveTo(P0[0], P0[1]); x.quadraticCurveTo(P1[0] + j, P1[1] - j, P2[0] + j, P2[1]); x.stroke();
-        }
-        x.setLineDash([]); x.lineDashOffset = 0;
-        // knots of plasma sliding down the legs, quicker as they fall
-        for (const kn of b2.knots) {
-          if (g2 < kn.d) continue;
-          kn.v += dt * 0.5; kn.u = Math.max(0, kn.u - kn.v * dt);
-          const [P0, P1, P2] = legs[kn.leg], q = kn.u, [px, py] = [(1 - q) * (1 - q) * P0[0] + 2 * (1 - q) * q * P1[0] + q * q * P2[0], (1 - q) * (1 - q) * P0[1] + 2 * (1 - q) * q * P1[1] + q * q * P2[1]];
-          const ka = al * Math.min(1, kn.u * 4);
-          if (ka <= 0) continue;
-          const kg = x.createRadialGradient(px, py, 0, px, py, kn.s * 2.5); kg.addColorStop(0, `rgba(255,245,210,${0.7 * ka})`); kg.addColorStop(1, "rgba(255,150,50,0)");
-          x.fillStyle = kg; x.fillRect(px - 6, py - 6, 12, 12);
-        }
-        // clumps thrown off at the tear, arcing back down onto the surface
-        for (const d of b2.drops) {
-          if (d.gone) continue;
-          const [gx, gy, dist] = toward(d.x, d.y);
-          if (dist < R) { d.gone = true; continue; }
-          d.vx -= gx * 38 * dt; d.vy -= gy * 38 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
-          const da = al * Math.min(1, (dist - R) / 6);
-          x.strokeStyle = `rgba(255,${200},${120},${0.5 * da})`; x.lineWidth = d.s; x.beginPath(); x.moveTo(d.x, d.y); x.lineTo(d.x - d.vx * 0.12, d.y - d.vy * 0.12); x.stroke();
-          x.fillStyle = `rgba(255,245,215,${0.8 * da})`; x.fillRect(d.x - d.s / 2, d.y - d.s / 2, d.s, d.s);
-        }
+        const f = b2.age / b2.life, [bx2, by2] = limbAt(b2.a, R + b2.age * b2.sp), sz = b2.size * (1 + f * 2.5), al = Math.sin(Math.PI * Math.min(1, f * 1.4 + 0.05)) * (1 - f);
+        const gr = x.createRadialGradient(bx2, by2, 0, bx2, by2, sz);
+        gr.addColorStop(0, `rgba(255,250,220,${0.7 * al})`); gr.addColorStop(0.35, `rgba(255,170,70,${0.45 * al})`); gr.addColorStop(1, "rgba(255,90,20,0)");
+        x.fillStyle = gr; x.fillRect(bx2 - sz, by2 - sz, sz * 2, sz * 2);
+        const [lx, ly] = limbAt(b2.a, R); x.strokeStyle = `rgba(255,200,120,${0.35 * al})`; x.lineWidth = sz * 0.5; x.beginPath(); x.moveTo(lx, ly); x.lineTo(bx2, by2); x.stroke(); // (the stream behind it)
       }
-      x.setLineDash([]);
       // prominences: glowing loops arching off the limb, writhing
       x.lineCap = "round";
       for (const pr of proms) {
