@@ -473,7 +473,7 @@
         if (q) {
           const px = litPixels(q), cx = Math.cos(W.a), cy = Math.sin(W.a);
           const along = px.map(([x, y]) => (x - 8) * cx + (y - 8) * cy), lo = Math.min(...along), hi = Math.max(...along);
-          scoreFx.push({ age: 0, cx: pac.x, cy: pac.y + 24, dx: 0, dy: 0, bvx: 0, bvy: 0, ang: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.012 + Math.random() * 0.01),
+          scoreFx.push({ age: 0, cx: pac.x, cy: pac.y + 24, dx: 0, dy: 0, bvx: Math.cos(W.a) * W.v * 0.3, bvy: Math.sin(W.a) * W.v * 0.3, ang: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.015 + Math.random() * 0.01),
             parts: px.map(([x, y], k) => ({ lx: x - 7.5, ly: y - 7.5, x: 0, y: 0, vx: 0, vy: 0, free: -1,
             at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, // (downwind side first)
             off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6 })) });
@@ -484,8 +484,8 @@
       const body = (f, p) => { const c = Math.cos(f.ang), sn = Math.sin(f.ang); return [f.cx + f.dx + p.lx * c - p.ly * sn, f.cy + f.dy + p.lx * sn + p.ly * c]; };
       if (dt > 0) for (const f of scoreFx) {
         f.age += dt;
-        if (f.age > SCORE_HOLD) {
-          const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, (f.age - SCORE_HOLD) / 40);
+        { // (from the start: waiting until it began to come apart, it was hard to notice; the author)
+          const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12);
           f.bvx += (Math.cos(W.a) * W.v * 0.8 - f.bvx) * e; f.bvy += (Math.sin(W.a) * W.v * 0.8 - f.bvy) * e;
           f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * dt;
         }
