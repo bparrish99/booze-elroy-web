@@ -933,6 +933,13 @@
     const stars = Array.from({ length: Math.round(16 * A) }, () => ({ x: rnd(W * 0.45, W), y: rnd(0, H), b: rnd(0.5, 1), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: Math.random() < 0.3,
       tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))] }));
     for (const s of stars) s.dim = mazeDim(s.x, s.y);
+    // and fainter ones crowding in from the right (the author, 2026-12-04): thicker toward the right edge, reaching further over
+    // the maze but kept dim, none of them big
+    for (let i = 0, n = Math.round(34 * A); i < n; i++) {
+      const sx = W - (W - LX) * Math.pow(Math.random(), 1.7), sy = rnd(0, H);
+      const over = sy < oy + 22 || sy > oy + 274 || sx > ox + 224 ? 1 : Math.max(0, 1 - (ox + 224 - sx) / 150);
+      stars.push({ x: sx, y: sy, b: rnd(0.15, 0.4), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: false, tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))], dim: over });
+    }
     const limbAt = (a, r = R) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
     return { canvas: c, paint(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
