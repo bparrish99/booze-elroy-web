@@ -2433,8 +2433,8 @@
     // web edition: 100 = style "27": DARKSTAR, the author's rave (2026-11-17; src/rave.js, render.js; the living rainbow
     // maze, music and lights); 27 itself is the white flash at a board's end. Random never picks it
     // 101 = style "28": the sun's colours swirling (render.js SOLAR; the author, 2026-12-02; shown as "Sun" for a while, back to
-    // "28" on 2026-12-04: every other style is a number). The Sun background always has it,
-    // whatever the style; any other background has it when it's picked. Random never picks it
+    // "28" on 2026-12-04: every other style is a number). The Sun background has it with style
+    // Default (since 2026-12-04; before, whatever the style); any background has it when it's picked. Random never picks it
     const MAZE_COLORS = [99].concat(range(1, 26), [100, 101, 0]);
     const optMenu = Object.assign([
       Object.assign(opt("mazepack", PACKS, PACK_TEXTS, (v) => { g.currentMaze = setCurrentMaze(v); }), { y: 4 }),
