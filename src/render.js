@@ -515,8 +515,8 @@
       // each its own character (the author: they were all too alike): how fast it drifts and how far off the wind's line, how fast
       // it turns, and how its turning wanders (speeding up, slowing, now and then nearly stopping)
       const r = (lo, hi) => lo + Math.random() * (hi - lo);
-      scoreFx.push({ age: 0, cx, cy, dx: 0, dy: 0, bvx: ux * W.v * 0.15, bvy: uy * W.v * 0.15, ang: 0,
-        drift: r(0.45, 1.7), slant: r(-0.6, 0.6), spin: (Math.random() < 0.5 ? -1 : 1) * r(0.003, 0.016) / Math.sqrt(n), // (half as quick as first tried, on average: the author; a wide one turns slower)
+      scoreFx.push({ age: 0, cx, cy, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
+        drift: r(0.45, 1.7), slant: r(-0.6, 0.6), spin: (Math.random() < 0.5 ? -1 : 1) * r(0.0025, 0.013) / Math.sqrt(n), // (half as quick as first tried, on average, then a fifth less again: the author; a wide one turns slower)
         wob: r(0.3, 0.8), wobF: r(0.03, 0.08), wobP: r(0, 6.3),
         glow: glowOf(tint[2], tint[3], tint[4]),
         parts: px.map(([x, y, r, gg, b], k) => ({ lx: x, ly: y, x: 0, y: 0, vx: 0, vy: 0, free: -1, rgb: [r, gg, b],
@@ -537,7 +537,7 @@
       if (dt > 0) for (const f of scoreFx) {
         f.age += dt;
         const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12);
-        const da = W.a + f.slant, dv = W.v * 0.4 * f.drift;
+        const da = W.a + f.slant, dv = W.v * 0.32 * f.drift; // (0.4 a teensy bit much: the author)
         f.bvx += (Math.cos(da) * dv - f.bvx) * e; f.bvy += (Math.sin(da) * dv - f.bvy) * e;
         f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * (1 + f.wob * Math.sin(f.age * f.wobF + f.wobP)) * dt;
         for (const p of f.parts) {
