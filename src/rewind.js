@@ -100,7 +100,9 @@
       }
       return true;
     }
-    return { record, trigger, update, active: () => !!playback, historyLength: () => history.length };
+    // (a game restarted on the spot, main.js R: nothing from the old one to go back to, and a rewind playing back stops)
+    function reset() { playback = null; hold = 0; g.rewinding = false; history = []; }
+    return { record, trigger, update, reset, active: () => !!playback, historyLength: () => history.length };
   }
 
   const api = { create, snapshot, restore, HISTORY, SPEED, HOLD, SKIP };

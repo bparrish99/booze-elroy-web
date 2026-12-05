@@ -233,6 +233,20 @@
     const raveWanted = () => core.g.config && core.g.config.mazeColor === 100;
     let raveLastMode = null;
     let typed = "";
+    // R in a real game starts it again on the spot, with the same settings (borrowed ones too: an arena's, a leaderboard's, a
+    // pick's), like quitting and pressing Play (the author, 2026-12-04): the old game counts for nothing. Not in the attract demo,
+    // autoplay or a replay, and not once it's game over (that game's score may still be going up on a board)
+    function restartGame() {
+      const g = core.g;
+      if (g.scene.name !== "game" || g.attract || g.autoplay || (replay && replay.playing()) || g.mode === "gameover") return false;
+      for (const k of Object.keys(g.sounds)) g.sounds[k].stop();
+      if (rwd) rwd.reset();
+      g.paused = false;
+      lastScene = null; // (the frame loop sees a new game: the activity log, the day's streak, the no-life-lost run, walk in the park)
+      core.setScene("game");
+      g.sounds.coindrop.play();
+      return true;
+    }
     function cheatKey(e) {
       const sc = core.g.scene.name;
       if (!(CHEAT_SCENES.includes(sc) || sc === "arena") || sc === "attract" && !core.g.state.showHelperText) { typed = ""; return; }
@@ -640,6 +654,7 @@
         const k = KEYMAP[e.code]; if (k) { e.preventDefault(); audio.unlock(); if (!down[k]) { down[k] = true; EL.key(k, true); } } return;
       }
       cheatKey(e);
+      if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && restartGame()) { e.preventDefault(); return; }
       // name entry takes typed characters as they are (shifted symbols included)
       if (core.g.scene.name === "nameEntry" && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault(); core.keypressed(e.key); return;
