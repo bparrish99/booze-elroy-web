@@ -889,7 +889,9 @@
     const room = W - (ox + 224), twin = room >= 60 ? { x: ox + 224 + room * 0.55, y: Math.max(30, H * 0.17), r: 4 } : null;
     // the limb 27% across at mid-height, but never over the maze (the author): where the window has no room beside it (the other
     // looks, narrow windows) only a sliver shows at the left edge
-    const LX = Math.min(W * 0.27, ox + 8);
+    // (2026-12-04: in between, windows a little wider than the game, the limb came in up to 5 px over the maze and its flames
+    // washed out the upper-left corridor: now kept 30 px off the game's edge wherever there's room for it, the flames just touching)
+    const LX = Math.min(W * 0.27, Math.max(ox - 30, 8));
     const R = Math.max(W, H) * 1.15, CY = H * 0.3, CX = LX - Math.sqrt(R * R - (H * 0.5 - CY) ** 2); // (higher than the middle, the author: not symmetrical)
     // the visible stretch of the limb: angles from the centre whose limb point is on the screen (with room for flames)
     const aMax = Math.asin(Math.min(1, (H - CY + 60) / R)), aMin = -Math.asin(Math.min(1, (CY + 60) / R));
@@ -924,15 +926,13 @@
     const randA = () => rnd(aMin * 0.9, aMax * 0.9), onScreen = (a) => { const yy = CY + Math.sin(a) * R; return yy > -10 && yy < H + 10; };
     // prominences: loops off the limb, each with its own slow writhing
     const proms = Array.from({ length: Math.max(2, Math.round(3 * H / 288)) }, () => ({ a: rnd(aMin * 0.85, aMax * 0.85), span: rnd(0.025, 0.07), hgt: rnd(18, 42), p: rnd(0, 7), sp: rnd(0.15, 0.3) }));
-    // (never behind the maze: rows 3-33 of the game's picture, 24-272, a tile's margin each side; they read as dots there: the author,
-    // 2026-12-04. Where the window has no room round the game, only the strips above and below it have any)
-    const oy = (H - 288) / 2, behindMaze = (sx, sy) => sx > ox - 2 && sx < ox + 226 && sy > oy + 22 && sy < oy + 274;
-    const stars = [];
-    for (let i = 0, n = Math.round(16 * A); i < n; i++) { // (the ones that would be behind it just aren't there: the rest as thin as before)
-      const sx = rnd(W * 0.45, W), sy = rnd(0, H);
-      if (!behindMaze(sx, sy)) stars.push({ x: sx, y: sy, b: rnd(0.5, 1), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: Math.random() < 0.3,
-        tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))] });
-    }
+    // behind the maze (rows 3-33 of the game's picture, 24-272) they read as its dots (the author, 2026-12-04): there they dim
+    // quickly from its right edge leftward, gone a third of the way in (none there at all looked like a wall stopping them)
+    const oy = (H - 288) / 2;
+    const mazeDim = (sx, sy) => sy < oy + 22 || sy > oy + 274 || sx > ox + 224 ? 1 : Math.max(0, 1 - (ox + 224 - sx) / 75) ** 2;
+    const stars = Array.from({ length: Math.round(16 * A) }, () => ({ x: rnd(W * 0.45, W), y: rnd(0, H), b: rnd(0.5, 1), tw: rnd(0.4, 1.4), p: rnd(0, 7), big: Math.random() < 0.3,
+      tint: ["255,255,255", "200,220,255", "255,235,200"][Math.floor(rnd(0, 3))] }));
+    for (const s of stars) s.dim = mazeDim(s.x, s.y);
     const limbAt = (a, r = R) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
     return { canvas: c, paint(t) {
       const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
@@ -950,7 +950,7 @@
       x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
       // the stars, few and bright, twinkling a little; the bigger ones with a soft cross
       for (const s of stars) {
-        const k = s.b * (0.75 + 0.25 * Math.sin(t * s.tw + s.p)), fade = Math.min(1, (s.x - LX) / (W * 0.25)); // (lost in the glare nearer the sun)
+        const k = s.b * (0.75 + 0.25 * Math.sin(t * s.tw + s.p)), fade = Math.min(1, (s.x - LX) / (W * 0.25)) * s.dim; // (lost in the glare nearer the sun, and dimmed over the maze)
         if (fade <= 0) continue;
         x.fillStyle = `rgba(${s.tint},${k * fade})`; x.fillRect(Math.floor(s.x), Math.floor(s.y), 1, 1);
         if (s.big) { x.fillStyle = `rgba(${s.tint},${0.3 * k * fade})`; x.fillRect(Math.floor(s.x) - 1, Math.floor(s.y), 3, 1); x.fillRect(Math.floor(s.x), Math.floor(s.y) - 1, 1, 3); }
