@@ -227,11 +227,13 @@
       const sunPac = inGame && maze && g.chars && o === g.chars.pac && solarOn(); // the Sun style: Pac-Man shimmering in sunlight, a brief afterimage behind him
       if (sx % 1 || sy % 1) ctx.imageSmoothingEnabled = true;
       if (sunPac && !angle) sunAfterimage(o, s, frameIndex - 1);
+      const lightable = o.target ? !T(o.dead) : (g.chars && o === g.chars.pac) || o === g.attractPac; // (ghosts, not eyes; Pac-Man)
+      const sunOn = lightable && !angle && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && sunShown === drawCount && !raveOn();
+      if (sunOn) sunShadow(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, col[3]);
       const shimmering = sunPac && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && !angle; // (his own sunlight: not lit again below)
       if (shimmering) { blit(s, frameIndex - 1, camX() + x, camY() + y + 24, 0, 8, 8); sunBody(s, frameIndex - 1, camX() + x, camY() + y + 24, styleClock()); }
       else blit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, angle, 8, 8);
-      const lightable = o.target ? !T(o.dead) : (g.chars && o === g.chars.pac) || o === g.attractPac; // (ghosts, not eyes; Pac-Man)
-      if (lightable && !shimmering && !angle && !hollow && col[0] === 1 && col[1] === 1 && col[2] === 1 && sunShown === drawCount && !raveOn())
+      if (sunOn && !shimmering)
         sunlit(s, frameIndex - 1, (maze ? camX() : 0) + x + sx, (maze ? camY() : 0) + y + (maze ? 24 : 0) + hop + sy, col[3]);
       ctx.imageSmoothingEnabled = false;
       if (inGame) setColor(1, 1, 1);
@@ -640,10 +642,27 @@
     // edge faces the sun; stronger nearer the limb and with the sun's swells. Every maze style, every look; not eyes; render only
     const litC = document.createElement("canvas"), litX = litC.getContext("2d"), rimC = document.createElement("canvas"), rimX = rimC.getContext("2d");
     litC.width = litC.height = rimC.width = rimC.height = 16;
+    function sunDir(px, py) { // the way to the sun from (px, py) and how strongly it shines there (nearer the limb, brighter)
+      const L = living.sun && living.sun.light; if (!L) return null;
+      const dx = L.x - L.ox - px, dy = L.y - L.oy - py, dist = Math.hypot(dx, dy);
+      return { ux: dx / dist, uy: dy / dist, I: L.power * (0.6 + 0.4 * Math.max(0, 1 - (dist - L.r) / 220)) };
+    }
+    // its shadow, drawn before it: its silhouette thrown away from the sun, a hard dark one 2 px off and a softer one further
+    // (the author, 2026-12-04: "a little shadow effect on the opposite side of the sunlight")
+    const shC = document.createElement("canvas"), shX = shC.getContext("2d"); shC.width = shC.height = 16;
+    function sunShadow(s, i, px, py, alpha) {
+      const d = sunDir(px, py); if (!d) return;
+      const sx = (i % s.cols) * s.fw, sy = Math.floor(i / s.cols) * s.fh;
+      shX.globalCompositeOperation = "source-over"; shX.clearRect(0, 0, 16, 16);
+      shX.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
+      shX.globalCompositeOperation = "source-in"; shX.fillStyle = "rgb(12,3,0)"; shX.fillRect(0, 0, 16, 16);
+      ctx.save(); ctx.imageSmoothingEnabled = true;
+      for (const [off, a] of [[3.2, 0.18], [2, 0.42]]) { ctx.globalAlpha = Math.min(1, a * d.I) * alpha; ctx.drawImage(shC, px - 8 - d.ux * off, py - 8 - d.uy * off); }
+      ctx.restore();
+    }
     function sunlit(s, i, px, py, alpha) {
-      const L = living.sun && living.sun.light; if (!L) return;
-      const dx = L.x - L.ox - px, dy = L.y - L.oy - py, dist = Math.hypot(dx, dy), ux = dx / dist, uy = dy / dist;
-      const I = L.power * (0.6 + 0.4 * Math.max(0, 1 - (dist - L.r) / 220)) * alpha; // (nearer the limb, brighter)
+      const d = sunDir(px, py); if (!d) return;
+      const ux = d.ux, uy = d.uy, I = d.I * alpha;
       const sx = (i % s.cols) * s.fw, sy = Math.floor(i / s.cols) * s.fh;
       const lg = () => litX.createLinearGradient(8 + ux * 8, 8 + uy * 8, 8 - ux * 8, 8 - uy * 8); // (from the sun's side across)
       litX.globalCompositeOperation = "source-over"; litX.clearRect(0, 0, 16, 16);
@@ -1210,8 +1229,10 @@
         const fl = cm.fruitLoc;
         let f = g.level.fruit;
         if (g.config.plusMode) f = core.levels.plusModeFruitMap(f);
-        const hop = fruitHop(); drawSprite(f.sheet, f.quad, fl.x - 8, fl.y + 24 - 8 + hop, true);
-        if (sunShown === drawCount && !raveOn() && sheets[f.sheet] && col[3] === 1) sunlit(sheets[f.sheet], f.quad - 1, camX() + fl.x, camY() + fl.y + 24 + hop, 1); // (the sun on it too)
+        const hop = fruitHop(), fsun = sunShown === drawCount && !raveOn() && sheets[f.sheet] && col[3] === 1;
+        if (fsun) sunShadow(sheets[f.sheet], f.quad - 1, camX() + fl.x, camY() + fl.y + 24 + hop, 1);
+        drawSprite(f.sheet, f.quad, fl.x - 8, fl.y + 24 - 8 + hop, true);
+        if (fsun) sunlit(sheets[f.sheet], f.quad - 1, camX() + fl.x, camY() + fl.y + 24 + hop, 1); // (the sun on it too)
       }
       if (T(g.fruitScoreTimer) && !solarOn()) { // (the Sun style: sunScores, below)
         const fl = cm.fruitLoc;
