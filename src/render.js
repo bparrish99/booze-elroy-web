@@ -450,71 +450,86 @@
       }
       ctx.restore();
     }
-    // the Sun style's ghost scores (the author, 2026-12-04): the number blazes sun-white for a moment, then comes apart pixel by
-    // pixel, downwind side first, each blown off on the solar wind like the walls' ash, cooling and fading (it outlives the
-    // eat-a-ghost pause; a chain of them, each its own)
-    const scoreFx = []; let scoreMode = null, scoreAt = null;
-    const scorePixels = new Map(); // sprite -> its lit pixels, read once
+    // the Sun style's scores (the author, 2026-12-04): the eat-a-ghost score (and the fruit's) blazes sun-white for a moment, keeping
+    // a little of its own colour (light blue, light pink), then comes apart pixel by pixel, downwind side first, each blown off on the
+    // solar wind like the walls' ash, cooling and fading; what's still whole drifts off and slowly turns from the moment it appears
+    // (waiting until it came apart, it was hard to notice). It outlives the pause; a chain of them, each its own
+    const scoreFx = []; let scoreMode = null, scoreAt = null, fruitWas = false;
+    const scorePixels = new Map(); // sprite -> its lit pixels and their colours, read once
     function litPixels(q) {
       if (scorePixels.has(q)) return scorePixels.get(q);
       const s = sheets.spr16, i = q - 1, c = document.createElement("canvas"); c.width = 16; c.height = 16;
       const c2 = c.getContext("2d"); c2.drawImage(s.img, (i % s.cols) * s.fw, Math.floor(i / s.cols) * s.fh, 16, 16, 0, 0, 16, 16);
       const d = c2.getImageData(0, 0, 16, 16).data, px = [];
-      for (let k = 0; k < 256; k++) if (d[k * 4 + 3] > 0) px.push([k % 16, k >> 4]);
+      for (let k = 0; k < 256; k++) if (d[k * 4 + 3] > 0) px.push([k % 16, k >> 4, d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]);
       scorePixels.set(q, px); return px;
     }
-    const SCORE_HOLD = 22, SCORE_SPREAD = 40; // (frames white-hot and whole; frames over which it comes apart)
-    function sunScores(pac) {
+    const glows = new Map(); // a soft glow in a score's own colour, warmed by the sun, made once a colour
+    function glowOf(r, gg, b) {
+      const k = r + "," + gg + "," + b; if (glows.has(k)) return glows.get(k);
+      const c = document.createElement("canvas"); c.width = 16; c.height = 16;
+      const c2 = c.getContext("2d"), gr = c2.createRadialGradient(8, 8, 0, 8, 8, 5), m = (v, w) => Math.round(v * 0.55 + w * 0.45);
+      gr.addColorStop(0, `rgba(${m(255, r)},${m(245, gg)},${m(200, b)},1)`); gr.addColorStop(0.35, `rgba(${m(255, r)},${m(190, gg)},${m(90, b)},0.55)`); gr.addColorStop(1, "rgba(255,120,20,0)");
+      c2.fillStyle = gr; c2.fillRect(0, 0, 16, 16); glows.set(k, c); return c;
+    }
+    const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.45; // (frames white-hot and whole; frames over which it comes apart; how much of its own colour it keeps)
+    function spawnScore(quads, cx, cy, W) { // the sprites side by side (16 px each), centred on cx, cy (maze pixels)
+      const px = [], n = quads.length;
+      quads.forEach((q, j) => { for (const [x, y, r, gg, b] of litPixels(q)) px.push([x + 16 * j - 8 * n + 0.5, y - 7.5, r, gg, b]); });
+      if (!px.length) return;
+      const ux = Math.cos(W.a), uy = Math.sin(W.a), along = px.map(([x, y]) => x * ux + y * uy), lo = Math.min(...along), hi = Math.max(...along);
+      const tint = px[Math.floor(px.length / 2)];
+      scoreFx.push({ age: 0, cx, cy, dx: 0, dy: 0, bvx: ux * W.v * 0.15, bvy: uy * W.v * 0.15, ang: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.007 + Math.random() * 0.005) / Math.sqrt(n), // (half as quick as first tried: the author; a wide one turns slower)
+        glow: glowOf(tint[2], tint[3], tint[4]),
+        parts: px.map(([x, y, r, gg, b], k) => ({ lx: x, ly: y, x: 0, y: 0, vx: 0, vy: 0, free: -1, rgb: [r, gg, b],
+          at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, // (downwind side first)
+          off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6 })) });
+    }
+    function sunScores(pac, cm) {
       const dt = sunTick(), W = solarWind(styleClock());
-      if (scoreAt === null || drawCount - scoreAt > 2) { scoreFx.length = 0; scoreMode = null; } // (away: another scene)
+      if (scoreAt === null || drawCount - scoreAt > 2) { scoreFx.length = 0; scoreMode = null; fruitWas = false; } // (away: another scene)
       scoreAt = drawCount;
-      if (g.mode === "ateGhost" && scoreMode !== "ateGhost") {
-        const q = GHOST_SCORES[g.ghostScore];
-        if (q) {
-          const px = litPixels(q), cx = Math.cos(W.a), cy = Math.sin(W.a);
-          const along = px.map(([x, y]) => (x - 8) * cx + (y - 8) * cy), lo = Math.min(...along), hi = Math.max(...along);
-          scoreFx.push({ age: 0, cx: pac.x, cy: pac.y + 24, dx: 0, dy: 0, bvx: Math.cos(W.a) * W.v * 0.15, bvy: Math.sin(W.a) * W.v * 0.15, ang: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.007 + Math.random() * 0.005), // (half as quick as first tried: the author)
-            parts: px.map(([x, y], k) => ({ lx: x - 7.5, ly: y - 7.5, x: 0, y: 0, vx: 0, vy: 0, free: -1,
-            at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, // (downwind side first)
-            off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6 })) });
-        }
-      }
+      if (g.mode === "ateGhost" && scoreMode !== "ateGhost") { const q = GHOST_SCORES[g.ghostScore]; if (q) spawnScore([q], pac.x, pac.y + 24, W); }
       scoreMode = g.mode;
+      const fruitNow = T(g.fruitScoreTimer);
+      if (fruitNow && !fruitWas) { const q = FRUIT_SCORES[g.level.fruit.score]; if (q) spawnScore([q, q + 1, q + 2], cm.fruitLoc.x, cm.fruitLoc.y + 24, W); }
+      fruitWas = !!fruitNow;
       // what's still whole drifts off on the wind too, slowly gathering speed, and slowly turns as it goes
       const body = (f, p) => { const c = Math.cos(f.ang), sn = Math.sin(f.ang); return [f.cx + f.dx + p.lx * c - p.ly * sn, f.cy + f.dy + p.lx * sn + p.ly * c]; };
       if (dt > 0) for (const f of scoreFx) {
         f.age += dt;
-        { // (from the start: waiting until it began to come apart, it was hard to notice; the author)
-          const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12);
-          f.bvx += (Math.cos(W.a) * W.v * 0.4 - f.bvx) * e; f.bvy += (Math.sin(W.a) * W.v * 0.4 - f.bvy) * e;
-          f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * dt;
-        }
+        const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12);
+        f.bvx += (Math.cos(W.a) * W.v * 0.4 - f.bvx) * e; f.bvy += (Math.sin(W.a) * W.v * 0.4 - f.bvy) * e;
+        f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * dt;
         for (const p of f.parts) {
           if (p.free < 0) {
             if (f.age < p.at) continue;
             p.free = 0; [p.x, p.y] = body(f, p); p.vx = f.bvx; p.vy = f.bvy; // (off from where it was, going the way it was)
           }
           p.free += dt;
-          const e = 1 - Math.pow(0.95, dt), ta = W.a + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
-          p.vx += (Math.cos(ta) * W.v * p.sp - p.vx) * e; p.vy += (Math.sin(ta) * W.v * p.sp - p.vy) * e;
+          const e2 = 1 - Math.pow(0.95, dt), ta = W.a + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
+          p.vx += (Math.cos(ta) * W.v * p.sp - p.vx) * e2; p.vy += (Math.sin(ta) * W.v * p.sp - p.vy) * e2;
           p.x += p.vx * dt; p.y += p.vy * dt;
         }
       }
       const LIFE = 60; // (frames a pixel drifts once it's free)
       for (let k = scoreFx.length - 1; k >= 0; k--) if (scoreFx[k].parts.every((p) => p.free >= LIFE)) scoreFx.splice(k, 1);
-      const ox = camX(), oy = camY();
+      const ox = camX(), oy = camY(), mix = (c, o) => [c[0] + (o[0] - c[0]) * SCORE_TINT, c[1] + (o[1] - c[1]) * SCORE_TINT, c[2] + (o[2] - c[2]) * SCORE_TINT];
       ctx.save(); ctx.globalCompositeOperation = "lighter";
       for (const f of scoreFx) {
         const whole = f.parts.filter((p) => p.free < 0).length / f.parts.length;
         for (const p of f.parts) {
-          let c, a;
-          if (p.free < 0) { const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = [255, 255 - 25 * warm, 235 - 120 * warm]; a = 1; } // white-hot, warming as it waits
-          else { const k2 = p.free / LIFE; if (k2 >= 1) continue; c = SPARK_HUE(0.2 + 0.8 * k2); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3)); }
-          let x, y;
-          if (p.free < 0) { const b = body(f, p); x = ox + b[0] - 0.5; y = oy + b[1] - 0.5; } // (turning: drawn where it falls, between pixels)
-          else { x = Math.round(ox + p.x); y = Math.round(oy + p.y); }
-          if (p.free < 0) { ctx.globalAlpha = 0.12 * whole; ctx.drawImage(dotGlow(), x - 7.5, y - 7.5); } // (the glow round it, fading as it comes apart)
-          ctx.globalAlpha = a; ctx.fillStyle = `rgb(${c[0]},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(x, y, 1, 1);
+          let c, a, x, y;
+          if (p.free < 0) { // white-hot with a little of its own colour, warming as it waits; drawn where it falls as it turns, between pixels
+            const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = mix([255, 255 - 25 * warm, 235 - 120 * warm], p.rgb); a = 1;
+            const b = body(f, p); x = ox + b[0] - 0.5; y = oy + b[1] - 0.5;
+            ctx.globalAlpha = 0.12 * whole; ctx.drawImage(f.glow, x - 7.5, y - 7.5); // (the glow round it, fading as it comes apart)
+          } else {
+            const k2 = p.free / LIFE; if (k2 >= 1) continue;
+            c = mix(SPARK_HUE(0.2 + 0.8 * k2), p.rgb); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3));
+            x = Math.round(ox + p.x); y = Math.round(oy + p.y);
+          }
+          ctx.globalAlpha = a; ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(x, y, 1, 1);
         }
       }
       ctx.restore();
@@ -1055,7 +1070,7 @@
         if (g.config.plusMode) f = core.levels.plusModeFruitMap(f);
         drawSprite(f.sheet, f.quad, fl.x - 8, fl.y + 24 - 8 + fruitHop(), true);
       }
-      if (T(g.fruitScoreTimer)) {
+      if (T(g.fruitScoreTimer) && !solarOn()) { // (the Sun style: sunScores, below)
         const fl = cm.fruitLoc;
         const quad = FRUIT_SCORES[g.level.fruit.score];
         for (let i = 0; i <= 2; i++) drawSprite("spr16", quad + i, fl.x - 8 + 16 * (i - 1), fl.y + 24 - 8, true);
@@ -1075,7 +1090,7 @@
       if (routes) drawTargets(routes);
 
       const pac = g.chars.pac;
-      if (solarOn()) sunScores(pac); // the Sun style: the score blazes white, then blows away on the solar wind
+      if (solarOn()) sunScores(pac, cm); // the Sun style: the ghost's (and the fruit's) score blazes white, then blows away on the solar wind
       else if (g.mode === "ateGhost") {
         const q = GHOST_SCORES[g.ghostScore];
         if (q) drawSprite("spr16", q, pac.x - 8, pac.y + 24 - 8, true);
