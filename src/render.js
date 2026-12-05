@@ -800,7 +800,7 @@
     function heatShimmer() {
       if (shimmerCopy.width !== GW || shimmerCopy.height !== GH) { shimmerCopy.width = GW; shimmerCopy.height = GH; }
       shctx.clearRect(0, 0, GW, GH); shctx.drawImage(screen, 0, 0);
-      const t = styleClock(), band = qual() ? 4 : 2, A = 1.0; // (0.7 at first: "a little too subtle"; 1.3 tried: the author)
+      const t = styleClock(), band = qual() ? 4 : 2, A = 0.8; // (0.7 at first: "a little too subtle"; 1.3 and 1.0 tried: the author)
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
       for (let y = 0; y < GH; y += band) {
         const yy = y + t * 14; // (the pattern rising, like hot air)
