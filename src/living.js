@@ -1029,7 +1029,7 @@
         x.fillStyle = gr; x.fillRect(0, 0, W, H); }
       x.globalCompositeOperation = "lighter";
       // its boiling surface: the plasma twice, at different scales, flowing different ways, swelling and ebbing in turn
-      for (const [dx, dy, sc, a] of [[t * 1.1, -t * 0.5, 1.6, 0.5 + 0.06 * Math.sin(t * 0.23)], [-t * 0.75, t * 0.9 + 90, 1.1, 0.5 + 0.06 * Math.sin(t * 0.23 + Math.PI)]]) { // (toned down: it waved, the author; half as fast since 2026-12-04)
+      for (const [dx, dy, sc, a] of [[t * 2.2, -t * 1, 1.6, 0.5 + 0.06 * Math.sin(t * 0.23)], [-t * 1.5, t * 1.8 + 90, 1.1, 0.5 + 0.06 * Math.sin(t * 0.23 + Math.PI)]]) { // (toned down: it waved, the author)
         x.save(); x.globalAlpha = Math.max(0, a); x.scale(sc, sc); x.translate((dx / sc) % PT, (dy / sc) % PT); x.fillStyle = plasmaPat; x.fillRect(-PT, -PT, W / sc + PT * 2, H / sc + PT * 2); x.restore();
       }
       x.globalCompositeOperation = "source-over";
