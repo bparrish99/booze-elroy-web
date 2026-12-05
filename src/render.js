@@ -473,16 +473,27 @@
         if (q) {
           const px = litPixels(q), cx = Math.cos(W.a), cy = Math.sin(W.a);
           const along = px.map(([x, y]) => (x - 8) * cx + (y - 8) * cy), lo = Math.min(...along), hi = Math.max(...along);
-          scoreFx.push({ age: 0, parts: px.map(([x, y], k) => ({ x: pac.x - 8 + x, y: pac.y + 24 - 8 + y, vx: 0, vy: 0, free: -1,
+          scoreFx.push({ age: 0, cx: pac.x, cy: pac.y + 24, dx: 0, dy: 0, bvx: 0, bvy: 0, ang: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (0.012 + Math.random() * 0.01),
+            parts: px.map(([x, y], k) => ({ lx: x - 7.5, ly: y - 7.5, x: 0, y: 0, vx: 0, vy: 0, free: -1,
             at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, // (downwind side first)
             off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6 })) });
         }
       }
       scoreMode = g.mode;
+      // what's still whole drifts off on the wind too, slowly gathering speed, and slowly turns as it goes
+      const body = (f, p) => { const c = Math.cos(f.ang), sn = Math.sin(f.ang); return [f.cx + f.dx + p.lx * c - p.ly * sn, f.cy + f.dy + p.lx * sn + p.ly * c]; };
       if (dt > 0) for (const f of scoreFx) {
         f.age += dt;
+        if (f.age > SCORE_HOLD) {
+          const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, (f.age - SCORE_HOLD) / 40);
+          f.bvx += (Math.cos(W.a) * W.v * 0.8 - f.bvx) * e; f.bvy += (Math.sin(W.a) * W.v * 0.8 - f.bvy) * e;
+          f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * dt;
+        }
         for (const p of f.parts) {
-          if (p.free < 0) { if (f.age >= p.at) p.free = 0; else continue; }
+          if (p.free < 0) {
+            if (f.age < p.at) continue;
+            p.free = 0; [p.x, p.y] = body(f, p); p.vx = f.bvx; p.vy = f.bvy; // (off from where it was, going the way it was)
+          }
           p.free += dt;
           const e = 1 - Math.pow(0.95, dt), ta = W.a + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
           p.vx += (Math.cos(ta) * W.v * p.sp - p.vx) * e; p.vy += (Math.sin(ta) * W.v * p.sp - p.vy) * e;
@@ -499,7 +510,9 @@
           let c, a;
           if (p.free < 0) { const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = [255, 255 - 25 * warm, 235 - 120 * warm]; a = 1; } // white-hot, warming as it waits
           else { const k2 = p.free / LIFE; if (k2 >= 1) continue; c = SPARK_HUE(0.2 + 0.8 * k2); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3)); }
-          const x = Math.round(ox + p.x), y = Math.round(oy + p.y);
+          let x, y;
+          if (p.free < 0) { const b = body(f, p); x = ox + b[0] - 0.5; y = oy + b[1] - 0.5; } // (turning: drawn where it falls, between pixels)
+          else { x = Math.round(ox + p.x); y = Math.round(oy + p.y); }
           if (p.free < 0) { ctx.globalAlpha = 0.12 * whole; ctx.drawImage(dotGlow(), x - 7.5, y - 7.5); } // (the glow round it, fading as it comes apart)
           ctx.globalAlpha = a; ctx.fillStyle = `rgb(${c[0]},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(x, y, 1, 1);
         }
