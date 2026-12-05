@@ -1013,9 +1013,11 @@
           x.beginPath(); x.moveTo(x0 + f0, y0 + f0); x.bezierCurveTo(cx1 + j1, cy1 + j2, cx2 - j2, cy2 + j1, x1 - f0, y1 + f0); x.stroke();
         }
       }
-      // flame tongues all along the limb, flickering
+      // flame tongues all along the limb, flickering (at 40% of their first speed since 2026-12-04: "splashing around pretty
+      // quickly", the author)
+      const ft = t * 0.4;
       for (let a = aMin; a <= aMax; a += 0.0035) {
-        const n = noise(a, t * 1.6, 0), len = Math.max(0, (6 + 11 * n + 6 * Math.sin(a * 9 + t * 0.9)) * (1 + 0.5 * surge)), [bx, by] = limbAt(a, R - 3), [tx, ty] = limbAt(a + 0.002 * Math.sin(t * 2 + a * 40), R + len);
+        const n = noise(a, ft * 1.6, 0), len = Math.max(0, (6 + 11 * n + 6 * Math.sin(a * 9 + ft * 0.9)) * (1 + 0.5 * surge)), [bx, by] = limbAt(a, R - 3), [tx, ty] = limbAt(a + 0.002 * Math.sin(ft * 2 + a * 40), R + len);
         if (by < -20 || by > H + 20) continue;
         x.strokeStyle = `rgba(255,${Math.round(150 + 50 * n)},60,${0.3 * breath})`; x.lineWidth = 3.4; x.beginPath(); x.moveTo(bx, by); x.lineTo(tx, ty); x.stroke();
         const [mx, my] = limbAt(a, R + len * 0.45); x.strokeStyle = `rgba(255,${Math.round(235 + 20 * n)},190,${0.45 * breath})`; x.lineWidth = 1.6; x.beginPath(); x.moveTo(bx, by); x.lineTo(mx, my); x.stroke();
