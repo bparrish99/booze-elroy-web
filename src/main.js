@@ -1002,7 +1002,7 @@
         fpsFrames += 1;
         if (now - fpsAt >= 500) { if (fpsAt) fpsText = Math.round(fpsFrames * 1000 / (now - fpsAt)) + " fps"; fpsFrames = 0; fpsAt = now; }
         // and every character's tile (x,y), in its colour, during a game
-        const g = core.g, rows = [fpsText];
+        const g = core.g, q = R.quality(), rows = [fpsText + (q.level ? `  quality -${q.level}` : "")]; // (the governor turning extras down: render.js Q)
         if (g.scene.name === "game" && g.chars && g.chars.pac && !g.state.hideMaze) {
           const cm = core.getCurrentMaze();
           for (const name of ["pac", ...core.charKeys().filter((n) => n !== "pac")]) {

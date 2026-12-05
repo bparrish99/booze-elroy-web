@@ -275,7 +275,7 @@
         const lit = a.frames[o.frame - 1] !== 1000, t = styleClock(), seed = x * 1.7 + y * 2.9;
         const cx = camX() + x * TILE + 4, cy = camY() + (y + 3) * TILE + 4;
         if (lit) { setColor(1, 0.96, 0.82, baseA); drawSprite(a.spr, a.frames[o.frame - 1], x * TILE, (y + 3) * TILE, true); }
-        sunGlow(cx, cy, lit ? 13 : 7, baseA * (lit ? 1 : 0.4), t, seed, lit ? 8 : 0);
+        sunGlow(cx, cy, lit ? 13 : 7, baseA * (lit ? 1 : 0.4), t, seed, lit && qual() === 0 ? 8 : 0);
         setColor(1, 1, 1, fade ? 1 : baseA);
         return;
       }
@@ -284,7 +284,7 @@
         const tw = Math.max(0, Math.sin(t * 5.3 + x * 12.9898 + y * 78.233)); // (and each its own faint twinkle)
         ctx.globalAlpha = baseA; ctx.drawImage(sunDot(a.spr, a.frames[o.frame - 1], Math.round(sh * 15)), camX() + x * TILE, camY() + (y + 3) * TILE); ctx.globalAlpha = 1;
         const ga = baseA * (0.1 + 0.3 * sh * sh + 0.12 * tw * tw * tw);
-        if (ga > 0.02) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = ga; ctx.drawImage(dotGlow(), camX() + x * TILE - 4, camY() + (y + 3) * TILE - 4); ctx.restore(); }
+        if (ga > 0.02 && qual() === 0) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = ga; ctx.drawImage(dotGlow(), camX() + x * TILE - 4, camY() + (y + 3) * TILE - 4); ctx.restore(); }
         setColor(1, 1, 1, fade ? 1 : baseA);
         return;
       }
@@ -383,6 +383,25 @@
     // where the swirl burns hottest, the energizers blaze like little suns, and Pac-Man shimmers in sunlight
     const solarOn = () => g.scene.name === "game" && !raveOn() && (g.currentBackground === "sun" || g.currentMazeColor === SOLAR);
     const sunFx = { last: null, dt: 0 };
+    // the quality governor (the author, 2026-12-04: a friend's slower computer): it watches how often frames actually come and,
+    // while the heavy extras are on screen (the Sun style's fire, a living background), turns them down a step when the game
+    // falls behind (0 everything; 1 fewer sparks, a thinner afterimage, no dot / energizer / score glows, living backgrounds
+    // repainted every other frame; 2 none of the sparks or afterimage, no glow round Pac-Man, backgrounds every third frame), and
+    // back up a step after a long while running smoothly; if that brings the trouble back soon after, it stays down for good
+    const Q = { level: 0, avg: 16.7, last: 0, slow: 0, fast: 0, hold: 0, floor: 0, raisedAt: -1e9, heavy: false };
+    function govern() {
+      const now = performance.now(), d = Q.last ? now - Q.last : 16.7; Q.last = now;
+      const heavy = Q.heavy; Q.heavy = false; // (set by the heavy extras as they draw: judged on the frame before)
+      if (!heavy || d > 120 || document.hidden || g.paused) { Q.slow = Q.fast = 0; return; } // (a hiccup, a hidden tab, or nothing to turn down)
+      Q.avg += (d - Q.avg) * 0.05;
+      if ((Q.hold -= d) > 0) return; // (settling after a change)
+      if (Q.avg > 22) { Q.fast = 0; Q.slow += d; } else if (Q.avg < 18.5) { Q.slow = 0; Q.fast += d; } else Q.slow = Q.fast = 0;
+      if (Q.slow > 1500 && Q.level < 2) {
+        if (now - Q.raisedAt < 20000) Q.floor = Q.level + 1; // (going back up didn't hold: stay down)
+        Q.level += 1; Q.slow = 0; Q.hold = 3000; Q.avg = 16.7;
+      } else if (Q.fast > 20000 && Q.level > Q.floor) { Q.level -= 1; Q.fast = 0; Q.hold = 3000; Q.raisedAt = now; }
+    }
+    const qual = () => Q.level;
     function sunTick() { // frames (60ths of a second) since the last frame, on the styles' clock (so a pause holds it all still)
       const t = styleClock();
       if (sunFx.at !== drawCount) { sunFx.dt = sunFx.last === null ? 0 : Math.min(6, (t - sunFx.last) * 60); sunFx.last = t; sunFx.at = drawCount; }
@@ -413,7 +432,8 @@
       const dt = sunTick(), W = solarWind(styleClock());
       if (dt > 0 && wallPx && wallPx.length && alpha > 0.05) {
         const G = solarGeom(w, h, styleClock()), sw = solarSwell(styleClock());
-        for (let n = Math.round(400 * dt); n > 0; n--) {
+        Q.heavy = true;
+        for (let n = Math.round(400 * dt * [1, 0.4, 0][qual()]); n > 0; n--) {
           const p = wallPx[Math.floor(Math.random() * wallPx.length)], x = p % w, y = (p / w) | 0;
           const heat = solarHeat(x + 0.5, y + 0.5, G, sw);
           if (heat < 0.3 || Math.random() > (heat - 0.3) * 2.5 * alpha) continue;
@@ -542,7 +562,7 @@
           if (p.free < 0) { // white-hot with a little of its own colour, warming as it waits; drawn where it falls as it turns, between pixels
             const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = mix([255, 255 - 25 * warm, 235 - 120 * warm], p.rgb); a = 1;
             const b = body(f, p); x = ox + b[0] - 0.5; y = oy + b[1] - 0.5;
-            ctx.globalAlpha = 0.085 * whole; ctx.drawImage(f.glow, x - 7.5, y - 7.5); // (the glow round it, fading as it comes apart; 0.12 piled up to white, 0.05 a bit flat: halfway, the author)
+            if (qual() === 0) { ctx.globalAlpha = 0.085 * whole; ctx.drawImage(f.glow, x - 7.5, y - 7.5); } // (the glow round it, fading as it comes apart; 0.12 piled up to white, 0.05 a bit flat: halfway, the author)
           } else {
             const k2 = p.free / LIFE; if (k2 >= 1) continue;
             c = mix(SPARK_HUE(0.2 + 0.8 * k2), p.rgb); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3));
@@ -573,7 +593,9 @@
         while (afterPac.length > AFTER_STEP * AFTER_N + 1) afterPac.shift();
       }
       ctx.save(); ctx.globalCompositeOperation = "lighter";
-      for (let k = AFTER_N; k >= 1; k--) {
+      const every = [1, 2, 0][qual()]; // (the governor: every copy, every other one, or none)
+      for (let k = AFTER_N; every && k >= 1; k--) {
+        if (k % every) continue;
         const p = afterPac[afterPac.length - 1 - k * AFTER_STEP];
         if (!p || (p.x === o.x && p.y === o.y)) continue;
         const sx = (p.i % s.cols) * s.fw, sy = Math.floor(p.i / s.cols) * s.fh;
@@ -581,7 +603,7 @@
         ghostCtx.drawImage(s.img, sx, sy, s.fw, s.fh, 0, 0, s.fw, s.fh);
         ghostCtx.globalCompositeOperation = "source-atop"; const u = (k - 1) / (AFTER_N - 1); // (0 nearest .. 1 last: amber cooling to deep red, fading smoothly)
         ghostCtx.fillStyle = `rgb(255,${Math.round(176 - 120 * u)},${Math.round(64 - 48 * u)})`; ghostCtx.fillRect(0, 0, 16, 16);
-        ctx.globalAlpha = 0.13 * Math.pow(1 - u, 1.4) * col[3];
+        ctx.globalAlpha = 0.13 * every * Math.pow(1 - u, 1.4) * col[3];
         ctx.drawImage(ghostSpr, camX() + p.x - 8, camY() + p.y + 24 - 8);
       }
       ctx.restore();
@@ -601,7 +623,7 @@
       }
       const fl = Math.sin(t * 6.3) + 0.6 * Math.sin(t * 10.7 + 1.3); // (-1.6..1.6) the glow round him, flickering like flame
       ctx.save();
-      ctx.shadowBlur = 7 + 2.5 * fl; ctx.shadowColor = `rgba(255,${Math.round(150 + 20 * fl)},30,0.95)`;
+      ctx.shadowBlur = qual() === 2 ? 0 : 7 + 2.5 * fl; ctx.shadowColor = `rgba(255,${Math.round(150 + 20 * fl)},30,0.95)`;
       ctx.drawImage(sunSpr, x - 8, y - 8);
       ctx.restore();
     }
@@ -729,7 +751,8 @@
       L.drawn = drawCount; // (Elroids: its saucer is only clickable while it's on screen)
       if (L.quietSaucer && L.quiet !== saucerQuiet) { L.quiet = saucerQuiet; L.quietSaucer(saucerQuiet); } // (and stays away while Elroids plays)
       const now = performance.now();
-      if (L.at !== now) { // (once a frame, however many times it's drawn)
+      Q.heavy = true;
+      if (L.at !== now && (qual() === 0 || drawCount % (qual() + 1) === 0)) { // (once a frame, however many times it's drawn; the governor may skip frames)
         styleClock();
         L.paint(clock.t, L.t0 === null ? 0 : Math.min(0.1, clock.t - L.t0)); L.t0 = clock.t; L.at = now;
       }
@@ -1711,7 +1734,7 @@
     const shakes = new WeakMap(); // (the renderer's own, so nothing visual lands on the game's objects)
     let drawCount = 0; const SHAKE_EVERY = 2, SHAKE_PX = 0.5; // (a new offset every other frame, half a pixel at most: the author tried 1, 2 and 3 frames and a whole pixel)
     function draw() {
-      drawCount += 1;
+      drawCount += 1; govern();
       ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; film = false; backdrop = null;
       if (masking || g.config.crtEffect === "vector") mctx.clearRect(0, 0, GW, GH);
       masking = g.config.crtEffect === "vector";
@@ -1847,7 +1870,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }
