@@ -450,6 +450,62 @@
       }
       ctx.restore();
     }
+    // the Sun style's ghost scores (the author, 2026-12-04): the number blazes sun-white for a moment, then comes apart pixel by
+    // pixel, downwind side first, each blown off on the solar wind like the walls' ash, cooling and fading (it outlives the
+    // eat-a-ghost pause; a chain of them, each its own)
+    const scoreFx = []; let scoreMode = null, scoreAt = null;
+    const scorePixels = new Map(); // sprite -> its lit pixels, read once
+    function litPixels(q) {
+      if (scorePixels.has(q)) return scorePixels.get(q);
+      const s = sheets.spr16, i = q - 1, c = document.createElement("canvas"); c.width = 16; c.height = 16;
+      const c2 = c.getContext("2d"); c2.drawImage(s.img, (i % s.cols) * s.fw, Math.floor(i / s.cols) * s.fh, 16, 16, 0, 0, 16, 16);
+      const d = c2.getImageData(0, 0, 16, 16).data, px = [];
+      for (let k = 0; k < 256; k++) if (d[k * 4 + 3] > 0) px.push([k % 16, k >> 4]);
+      scorePixels.set(q, px); return px;
+    }
+    const SCORE_HOLD = 22, SCORE_SPREAD = 40; // (frames white-hot and whole; frames over which it comes apart)
+    function sunScores(pac) {
+      const dt = sunTick(), W = solarWind(styleClock());
+      if (scoreAt === null || drawCount - scoreAt > 2) { scoreFx.length = 0; scoreMode = null; } // (away: another scene)
+      scoreAt = drawCount;
+      if (g.mode === "ateGhost" && scoreMode !== "ateGhost") {
+        const q = GHOST_SCORES[g.ghostScore];
+        if (q) {
+          const px = litPixels(q), cx = Math.cos(W.a), cy = Math.sin(W.a);
+          const along = px.map(([x, y]) => (x - 8) * cx + (y - 8) * cy), lo = Math.min(...along), hi = Math.max(...along);
+          scoreFx.push({ age: 0, parts: px.map(([x, y], k) => ({ x: pac.x - 8 + x, y: pac.y + 24 - 8 + y, vx: 0, vy: 0, free: -1,
+            at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, // (downwind side first)
+            off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6 })) });
+        }
+      }
+      scoreMode = g.mode;
+      if (dt > 0) for (const f of scoreFx) {
+        f.age += dt;
+        for (const p of f.parts) {
+          if (p.free < 0) { if (f.age >= p.at) p.free = 0; else continue; }
+          p.free += dt;
+          const e = 1 - Math.pow(0.95, dt), ta = W.a + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
+          p.vx += (Math.cos(ta) * W.v * p.sp - p.vx) * e; p.vy += (Math.sin(ta) * W.v * p.sp - p.vy) * e;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+        }
+      }
+      const LIFE = 60; // (frames a pixel drifts once it's free)
+      for (let k = scoreFx.length - 1; k >= 0; k--) if (scoreFx[k].parts.every((p) => p.free >= LIFE)) scoreFx.splice(k, 1);
+      const ox = camX(), oy = camY();
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      for (const f of scoreFx) {
+        const whole = f.parts.filter((p) => p.free < 0).length / f.parts.length;
+        for (const p of f.parts) {
+          let c, a;
+          if (p.free < 0) { const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = [255, 255 - 25 * warm, 235 - 120 * warm]; a = 1; } // white-hot, warming as it waits
+          else { const k2 = p.free / LIFE; if (k2 >= 1) continue; c = SPARK_HUE(0.2 + 0.8 * k2); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3)); }
+          const x = Math.round(ox + p.x), y = Math.round(oy + p.y);
+          if (p.free < 0) { ctx.globalAlpha = 0.12 * whole; ctx.drawImage(dotGlow(), x - 7.5, y - 7.5); } // (the glow round it, fading as it comes apart)
+          ctx.globalAlpha = a; ctx.fillStyle = `rgb(${c[0]},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      ctx.restore();
+    }
     // Pac-Man in the Sun style: his sprite shimmering in intense sunlight, his shape and mouth just as they are, and a brief
     // afterimage as he moves: faint copies of himself over the last few frames, glowing amber and fading smoothly out (like a bright
     // light's image left on the eye); kept in maze pixels, on the styles' clock (a pause holds them)
@@ -1006,7 +1062,8 @@
       if (routes) drawTargets(routes);
 
       const pac = g.chars.pac;
-      if (g.mode === "ateGhost") {
+      if (solarOn()) sunScores(pac); // the Sun style: the score blazes white, then blows away on the solar wind
+      else if (g.mode === "ateGhost") {
         const q = GHOST_SCORES[g.ghostScore];
         if (q) drawSprite("spr16", q, pac.x - 8, pac.y + 24 - 8, true);
       }
