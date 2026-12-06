@@ -259,7 +259,7 @@
     let replay = null; // (src/replay.js, created just below the core: the core's env reaches it lazily)
     const core = BoozeCore.create(A.data, {
       plusColorEveryMaze: () => true, // (Plus Mode's style 5 is "Default" on every maze, the author)
-      testMaze, noExit: true, noAutoplay: true, crtKey: true, fixedVolume: 8, centerMenus: true, creditsOnTitle: true, restoreKeepsAV: true, proMode: true, video, rng: () => (replay ? replay.rng() : Math.random()), makeSound: audio.makeSound,
+      testMaze, noExit: true, noAutoplay: true, crtKey: true, defaultLook: false, fixedVolume: 8, centerMenus: true, creditsOnTitle: true, restoreKeepsAV: true, proMode: true, video, rng: () => (replay ? replay.rng() : Math.random()), makeSound: audio.makeSound,
       // (replays, src/replay.js: the held keys a game sees are the replay's while one plays; a real game seeds the RNG as it starts)
       isDown: (k) => (replay ? replay.isDown(k, (q) => !!down[q]) : !!down[k]), gameStarting: () => { if (replay) replay.gameStarting(); },
       // (looks: their own randomness, not the game's, so a viewer's Random styles can't throw a replay out; a version 1
@@ -369,11 +369,15 @@
     // grand: on the sunlit cliff face of the Grand Canyon's butte, its flattest stretch, flush with it (quad: the game's corners
     //   on the wall, TL TR BR BL, its verticals upright, its top and bottom running with the rim's and the foot's lines; drawn in
     //   perspective by the presenter, render.js pP warp, in one resampling), projected onto the rock like
+    //   (leaned back, the author, 2026-12-05: "the rock face is angled back about 10 degrees": in the same place, its top on the
+    //   off-white ledge below the rim, the top a little narrower than the bottom so the sides converge upward like a face tilted away
+    //   (moving it up to the rim itself was wrong: "it fit better before, just needed to be leaned back exactly at that spot");
+    //   it was [480,585] [570,560] [570,686] [480,726])
     //   light ("screen": the rock shows through, lit by the game; a little brighter, muted and warmed toward the rock's tones so it
     //   sits in the landscape: the author, after a brighter, saturated first try. Blinky, red light on red rock, is faint there)
     const SCENES = {
       "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
-      grand: { quad: [[480, 585], [570, 560], [570, 686], [480, 726]], blend: "screen", filter: "brightness(1.35) saturate(0.8) sepia(0.25)" },
+      grand: { quad: [[485, 586], [565, 563], [570, 686], [480, 726]], blend: "screen", filter: "brightness(1.35) saturate(0.8) sepia(0.25)" },
       // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
       cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
@@ -1040,7 +1044,8 @@
       popBtn.addEventListener("click", (e) => { e.preventDefault(); popOut(); popBtn.blur(); });
     }
     document.getElementById("popBack").addEventListener("click", () => { try { if (popWin) popWin.close(); } catch { /* ignore */ } setPoppedOut(null); });
-    // the look: CRT (true, the default) -> plain (false) -> 1982 living-room TV ("tv") -> vector monitor ("vector") -> CRT. The C key or the TV button
+    // the look: clean (false, the default since 2026-12-05, the author: it was the CRT) -> CRT (true) -> 1982 living-room TV ("tv") ->
+    // vector monitor ("vector") -> discarded -> clean. The C key or the TV button
     // (between mute and fullscreen; phones have no C). Not an option on the Options page (env.crtKey); saved at once, into the player's
     // own settings even while an arena's / leaderboard's are borrowed
     const lookBtn = document.getElementById("look");
@@ -1051,7 +1056,7 @@
     };
     function cycleLook() {
       const crt = core.g.config.crtEffect;
-      core.g.config.crtEffect = crt === "tv" ? "vector" : crt === "vector" ? "discarded" : crt === "discarded" ? true : crt ? false : "tv";
+      core.g.config.crtEffect = crt === false ? true : crt === true ? "tv" : crt === "tv" ? "vector" : crt === "vector" ? "discarded" : false;
       try { localStorage.setItem("booze-elroy-options", JSON.stringify({ ...LB.ownSettings(), crtEffect: core.g.config.crtEffect })); } catch { /* ignore */ }
       syncLook();
     }

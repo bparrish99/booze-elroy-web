@@ -59,10 +59,10 @@ try {
   check(await until("g.scene.name === 'game' && !g.attract && g.config.volume > 0", 6000), "Enter in the demo starts a real game (sound back)");
   await p.keyboard.press("Escape");
   check(await until("g.scene.name === 'attract'"), "and Esc leaves it for the title");
-  // C cycles CRT (default) -> plain -> ratty old TV (not on the Options page), saved at once
-  check(await g("g.config.crtEffect === true"), "CRT is on by default");
+  // C cycles clean (default since 2026-12-05) -> CRT -> ratty old TV -> vector -> discarded (not on the Options page), saved at once
+  check(await g("g.config.crtEffect === false"), "the clean look by default");
   await p.keyboard.press("c");
-  check(await ev(() => window.__core.g.config.crtEffect === false && JSON.parse(localStorage.getItem("booze-elroy-options")).crtEffect === false), "C turns it off, and that's saved");
+  check(await ev(() => window.__core.g.config.crtEffect === true && JSON.parse(localStorage.getItem("booze-elroy-options")).crtEffect === true), "C turns the CRT on, and that's saved");
   await p.keyboard.press("c");
   check(await ev(() => window.__core.g.config.crtEffect === "tv" && JSON.parse(localStorage.getItem("booze-elroy-options")).crtEffect === "tv"), "C again: the ratty old TV");
   await p.keyboard.press("c");
@@ -70,12 +70,13 @@ try {
   await p.keyboard.press("c");
   check(await ev(() => window.__core.g.config.crtEffect === "discarded" && document.getElementById("look").title.startsWith("Visuals: discarded")), "C again: the discarded CRT in a ruin");
   await p.keyboard.press("c");
-  check(await ev(() => window.__core.g.config.crtEffect === true && JSON.parse(localStorage.getItem("booze-elroy-options")).crtEffect === true), "and once more: back to the CRT");
+  check(await ev(() => window.__core.g.config.crtEffect === false && JSON.parse(localStorage.getItem("booze-elroy-options")).crtEffect === false), "and once more: back to clean");
   check(await ev(() => !window.__core.optMenu.some((i) => i.key === "crtEffect" || i.key === "volume")), "no CRT or volume rows on the Options page");
   await p.click("#look");
-  check(await ev(() => window.__core.g.config.crtEffect === false && document.getElementById("look").title.startsWith("Visuals: clean")), "the TV button changes the look too (for phones)");
+  check(await ev(() => window.__core.g.config.crtEffect === true && document.getElementById("look").title.startsWith("Visuals: CRT")), "the TV button changes the look too (for phones)");
   await p.click("#look"); await p.click("#look"); await p.click("#look"); await p.click("#look");
-  check(await ev(() => window.__core.g.config.crtEffect === true && JSON.parse(localStorage.getItem("booze-elroy-options")).crtEffect === true), "round the five looks and back to CRT, saved");
+  check(await ev(() => window.__core.g.config.crtEffect === false && JSON.parse(localStorage.getItem("booze-elroy-options")).crtEffect === false), "round the five looks and back to clean, saved");
+  await p.keyboard.press("c"); // (the rest of this test was written in the CRT look, the default until 2026-12-05)
   check(await g("g.config.volume === 8"), "the game plays at a fixed volume (8)");
   // the mute button (next to fullscreen): mutes the page, remembered; M does it too, but only during gameplay
   check(await ev(() => !document.getElementById("mute").classList.contains("muted") && document.getElementById("volume").value === "60"), "not muted to begin with, volume 60");
@@ -251,7 +252,8 @@ try {
   check((await api("?board=" + MSPAC)).entries[0].name === "BORROWER", "server: the score went on the mspac board");
   await p.keyboard.press("Escape");
   check(await until("g.scene.name === 'attract' && g.config.mazepack === 'pac' && g.config.startingLevel === 3"), "leaving the leaderboard gives the player's own settings back");
-  check(await ev(() => { const s = JSON.parse(localStorage.getItem("booze-elroy-options")); return window.__core.g.config.crtEffect === false && s.crtEffect === false && s.mazepack === "pac"; }), "except the CRT toggled with C meanwhile, which stays (and was saved with the own settings)");
+  check(await ev(() => { const s = JSON.parse(localStorage.getItem("booze-elroy-options")); return window.__core.g.config.crtEffect === "tv" && s.crtEffect === "tv" && s.mazepack === "pac"; }), "except the CRT toggled with C meanwhile, which stays (and was saved with the own settings)");
+  await p.evaluate(() => { window.__core.g.config.crtEffect = false; }); // (what follows was written in the clean look, where C used to land here)
   await ev(() => { window.__core.g.config.crtEffect = true; });
   await ev(() => { window.__core.g.config.startingLevel = 1; localStorage.removeItem("booze-elroy-name"); }); // name entry below starts blank
 

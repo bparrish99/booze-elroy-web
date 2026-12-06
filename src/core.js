@@ -163,6 +163,8 @@
       mazes: mazePacks(DATA, env),
       backgroundOptions: BACKGROUND_OPTIONS,
     };
+    // web edition: the look a first visit gets (the author, 2026-12-05: "clean", the plain look, instead of the CRT; main.js)
+    if (env.defaultLook !== undefined) g.defaultConfig.crtEffect = env.defaultLook;
     function resetConfigs() {
       const fullscreen = g.config.fullscreen;
       g.config = Object.assign({}, g.defaultConfig);
