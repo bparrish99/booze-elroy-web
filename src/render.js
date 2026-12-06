@@ -390,6 +390,9 @@
     // the Sun background with maze style Default is the Sun style (the author, 2026-12-04: it used to be the Sun style whatever the
     // style; now Default means it, and any style picked on purpose shows instead, just for fun)
     const sunDefault = () => g.currentBackground === "sun" && g.config.mazeColor === 99;
+    // backgrounds with a maze style of their own for "Default" (any other style can still be picked): grand, the yellow style 3
+    // (the author, 2026-12-05). Looks only
+    const BG_STYLE = { grand: 3 }, bgDefault = () => (g.config.mazeColor === 99 && BG_STYLE[g.currentBackground]) || 0;
     const solarOn = () => g.scene.name === "game" && !raveOn() && (sunDefault() || g.currentMazeColor === SOLAR);
     const sunFx = { last: null, dt: 0 };
     // the quality governor (the author, 2026-12-04: a friend's slower computer): it watches how often frames actually come and,
@@ -757,6 +760,7 @@
     function drawMaze(cm, color) {
       if (raveOn() && color !== core.maze.maxColors) color = RAINBOW; // darkstar: the living rainbow, dancing (not the board-end flash)
       else if (sunDefault() && color !== core.maze.maxColors) color = SOLAR; // the Sun with style Default: its own maze (not the board-end flash)
+      else if (bgDefault() && color !== core.maze.maxColors) color = bgDefault();
       const ad = g.config.afterDark;
       const showMaze = !T(ad) || ad === 2 || ad >= 4;
       const fadeOn = (ad === 4 || ad === 5) && g.mode !== "gameover"; // (Haunted / Blackout fade; Lantern, 6, doesn't)
@@ -806,7 +810,7 @@
         bracketBox.set(map, B);
       }
       if (!isFinite(B.x0)) return;
-      const mc = raveOn() ? RAINBOW : sunDefault() ? SOLAR : g.currentMazeColor;
+      const mc = raveOn() ? RAINBOW : sunDefault() ? SOLAR : bgDefault() || g.currentMazeColor;
       let rgb = mc === SOLAR ? "255,176,64" : mc === RAINBOW ? "225,225,255" : bracketTint.get(mc);
       if (!rgb) { // the style's own wall colour: the brightest pixel of a straight wall in it
         const s2 = sheets.spr8, j = (INDEXES.indexOf("2")) * core.MAX_COLORS + 2 + ((mc || 1) - 1), c = document.createElement("canvas"); c.width = 8; c.height = 8;
