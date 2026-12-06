@@ -369,11 +369,11 @@
     // grand: on the sunlit cliff face of the Grand Canyon's butte, its flattest stretch, flush with it (quad: the game's corners
     //   on the wall, TL TR BR BL, its verticals upright, its top and bottom running with the rim's and the foot's lines; drawn in
     //   perspective by the presenter, render.js pP warp, in one resampling), projected onto the rock like
-    //   light ("screen": the rock shows through, lit by the game; brightened and saturated, or sunlit rock washed it out. Blinky,
-    //   red light on red rock, is faint there)
+    //   light ("screen": the rock shows through, lit by the game; a little brighter, muted and warmed toward the rock's tones so it
+    //   sits in the landscape: the author, after a brighter, saturated first try. Blinky, red light on red rock, is faint there)
     const SCENES = {
       "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
-      grand: { quad: [[480, 585], [570, 560], [570, 686], [480, 726]], blend: "screen", filter: "brightness(1.8) saturate(1.4)" },
+      grand: { quad: [[480, 585], [570, 560], [570, 686], [480, 726]], blend: "screen", filter: "brightness(1.35) saturate(0.8) sepia(0.25)" },
     };
     for (const n in SCENES) {
       const sc = SCENES[n], img = photos[n]; if (!img) continue;
