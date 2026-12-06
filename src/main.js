@@ -377,14 +377,14 @@
     //   sits in the landscape: the author, after a brighter, saturated first try. Blinky, red light on red rock, is faint there)
     const SCENES = {
       "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
-      grand: { quad: [[471, 586], [561, 562], [579, 685], [489, 726]], paint: true }, // (projected like light until the paint: blend "screen", filter "brightness(1.35) saturate(0.8) sepia(0.25)")
+      grand: { quad: [[471, 586], [561, 562], [579, 685], [489, 726]], cover: true, paint: true }, // (projected like light until the paint: blend "screen", filter "brightness(1.35) saturate(0.8) sepia(0.25)")
       // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
       cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
       // moon (the author, 2026-12-06): on the dark butte's flat face, tiny on purpose ("for people who could basically play the game
       // blindfolded"): the whole picture stays in view (min: the game's least height, device px; 200 elsewhere). mix: chalky, muted
       // paint (render.js PAINT)
-      moon: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, paint: true, mix: [0.35, 1, 0.1, 0.85, 0.5, 0.6] },
+      moon: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, cover: true, top: true, paint: true, mix: [0.35, 1, 0.1, 0.85, 0.5, 0.6] },
     };
     for (const n in SCENES) {
       const sc = SCENES[n], img = photos[n]; if (!img) continue;
@@ -588,9 +588,9 @@
         return { name, W, H, k, living: L, t0: null, n: 0 };
       }
       const img = photos[name], IW = img.width, IH = img.height, sc = SCENES[name];
-      const fit = Math.min(W / IW, H / IH), s = Math.max(fit, (sc.min || 200) / sc.h); // (the game at least 200 px tall: closer in, round it)
+      const fit = Math.min(W / IW, H / IH), s = Math.max(fit, sc.cover ? Math.max(W / IW, H / IH) : 0, (sc.min || 200) / sc.h); // (the game at least 200 px tall: closer in, round it)
       let ox = (W - IW * s) / 2, oy = (H - IH * s) / 2;
-      if (s > fit) { ox = W / 2 - s * (sc.x + sc.w / 2); oy = H / 2 - s * (sc.y + sc.h / 2);
+      if (s > fit) { ox = W / 2 - s * (sc.x + sc.w / 2); oy = sc.top ? Math.min(0, H * 0.96 - s * (sc.y + sc.h)) : H / 2 - s * (sc.y + sc.h / 2); // (cover: no bands, the photo filling the window, cropped; top: from its top down, as long as the game's in view)
         ox = IW * s > W ? Math.min(0, Math.max(W - IW * s, ox)) : (W - IW * s) / 2; oy = IH * s > H ? Math.min(0, Math.max(H - IH * s, oy)) : (H - IH * s) / 2; }
       return { name, W, H, painted: false, rect: { x: ox + s * sc.x, y: oy + s * sc.y, w: s * sc.w, h: s * sc.h }, quad: sc.quad && sc.quad.map((p) => [ox + s * p[0], oy + s * p[1]]),
         paint(x, dx = 0, dy = 0) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, ox - dx, oy - dy, IW * s, IH * s); } }; // (dx, dy: a patch of it from there)
