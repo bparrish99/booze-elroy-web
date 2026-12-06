@@ -374,6 +374,9 @@
     const SCENES = {
       "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
       grand: { quad: [[480, 585], [570, 560], [570, 686], [480, 726]], blend: "screen", filter: "brightness(1.35) saturate(0.8) sepia(0.25)" },
+      // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
+      // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
+      cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
     };
     for (const n in SCENES) {
       const sc = SCENES[n], img = photos[n]; if (!img) continue;
@@ -412,6 +415,10 @@
     window.__R = R;
     window.__rave = rave; // tests: darkstar's music clock
     const canvas = document.getElementById("screen");
+    // (cyber: what's in front of the blimp's screen, the nearest rain and fog, over the game; never in the way of a click)
+    const foreCanvas = Object.assign(document.createElement("canvas"), { id: "fore" });
+    Object.assign(foreCanvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", display: "none" });
+    canvas.after(foreCanvas);
     const stage = document.getElementById("stage"); let cursorHidden = false; // (the cursor hidden during play: the frame loop)
     const P = BoozeRender.createPresenter(canvas, R.screen, () => core.g.config, () => R.filmOn() || R.diorama(), R.textMask, () => R.backdrop());
     // THE HIDDEN GAMES (the author, 2026-11-22): ELROIDS (src/elroids.js: click the flying saucer crossing the space
@@ -510,7 +517,10 @@
         const DW = Math.round(availW * dpr0), DH = Math.round(availH * dpr0);
         if (!dio || dio.W !== DW || dio.H !== DH || dio.name !== dioNow) dio = stageScene(dioNow, DW, DH);
         const r = dio.rect;
-        if (dio.quad) { // (slanted: the canvas over the place's box, the presenter drawing the game into it in perspective)
+        if (dio.living) { // (cyber: the canvas a box big enough for the blimp's screen at its nearest, moved with it every frame)
+          dio.cw = cssW = cw = Math.ceil(dio.living.box.w / (dio.k * dpr0)) + 2; dio.ch = cssH = chh = Math.ceil(dio.living.box.h / (dio.k * dpr0)) + 2;
+          [left, top] = livingPlace(); dio.left = left; dio.top = top;
+        } else if (dio.quad) { // (slanted: the canvas over the place's box, the presenter drawing the game into it in perspective)
           left = Math.floor(r.x / dpr0); top = Math.floor(r.y / dpr0); cssW = cw = Math.ceil((r.x + r.w) / dpr0) - left; cssH = chh = Math.ceil((r.y + r.h) / dpr0) - top;
           dioWarp = homography(dio.quad.map((p) => [(p[0] / dpr0 - left) / cw, (p[1] / dpr0 - top) / chh]));
         } else {
@@ -518,6 +528,7 @@
           left = Math.round((r.x + r.w / 2) / dpr0 - cw / 2); top = Math.round((r.y + r.h / 2) / dpr0 - chh / 2);
         }
       } else { dio = null; dioWarp = null; canvas.style.mixBlendMode = ""; canvas.style.filter = ""; }
+      if (!dio || !dio.living) foreCanvas.style.display = "none";
       if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv);
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
       canvas.style.left = dioNow ? left + "px" : ""; canvas.style.top = dioNow ? top + "px" : "";
@@ -556,8 +567,13 @@
       const det = A * co[0] + B * co[3] + C * co[6], inv = co.map((v) => v / det);
       return { inv, back: (X, Y) => { const w = inv[6] * X + inv[7] * Y + inv[8]; return [(inv[0] * X + inv[1] * Y + inv[2]) / w, (inv[3] * X + inv[4] * Y + inv[5]) / w]; } };
     }
-    const dioOn = () => { const c = core.g.config, n = c && c.crtEffect === false && c.background; return n && SCENES[n] && photos[n] ? n : false; };
+    const dioOn = () => { const c = core.g.config, n = c && c.crtEffect === false && c.background; return n && SCENES[n] && (photos[n] || SCENES[n].living && typeof BoozeLiving !== "undefined") ? n : false; };
     function stageScene(name, W, H) {
+      if (SCENES[name].living) { // (painted a little under the window's size on big windows, a soft rainy scene, stretched back up)
+        const k = Math.min(1, Math.sqrt(1.2e6 / (W * H))), L = BoozeLiving.create(name, W * k, H * k, { stage: true, canvas: bezelCanvas, fore: foreCanvas });
+        L.paint(R.styleClock(), 0);
+        return { name, W, H, k, living: L, t0: null, n: 0 };
+      }
       const img = photos[name], IW = img.width, IH = img.height, sc = SCENES[name];
       const fit = Math.min(W / IW, H / IH), s = Math.max(fit, 200 / sc.h); // (the game at least 200 px tall: closer in, round it)
       let ox = (W - IW * s) / 2, oy = (H - IH * s) / 2;
@@ -566,9 +582,27 @@
       return { name, W, H, painted: false, rect: { x: ox + s * sc.x, y: oy + s * sc.y, w: s * sc.w, h: s * sc.h }, quad: sc.quad && sc.quad.map((p) => [ox + s * p[0], oy + s * p[1]]),
         paint(x) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, ox, oy, IW * s, IH * s); } };
     }
+    // cyber: the blimp's screen in css px; the canvas's place round it (whole pixels) and the perspective map into it
+    function livingPlace() {
+      const s = dio.k * (window.devicePixelRatio || 1), q = dio.living.quad.map((p) => [p[0] / s, p[1] / s]);
+      const left = Math.round((q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4 - dio.cw / 2), top = Math.round((q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4 - dio.ch / 2);
+      dioWarp = homography(q.map((p) => [(p[0] - left) / dio.cw, (p[1] - top) / dio.ch]));
+      return [left, top];
+    }
     function paintDiorama() {
-      if (!dioOn()) { if (dio) fit(); if (dioShown) { dioShown = false; bezelCanvas.style.display = "none"; } return false; }
-      if (!dio) fit();
+      if (!dioOn()) { if (dio) fit(); if (dioShown) { dioShown = false; bezelCanvas.style.display = "none"; foreCanvas.style.display = "none"; } return false; }
+      if (!dio || dio.name !== dioOn()) fit(); // (straight from one scene to another, 2001 -> grand: a new stage, the author's bug)
+      if (dio.living) { // (cyber: painted every frame, on the styles' clock, so a pause holds it; the governor may skip frames)
+        if (!dioShown) { dioShown = true; wideOn = false; bezelCanvas.style.display = "block"; foreCanvas.style.display = "block"; }
+        R.heavy(); const lv = R.quality().level;
+        if (lv && (dio.n++ % (lv + 1))) return true;
+        const t = R.styleClock(); dio.living.paint(t, dio.t0 === null ? 0 : Math.min(0.1, t - dio.t0)); dio.t0 = t;
+        const [l, tp] = livingPlace();
+        if (l !== dio.left || tp !== dio.top) { dio.left = l; dio.top = tp; canvas.style.left = l + "px"; canvas.style.top = tp + "px"; }
+        if (P.setWarp) P.setWarp(dioWarp.inv);
+        return true;
+      }
+      foreCanvas.style.display = "none";
       if (!dioShown || bezelCanvas.width !== dio.W || bezelCanvas.height !== dio.H || !dio.painted) {
         dioShown = true; wideOn = false; bezelCanvas.width = dio.W; bezelCanvas.height = dio.H; bezelCanvas.style.display = "block";
         dio.paint(bezelCanvas.getContext("2d")); dio.painted = true;
@@ -1056,7 +1090,7 @@
         if (wantsFullBezel() !== fullBezel || (core.g.config && core.g.config.crtEffect) !== fitLook) fit();
         rave.duck(true, false);
         if (elNaming) R.draw(); else R.drawWith(EL.draw, curMini && curMini.background);
-        P.present(); paintWide();
+        paintWide(); P.present();
         escBtn.classList.add("on");
         requestAnimationFrame(frame); return;
       }
@@ -1076,7 +1110,7 @@
         rave.duck(g.scene.name === "mina" || /intermission/i.test(g.mode || "") || poppedOut || (real && !live), real);
       }
       core.g.ogOn = replay && replay.playing() ? !replay.neat() : ogOn; // (the header's "og" while the original game is on, render.js; a replay as recorded)
-      R.draw(); P.present(); paintWide();
+      R.draw(); paintWide(); P.present(); // (paintWide first: cyber moves the game's place before it's drawn)
       { // no mouse cursor over the game while a real game is on (the author, 2026-12-04: never having to move it out of the way);
         // back for the menus, name entry, a replay and the hidden games; the top buttons keep theirs
         const g = core.g, hide = g.scene.name === "game" && !g.attract && !g.autoplay && !replay.playing() && !EL.active();

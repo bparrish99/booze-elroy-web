@@ -864,7 +864,7 @@
       }
       return L.canvas;
     }
-    // a photo scene in the plain look (2001, grand): the game is set into the photo (main.js SCENES), its own picture plain black
+    // a photo scene in the plain look (2001, grand; and cyber, painted live by main.js): the game is set into the scene (main.js SCENES), its own picture plain black
     let diorama = false;
     const backgroundOf = (name) => (diorama ? null : assets.backgrounds[name] || livingBackground(name));
     // heat shimmer with the Sun background (the author, 2026-12-04: "a shimmering mirage"): everything in the picture wavers
@@ -2002,7 +2002,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }

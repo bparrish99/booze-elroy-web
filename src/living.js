@@ -1062,6 +1062,490 @@
     } };
   }
 
-  const MAKERS = { space, ocean, meadow, sun, bar };
-  root.BoozeLiving = { NAMES: Object.keys(MAKERS), create: (name, w, h) => MAKERS[name](w, h), WIDE: ["space", "ocean", "meadow", "sun"] };
+  // ---------------------------------------------------------------- cyber
+  // (the author, 2026-12-05: "think blade runner, a dark, rainy, foggy cyberpunk city, with an advertising blimp floating
+  // around in the sky, BUT, booze elroy appears projected on the blimp's display ... Get wild with it"). A city at night in
+  // the rain: clouds lit from below, far towers and two great stepped arcologies in the haze, gas flares bursting on the
+  // horizon, searchlights sweeping the clouds, mid towers with windows, antenna lights, steam and flickering neon (made-up
+  // glyph columns, words, a martini, a ghost, a chomping Pac-Man), a video wall, flying cars (now and then a police one),
+  // fog drifting, street glow, now and then lightning far off, rain everywhere. And the blimp: a hull in true perspective,
+  // drifting about the sky, nearer and farther, turning and rocking a little, fins, a gondola with lit windows, spotlights
+  // sweeping down through the rain, nav lights, a strobe, LED tickers along its sides, and a big portrait screen on its flank.
+  // stage (main.js, the plain look): painted at the window's size into the given canvas (#bezel) and fore (a canvas over the
+  // game: the nearest rain, fog in front, a flying car whooshing past close); the screen is left black and its corners
+  // are `quad` (TL, TR, BR, BL), where main.js puts the game, in perspective, every frame. Otherwise (the other looks): the
+  // usual 224x288 background, darkened, the blimp showing an ad of its own
+  function cyber(w, h, opts) {
+    const stage = !!(opts && opts.stage);
+    const W = stage ? Math.max(64, Math.round(w)) : 224, H = stage ? Math.max(64, Math.round(h)) : 288;
+    const c = (opts && opts.canvas) || canvas(W, H), fore = stage ? (opts && opts.fore) || canvas(W, H) : null;
+    const x = c.getContext("2d"), fx = fore && fore.getContext("2d");
+    const U = Math.min(H, W / 1.25), HZ = H * 0.64, LW = Math.max(0.6, U / 700);
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const layer = (cw, ch) => { const k = canvas(Math.max(1, Math.ceil(cw)), Math.max(1, Math.ceil(ch))); return [k, k.getContext("2d")]; };
+    const NEON = ["255,50,160", "40,225,255", "255,165,40", "175,80,255", "80,255,150", "255,60,60", "255,240,90"];
+    const WIN = ["255,190,110", "255,215,150", "140,205,255", "120,255,230", "255,120,170", "255,200,120"];
+    const glows = {};
+    const glow = (col) => glows[col] || (glows[col] = (() => {
+      const [k, kx] = layer(64, 64), gr = kx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(0.2, `rgba(${col},0.5)`); gr.addColorStop(0.55, `rgba(${col},0.12)`); gr.addColorStop(1, `rgba(${col},0)`);
+      kx.fillStyle = gr; kx.fillRect(0, 0, 64, 64); return k; })());
+    const dot = (ctx, col, px, py, r, a) => { if (a <= 0.004 || r <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glow(col), px - r, py - r, 2 * r, 2 * r); ctx.globalAlpha = 1; };
+
+    // soft blobs (clouds, fog), tiling across their width so they can scroll
+    function blobs(cw, ch, n, r0, r1, col, a, lit, litA) {
+      const [k, kx] = layer(cw, ch);
+      for (let i = 0; i < n; i++) {
+        const r = U * rnd(r0, r1), bx = rnd(0, cw), by = rnd(r * 0.2, ch - r * 0.4);
+        for (const dx of [-k.width, 0, k.width]) {
+          const X = bx + dx; if (X + r < 0 || X - r > k.width) continue;
+          const g1 = kx.createRadialGradient(X, by, 0, X, by, r); g1.addColorStop(0, `rgba(${col},${a})`); g1.addColorStop(1, `rgba(${col},0)`);
+          kx.fillStyle = g1; kx.fillRect(X - r, by - r, 2 * r, 2 * r);
+          if (lit) { const ly = by + r * 0.45, lr = r * 0.7, la = litA * (0.3 + by / ch), g2 = kx.createRadialGradient(X, ly, 0, X, ly, lr);
+            g2.addColorStop(0, `rgba(${lit},${la})`); g2.addColorStop(1, `rgba(${lit},0)`); kx.fillStyle = g2; kx.fillRect(X - lr, ly - lr, 2 * lr, 2 * lr); }
+        }
+      }
+      return k;
+    }
+    const fadeBottom = (k, from) => { const kx = k.getContext("2d"); kx.globalCompositeOperation = "destination-in";
+      const gr = kx.createLinearGradient(0, 0, 0, k.height); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(from, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+      kx.fillStyle = gr; kx.fillRect(0, 0, k.width, k.height); kx.globalCompositeOperation = "source-over"; return k; };
+    const cloudA = fadeBottom(blobs(W + U, HZ * 0.8, Math.round(16 * (W + U) / U), 0.08, 0.22, "14,10,26", 0.6, "190,70,110", 0.12), 0.6);
+    const cloudB = fadeBottom(blobs(W + U, HZ * 0.7, Math.round(12 * (W + U) / U), 0.05, 0.14, "26,16,40", 0.4, "230,110,90", 0.1), 0.5);
+    const fogT = blobs(W + U, H * 0.5, Math.round(12 * (W + U) / U), 0.06, 0.18, "120,95,150", 0.12);
+    const scroll = (ctx, k, ox, y, a) => { const o = ((ox % k.width) + k.width) % k.width; ctx.globalAlpha = a; ctx.drawImage(k, -o, y); if (k.width - o < W) ctx.drawImage(k, k.width - o, y); ctx.globalAlpha = 1; };
+
+    // the sky, with the far city baked in
+    const [skyC, sx] = layer(W, H);
+    { const gr = sx.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, "#030308"); gr.addColorStop(0.3, "#0a0a1a"); gr.addColorStop(0.52, "#22122c"); gr.addColorStop(0.66, "#4e2236"); gr.addColorStop(0.8, "#2a1428"); gr.addColorStop(1, "#120a16");
+      sx.fillStyle = gr; sx.fillRect(0, 0, W, H); }
+
+    // towers: a row of them between xs ranges, each with a setback crown now and then, an antenna, windows; fogged toward the street
+    const lights = [], vents = [];
+    function towers(kx, o) {
+      const out = [];
+      for (const [xa, xb] of o.xs) {
+        let bx = xa - rnd(0, o.w1 * U * 0.5);
+        while (bx < xb) {
+          const bw = U * rnd(o.w0, o.w1), top = H * rnd(o.top0, o.top1), t = { x: bx, w: bw, top };
+          out.push(t);
+          kx.fillStyle = o.body; kx.fillRect(Math.round(bx), Math.round(top), Math.ceil(bw), Math.ceil(H - top + 2));
+          let peak = top, px = bx + bw / 2;
+          if (Math.random() < 0.5) { const cw = bw * rnd(0.4, 0.75), ch = U * rnd(0.015, 0.06), cx = bx + (bw - cw) * rnd(0.2, 0.8);
+            kx.fillRect(Math.round(cx), Math.round(top - ch), Math.ceil(cw), Math.ceil(ch + 1)); peak = top - ch; px = cx + cw / 2; }
+          if (Math.random() < 0.6) { const ah = U * rnd(0.015, 0.07); kx.fillRect(px - LW * 0.7, peak - ah, LW * 1.4, ah); if (o.lights) lights.push({ x: px, y: peak - ah, p: rnd(0, 2), r: o.lights }); }
+          if (o.vents && Math.random() < 0.3) vents.push({ x: bx + bw * rnd(0.2, 0.8), y: top, next: rnd(0, 2), r: U * 0.02 });
+          const cs = U * o.cell, ww = Math.max(1, cs * 0.55), wh = Math.max(1, cs * 0.42), lit = o.lit * rnd(0.4, 1.6);
+          for (let wy = top + cs * 0.8; wy < H; wy += cs) for (let wx = bx + cs * 0.45; wx < bx + bw - cs * 0.6; wx += cs) {
+            if (Math.random() < lit) { kx.fillStyle = `rgba(${pick(WIN)},${rnd(0.2, 0.85) * o.winA})`; kx.fillRect(wx, wy, ww, wh); }
+            else if (o.spare && Math.random() < 0.003) o.spare.push({ x: wx, y: wy, w: ww, h: wh, col: pick(WIN), on: Math.random() < 0.5, a: rnd(0.4, 0.9) * o.winA });
+          }
+          if (o.bands && Math.random() < o.bands) { // a neon band round the building
+            const col = pick(NEON), by = top + U * rnd(0.01, 0.04);
+            kx.fillStyle = `rgba(${col},0.55)`; kx.fillRect(bx, by, bw, Math.max(1, LW * 1.2));
+          }
+          bx += bw * rnd(0.6, 1.1);
+        }
+      }
+      kx.globalCompositeOperation = "source-atop";
+      const gr = kx.createLinearGradient(0, H * o.top0, 0, H); gr.addColorStop(0, `rgba(${o.fog},${o.fogA * 0.3})`); gr.addColorStop(1, `rgba(${o.fog},${o.fogA})`);
+      kx.fillStyle = gr; kx.fillRect(0, 0, W, H); kx.globalCompositeOperation = "source-over";
+      return out;
+    }
+    // far: two great stepped arcologies in the haze, flare stacks, and rows of towers
+    const [farC, farX] = layer(W, H), stacks = [];
+    for (let i = 0, n = W > U * 1.3 ? 2 : 1; i < n; i++) {
+      const mw = U * rnd(0.35, 0.5), mx = n === 1 ? rnd(0, W - mw) : (i === 0 ? rnd(-mw * 0.2, W * 0.4 - mw) : rnd(W * 0.6, W - mw * 0.8)), mtop = H * rnd(0.33, 0.4), tiers = 6;
+      for (let k = 0; k < tiers; k++) {
+        const f = k / tiers, tw = mw * (1 - f * 0.8), ty = mtop + (HZ + H * 0.06 - mtop) * (1 - (k + 1) / tiers), tx = mx + (mw - tw) / 2;
+        farX.fillStyle = "#140f22"; farX.fillRect(tx, ty, tw, H);
+        for (let r = ty + U * 0.006; r < ty + (HZ - mtop) / tiers; r += U * 0.008) for (let q = tx + U * 0.004; q < tx + tw; q += U * 0.006)
+          if (Math.random() < 0.18) { farX.fillStyle = `rgba(255,${180 + Math.random() * 60 | 0},120,${rnd(0.2, 0.6)})`; farX.fillRect(q, r, Math.max(1, U * 0.002), Math.max(1, U * 0.002)); }
+      }
+      lights.push({ x: mx + mw / 2, y: mtop, p: rnd(0, 2), r: U * 0.012 });
+    }
+    for (let i = 0, n = Math.max(2, Math.round(3 * W / U)); i < n; i++) {
+      const sxp = rnd(0, W), st = H * rnd(0.5, 0.57);
+      farX.fillStyle = "#120d1c"; farX.fillRect(sxp - U * 0.005, st, U * 0.01, H);
+      stacks.push({ x: sxp, y: st, next: rnd(1, 10), burst: 0, len: 0 });
+    }
+    towers(farX, { xs: [[0, W]], w0: 0.03, w1: 0.08, top0: 0.5, top1: 0.62, body: "#17122a", cell: 0.006, lit: 0.22, winA: 0.7, fog: "90,50,95", fogA: 0.55, lights: U * 0.008 });
+    sx.drawImage(farC, 0, 0);
+    // mid: the city proper
+    const [midC, midX] = layer(W, H), midSpare = [];
+    const mids = towers(midX, { xs: [[0, W]], w0: 0.06, w1: 0.14, top0: 0.52, top1: 0.8, body: "#0b0912", cell: 0.011, lit: 0.26, winA: 0.9, fog: "60,35,75", fogA: 0.5, spare: midSpare, lights: U * 0.012, vents: true, bands: 0.25 });
+    // near: dark towers framing the sides (wide windows only: on narrow ones there's no room beside the blimp)
+    const nearOn = stage && W > U * 1.45, [nearC, nearX] = layer(W, H), nearSpare = [];
+    let nearL = 0, nearR = W, nears = [];
+    if (nearOn) {
+      nears = towers(nearX, { xs: [[-U * 0.05, W * 0.07], [W * 0.93, W + U * 0.05]], w0: 0.09, w1: 0.17, top0: 0.06, top1: 0.32, body: "#050408", cell: 0.02, lit: 0.16, winA: 1, fog: "45,25,55", fogA: 0.35, spare: nearSpare, lights: U * 0.016, bands: 0.4 });
+      for (const t of nears) { if (t.x + t.w / 2 < W / 2) nearL = Math.max(nearL, t.x + t.w); else nearR = Math.min(nearR, t.x); }
+    }
+
+    // neon signs, glow baked in; drawn each frame, now and then stuttering dimmer (never brighter)
+    function neonImg(col, size, wd, ht, draw) {
+      const pad = size * 0.6, [k, kx] = layer(wd + 2 * pad, ht + 2 * pad);
+      kx.translate(pad, pad); kx.lineCap = "round"; kx.lineJoin = "round";
+      kx.shadowColor = `rgba(${col},1)`; kx.shadowBlur = size * 0.45; kx.strokeStyle = `rgba(${col},0.95)`; kx.fillStyle = `rgba(${col},0.95)`; kx.lineWidth = Math.max(1, size * 0.09);
+      draw(kx, false); draw(kx, false);
+      kx.shadowBlur = 0; kx.strokeStyle = "rgba(255,255,255,0.7)"; kx.fillStyle = "rgba(255,255,255,0.7)"; kx.lineWidth = Math.max(0.5, size * 0.035); draw(kx, true);
+      return { k, pad };
+    }
+    const WORDS = ["BAR", "OY", "BOOZE", "ELROY", "GIN", "24H", "HOTEL", "NOODLES", "ARCADE", "MARTINI", "OPEN", "KARAOKE", "LIQUOR", "PAC", "1UP"];
+    const font = (s) => `bold ${Math.round(s)}px "Arial Narrow", Arial, sans-serif`;
+    function glyph(kx, gx, gy, s) { // a made-up character: 3-5 strokes on a 4 x 5 grid
+      kx.beginPath();
+      for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) {
+        const tp = Math.random(), a = Math.floor(rnd(0, 4)), b = Math.floor(rnd(0, 5));
+        if (tp < 0.4) { const b2 = Math.min(4, b + 1 + Math.floor(rnd(0, 3))); kx.moveTo(gx + a * s / 3, gy + b * s / 4 * 1.25); kx.lineTo(gx + a * s / 3, gy + b2 * s / 4 * 1.25); }
+        else if (tp < 0.8) { const a2 = Math.min(3, a + 1 + Math.floor(rnd(0, 2))); kx.moveTo(gx + a * s / 3, gy + b * s / 4 * 1.25); kx.lineTo(gx + a2 * s / 3, gy + b * s / 4 * 1.25); }
+        else { kx.moveTo(gx + a * s / 3, gy + b * s / 4 * 1.25); kx.lineTo(gx + (a + (Math.random() < 0.5 ? 1 : -1)) * s / 3, gy + Math.min(4, b + 1) * s / 4 * 1.25); }
+      }
+      return kx;
+    }
+    function makeSign(size) {
+      const col = pick(NEON), kind = Math.random();
+      if (kind < 0.35) { // a column of glyphs in a frame
+        const n = 3 + Math.floor(rnd(0, 4)), gs = size, wd = gs * 1.6, ht = n * gs * 1.6 + gs * 0.4, g0 = [];
+        for (let i = 0; i < n; i++) { const segs = []; glyph({ beginPath() {}, moveTo(a, b) { segs.push(["m", a, b]); }, lineTo(a, b) { segs.push(["l", a, b]); } }, 0, 0, gs); g0.push(segs); } // (recorded, so its three passes draw the same strokes)
+        return { col, wd, ht, img: neonImg(col, size, wd, ht, (kx) => {
+          kx.strokeRect(0, 0, wd, ht);
+          g0.forEach((segs, i) => { kx.beginPath(); for (const [m, a, b] of segs) (m === "m" ? kx.moveTo : kx.lineTo).call(kx, a + gs * 0.3, b + gs * 0.35 + i * gs * 1.6); kx.stroke(); });
+        }) };
+      }
+      if (kind < 0.75) { // a word
+        const word = pick(WORDS), tmp = canvas(1, 1).getContext("2d"); tmp.font = font(size * 1.4);
+        const wd = tmp.measureText(word).width + size * 0.4, ht = size * 1.5, vert = Math.random() < 0.3 && word.length <= 6;
+        if (vert) { const vw = size * 1.4, vh = word.length * size * 1.5 + size * 0.3;
+          return { col, wd: vw, ht: vh, img: neonImg(col, size, vw, vh, (kx) => { kx.font = font(size * 1.3); kx.textAlign = "center"; kx.textBaseline = "top";
+            for (let i = 0; i < word.length; i++) kx.strokeText(word[i], vw / 2, size * 0.25 + i * size * 1.5); }) }; }
+        return { col, wd, ht, img: neonImg(col, size, wd, ht, (kx) => { kx.font = font(size * 1.4); kx.textBaseline = "middle"; kx.strokeText(word, size * 0.2, ht / 2);
+          if (Math.random() < 0.5) { kx.beginPath(); kx.moveTo(0, ht); kx.lineTo(wd, ht); kx.stroke(); } }) };
+      }
+      const s = size * 2.4;
+      if (kind < 0.85) return { col: "120,230,255", wd: s, ht: s * 1.2, img: neonImg("120,230,255", size, s, s * 1.2, (kx) => { // a martini
+        kx.beginPath(); kx.moveTo(0, 0); kx.lineTo(s, 0); kx.lineTo(s / 2, s * 0.55); kx.closePath(); kx.moveTo(s / 2, s * 0.55); kx.lineTo(s / 2, s * 1.05); kx.moveTo(s * 0.25, s * 1.1); kx.lineTo(s * 0.75, s * 1.1); kx.stroke();
+        kx.save(); kx.strokeStyle = "rgba(120,255,120,0.95)"; kx.beginPath(); kx.arc(s * 0.6, s * 0.18, s * 0.09, 0, 7); kx.stroke(); kx.restore(); }) };
+      if (kind < 0.93 && stage) { const gc = pick(["255,60,60", "255,150,220", "60,230,255", "255,170,60"]); return { col: gc, wd: s, ht: s, img: neonImg(gc, size, s, s, (kx) => { // a ghost
+        kx.beginPath(); kx.moveTo(0, s); kx.lineTo(0, s * 0.45); kx.arc(s / 2, s * 0.45, s / 2, Math.PI, 0); kx.lineTo(s, s);
+        for (let i = 3; i >= 0; i--) kx.lineTo(s * i / 4 + s / 8, s * (i % 2 ? 0.85 : 0.85)), kx.lineTo(s * i / 4, s);
+        kx.stroke(); kx.beginPath(); kx.arc(s * 0.32, s * 0.42, s * 0.1, 0, 7); kx.moveTo(s * 0.78, s * 0.42); kx.arc(s * 0.68, s * 0.42, s * 0.1, 0, 7); kx.stroke(); }) }; }
+      const pacs = [0.25, 0.04].map((m) => neonImg("255,240,60", size, s, s, (kx) => { kx.beginPath(); kx.moveTo(s / 2, s / 2); kx.arc(s / 2, s / 2, s / 2, m * Math.PI, (2 - m) * Math.PI); kx.closePath(); kx.stroke(); }));
+      return { col: "255,240,60", wd: s, ht: s, img: pacs[0], alt: pacs[1] }; // a chomping Pac-Man
+    }
+    const signs = [];
+    function hang(list, ts, size, chance) {
+      for (const t of ts) {
+        if (Math.random() > chance) continue;
+        const sg = makeSign(size * rnd(0.8, 1.3)); if (sg.wd > t.w * 0.9) continue;
+        const sy = rnd(t.top + U * 0.02, Math.min(H * 0.9, t.top + U * 0.25));
+        list.push(Object.assign(sg, { x: t.x + (t.w - sg.wd) * rnd(0.1, 0.9), y: sy, stut: 0, next: rnd(2, 20), lv: 1 }));
+      }
+    }
+    hang(signs, mids, U * 0.014, 0.5);
+    const nearSigns = []; hang(nearSigns, nears, U * 0.028, 0.9);
+    function drawSigns(list, t, dt) {
+      x.globalCompositeOperation = "lighter";
+      for (const s of list) {
+        if ((s.next -= dt) <= 0 && s.stut <= 0) { s.stut = rnd(0.15, 0.7); s.next = rnd(4, 25); }
+        if (s.stut > 0) { s.stut -= dt; s.lv = Math.random() < 0.5 ? rnd(0.15, 0.5) : 0.85; } else s.lv = Math.min(1, s.lv + dt * 4);
+        const im = s.alt && Math.floor(t * 3) % 2 ? s.alt : s.img;
+        x.globalAlpha = s.lv * 0.9; x.drawImage(im.k, s.x - im.pad, s.y - im.pad);
+        x.globalAlpha = 1; dot(x, s.col, s.x + s.wd / 2, s.y + s.ht / 2, Math.max(s.wd, s.ht) * 1.1, 0.12 * s.lv);
+      }
+      x.globalCompositeOperation = "source-over";
+    }
+    // the video wall: on the broadest mid tower
+    let vb = null;
+    { const t = mids.filter((m) => m.w > U * 0.1).sort((a, b) => Math.abs(a.x + a.w / 2 - W * 0.3) - Math.abs(b.x + b.w / 2 - W * 0.3))[0];
+      if (t) { const vw = Math.min(t.w * 0.8, U * 0.13); vb = { x: t.x + (t.w - vw) / 2, y: t.top + U * 0.03, w: vw, h: vw * 1.25 }; } }
+    const GHOST = ["....####....", "..########..", ".##########.", "############", "############", "############", "############", "############", "############", "############", "##.##..##.##", "#...#..#...#"];
+    function drawGhost(ctx, gx, gy, cell, col, look, scared) {
+      ctx.fillStyle = col;
+      for (let r = 0; r < GHOST.length; r++) for (let q = 0; q < 12; q++) if (GHOST[r][q] === "#") ctx.fillRect(gx + q * cell, gy + r * cell, cell + 0.5, cell + 0.5);
+      if (scared) { ctx.fillStyle = "rgba(255,220,200,0.95)"; ctx.fillRect(gx + 3 * cell, gy + 4 * cell, 2 * cell, 2 * cell); ctx.fillRect(gx + 7 * cell, gy + 4 * cell, 2 * cell, 2 * cell); return; }
+      ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fillRect(gx + 2 * cell, gy + 3 * cell, 3 * cell, 4 * cell); ctx.fillRect(gx + 7 * cell, gy + 3 * cell, 3 * cell, 4 * cell);
+      ctx.fillStyle = "rgba(40,60,255,1)"; ctx.fillRect(gx + (3 + look * 0.8) * cell, gy + 4.5 * cell, 1.5 * cell, 2 * cell); ctx.fillRect(gx + (8 + look * 0.8) * cell, gy + 4.5 * cell, 1.5 * cell, 2 * cell);
+    }
+    function drawVB(t) {
+      const { x: X, y: Y, w: VW, h: VH } = vb, act = Math.floor(t / 8) % 3;
+      x.fillStyle = "#06040c"; x.fillRect(X, Y, VW, VH);
+      x.save(); x.beginPath(); x.rect(X, Y, VW, VH); x.clip(); x.globalCompositeOperation = "lighter";
+      let col = "255,120,200";
+      if (act === 0) { const cell = VW / 15, gx = X + VW / 2 - 6 * cell, gy = Y + VH * 0.3 + Math.sin(t * 2) * cell * 0.6;
+        drawGhost(x, gx, gy, cell, "rgba(255,120,200,0.9)", Math.sin(t * 0.9) > 0 ? 1 : -1, false); }
+      else if (act === 1) { col = "120,230,255"; const s = VW * 0.6, mx = X + VW / 2, my = Y + VH * 0.22, tip = Math.sin(t * 1.5) * 0.12;
+        x.save(); x.translate(mx, my + s * 0.55); x.rotate(tip); x.translate(-mx, -(my + s * 0.55));
+        x.strokeStyle = "rgba(160,235,255,0.9)"; x.lineWidth = Math.max(1, VW * 0.03); x.beginPath(); x.moveTo(mx - s / 2, my); x.lineTo(mx + s / 2, my); x.lineTo(mx, my + s * 0.55); x.closePath(); x.moveTo(mx, my + s * 0.55); x.lineTo(mx, my + s); x.moveTo(mx - s * 0.25, my + s); x.lineTo(mx + s * 0.25, my + s); x.stroke();
+        x.fillStyle = "rgba(230,200,90,0.5)"; x.beginPath(); x.moveTo(mx - s * 0.4, my + s * 0.08); x.lineTo(mx + s * 0.4, my + s * 0.08); x.lineTo(mx, my + s * 0.52); x.fill();
+        x.fillStyle = "rgba(90,220,90,0.95)"; x.beginPath(); x.arc(mx + s * 0.08, my + s * 0.2 + Math.sin(t * 3) * s * 0.03, s * 0.08, 0, 7); x.fill(); x.restore();
+        x.font = font(VW * 0.2); x.textAlign = "center"; x.fillStyle = "rgba(255,230,120,0.9)"; x.fillText("BOOZE", mx, Y + VH * 0.95); }
+      else { col = "255,200,60"; const cell = VW / 30, ph = (t % 8) / 8, px = X - VW * 0.3 + ph * VW * 1.8, py = Y + VH * 0.45;
+        x.fillStyle = "rgba(255,230,60,0.95)"; x.beginPath(); const m = Math.abs(Math.sin(t * 9)) * 0.7; x.moveTo(px, py); x.arc(px, py, cell * 5, m, Math.PI * 2 - m); x.fill();
+        for (let i = 0; i < 4; i++) drawGhost(x, px - cell * (14 + i * 13), py - cell * 6, cell, "rgba(40,60,255,0.9)", 0, true);
+        for (let q = 0; q < 6; q++) { const dx = X + (q + 0.5) * VW / 6; if (dx > px) { x.fillStyle = "rgba(255,200,170,0.9)"; x.fillRect(dx - cell, py - cell, cell * 2, cell * 2); } } }
+      x.globalCompositeOperation = "source-over"; x.fillStyle = "rgba(0,0,0,0.4)";
+      const sl = Math.max(2, VH / 50); for (let yy = Y; yy < Y + VH; yy += sl) x.fillRect(X, yy, VW, sl / 2);
+      x.restore();
+      x.globalCompositeOperation = "lighter"; dot(x, col, X + VW / 2, Y + VH / 2, VW * 1.3, 0.22); x.globalCompositeOperation = "source-over";
+    }
+
+    // searchlights from the streets, sweeping the clouds
+    const beams = Array.from({ length: Math.max(2, Math.round(2.5 * W / U)) }, () => ({ x: rnd(0, W), a: rnd(0.15, 0.45), sp: rnd(0.08, 0.2), p: rnd(0, 7), col: pick(["200,215,255", "255,220,190", "190,255,240"]) }));
+    // rain: far fine streaks, nearer longer ones (and in the stage, the nearest, in front of the game)
+    const drops = (n, len, v, a, wd) => ({ len: U * len, v: H * v, a, wd: wd * LW, d: Array.from({ length: Math.max(4, Math.round(n)) }, () => ({ x: rnd(-U * 0.2, W + U * 0.1), y: rnd(0, H), k: rnd(0.8, 1.2) })) });
+    const rainFar = drops(W * H / 2600, 0.014, 1.0, 0.16, 1), rainMid = drops(W * H / 9000, 0.035, 1.7, 0.2, 1.3), rainNear = stage ? drops(W * H / 32000, 0.1, 3.2, 0.13, 2.4) : null;
+    let wind = 0.2;
+    function rain(ctx, R, dt, col) {
+      ctx.strokeStyle = `rgba(${col},${R.a})`; ctx.lineWidth = R.wd; ctx.beginPath();
+      for (const d of R.d) {
+        d.y += R.v * d.k * dt; d.x += R.v * d.k * dt * wind;
+        if (d.y > H + R.len) { d.y = -rnd(0, R.len * 2); d.x = rnd(-U * 0.2, W + U * 0.1); }
+        ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - wind * R.len * d.k, d.y - R.len * d.k);
+      }
+      ctx.stroke();
+    }
+    // flying cars
+    const cars = []; let nextCar = rnd(0.3, 1.5), nextFg = rnd(12, 25);
+    function spawnCar(fg) {
+      const z = fg ? rnd(2.4, 3.4) : Math.pow(Math.random(), 1.5) * 0.9 + 0.2, dir = Math.random() < 0.5 ? 1 : -1, sz = U * 0.022 * z;
+      cars.push({ z, dir, sz, fg, x: dir > 0 ? -sz * 8 : W + sz * 8, y: fg ? rnd(H * 0.1, H * 0.85) : rnd(H * 0.1, HZ + H * 0.05), v: U * rnd(0.1, 0.22) * z * (fg ? 1.8 : 1), vy: U * rnd(-0.015, 0.015) * z, cop: Math.random() < 0.12, p: rnd(0, 7) });
+    }
+    function drawCar(ctx, k, t, a = 1) {
+      const s = k.sz, bx = k.x, by = k.y + Math.sin(t * 1.3 + k.p) * s * 0.25, d = k.dir;
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = a;
+      const gr = ctx.createLinearGradient(bx + d * s, by, bx + d * s * 8, by); gr.addColorStop(0, "rgba(255,245,215,0.22)"); gr.addColorStop(1, "rgba(255,245,215,0)");
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(bx + d * s * 0.9, by - s * 0.08); ctx.lineTo(bx + d * s * 8, by - s * 1.1); ctx.lineTo(bx + d * s * 8, by + s * 1.4); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#08080e";
+      ctx.beginPath(); ctx.moveTo(bx + d * s, by + s * 0.12); ctx.lineTo(bx + d * s * 0.35, by - s * 0.32); ctx.lineTo(bx - d * s * 0.7, by - s * 0.36); ctx.lineTo(bx - d * s, by + s * 0.05); ctx.lineTo(bx - d * s * 0.8, by + s * 0.3); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(150,170,220,0.35)"; ctx.lineWidth = Math.max(0.5, s * 0.06); ctx.stroke();
+      ctx.globalCompositeOperation = "lighter";
+      dot(ctx, "255,245,220", bx + d * s, by, s * 1.1, a); dot(ctx, "255,40,50", bx - d * s, by + s * 0.05, s * 0.9, 0.85 * a);
+      dot(ctx, "60,220,255", bx, by + s * 0.32, s * 0.7, 0.5 * a); // (the underglow)
+      if (k.cop) dot(ctx, Math.floor(t * 4) % 2 ? "255,40,40" : "60,90,255", bx, by - s * 0.5, s * 1.8, a);
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    }
+    const puffs = [];
+    let flash = 0, nextFlash = rnd(12, 30), bolt = null;
+    const street = x.createLinearGradient(0, H * 0.62, 0, H); street.addColorStop(0, "rgba(255,60,150,0)"); street.addColorStop(0.7, "rgba(255,70,140,0.12)"); street.addColorStop(1, "rgba(255,120,90,0.2)");
+    const vig = x.createRadialGradient(W / 2, H * 0.45, U * 0.3, W / 2, H * 0.5, Math.hypot(W, H) * 0.62); vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,0.55)");
+
+    // ---- the blimp, in true perspective: x along the hull (nose +x), y down, z toward its far side (the screen's on its near
+    // flank, z < 0); the camera at the origin looking down +z
+    const L2 = 1.2, RAD = 0.5, PW = 0.56, PH = 0.72, PZ = -0.535, F = U * (stage ? 1.15 : 0.5), // (behind the maze: smaller, out of the way)
+      CX0 = W / 2, CY0 = H * 0.42, ZMIN = 2.55, ZMAX = 3.7;
+    const B = { X: 0, Y: 0, Z: 3, vx: 0, vy: 0, vz: 0, tx: 0, ty: 0, tz: 3, next: 0, p: rnd(0, 60) };
+    let cr = 1, sr = 0, cp = 1, sp = 0, cyw = 1, syw = 0, bob = 0;
+    function target(first) {
+      // (worked out at the screen, nearer than the hull's middle: perspective throws it further out, so it could leave the window)
+      const Z = rnd(ZMIN, ZMAX), Zs = Z + PZ, half = F * L2 * 1.15 / (Z - 0.4), hh = F * (RAD + 0.04) / (Z - 0.5), m = U * 0.02;
+      const a = nearL + half + m, b = nearR - half - m, px = a < b ? rnd(a, b) : (nearL + nearR) / 2;
+      const ya = hh + H * 0.02, yb = Math.max(ya, H * 0.42), py = rnd(ya, yb);
+      B.tz = Z; B.tx = (px - CX0) * Zs / F; B.ty = (py - CY0) * Zs / F; B.next = rnd(14, 28);
+      if (first) { B.X = B.tx; B.Y = B.ty; B.Z = B.tz; }
+    }
+    target(true);
+    const world = (lx, ly, lz) => {
+      const y1 = ly * cr - lz * sr, z1 = ly * sr + lz * cr, x2 = lx * cp - y1 * sp, y2 = lx * sp + y1 * cp;
+      return [B.X + x2 * cyw + z1 * syw, B.Y + bob + y2, B.Z - x2 * syw + z1 * cyw];
+    };
+    const turn = (lx, ly, lz) => { const y1 = ly * cr - lz * sr, z1 = ly * sr + lz * cr, x2 = lx * cp - y1 * sp, y2 = lx * sp + y1 * cp; return [x2 * cyw + z1 * syw, y2, -x2 * syw + z1 * cyw]; };
+    const P = (lx, ly, lz) => { const v = world(lx, ly, lz); return [CX0 + F * v[0] / v[2], CY0 + F * v[1] / v[2], v]; };
+    const faces = (pt, n) => { const nn = turn(n[0], n[1], n[2]); return nn[0] * pt[0] + nn[1] * pt[1] + nn[2] * pt[2] < 0; };
+    const hullR = (ct) => RAD * Math.pow(Math.max(0, 1 - ct * ct), 0.42) * (ct < 0 ? 1 - 0.2 * ct * ct : 1);
+    const hullPt = (lx, ph) => { const r = hullR(lx / L2); return [lx, -r * Math.cos(ph), -r * Math.sin(ph)]; };
+    const hullN = (lx, ph) => [lx / (L2 * L2) * RAD * RAD * 1.6, -Math.cos(ph), -Math.sin(ph)];
+    function poly(ctx, pts) { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); }
+    function hull2d(pts) { // convex hull (monotone chain)
+      pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+      for (const p of pts) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+      for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+      return lo.slice(0, -1).concat(up.slice(0, -1));
+    }
+    // the LED ticker's text (twice, so a slice never runs off its end)
+    const TICK = "  BOOZE ELROY  •  INSERT COIN  •  ONE MORE FOR THE ROAD  •  READY!  •  HIGH SCORE  •  LAST CALL  •  ", TH = 24;
+    const tickC = (() => { const m = canvas(1, 1).getContext("2d"); m.font = `bold ${TH * 0.8}px "Courier New", monospace`; const tw = Math.ceil(m.measureText(TICK).width);
+      const [k, kx] = layer(tw * 2, TH); kx.fillStyle = "#0a0503"; kx.fillRect(0, 0, tw * 2, TH);
+      kx.font = m.font; kx.textBaseline = "middle"; kx.fillStyle = "#ffb640"; kx.shadowColor = "#ff8a20"; kx.shadowBlur = 4; kx.fillText(TICK, 0, TH / 2 + 1); kx.fillText(TICK, tw, TH / 2 + 1);
+      kx.shadowBlur = 0; kx.fillStyle = "rgba(0,0,0,0.45)"; for (let i = 0; i < tw * 2; i += 3) kx.fillRect(i, 0, 1, TH); for (let j = 0; j < TH; j += 3) kx.fillRect(0, j, tw * 2, 1);
+      k.tw = tw; return k; })();
+    // its ad, when it isn't the stage: a martini (a ghost behind the maze looked like one of the game's)
+    const adC = (() => { const [k, kx] = layer(56, 72); kx.fillStyle = "#100418"; kx.fillRect(0, 0, 56, 72);
+      kx.strokeStyle = "#9feaff"; kx.lineWidth = 3; kx.beginPath(); kx.moveTo(10, 10); kx.lineTo(46, 10); kx.lineTo(28, 30); kx.closePath(); kx.moveTo(28, 30); kx.lineTo(28, 46); kx.moveTo(18, 48); kx.lineTo(38, 48); kx.stroke();
+      kx.fillStyle = "#5ad25a"; kx.beginPath(); kx.arc(31, 16, 4, 0, 7); kx.fill();
+      kx.fillStyle = "#ffe040"; kx.font = 'bold 10px "Arial Narrow", Arial, sans-serif'; kx.textAlign = "center"; kx.fillText("BOOZE", 28, 64); return k; })();
+    function ticker(t, lx0, lx1, startU) {
+      const n = 14, y0 = -0.065, y1 = 0.065, perU = TH / (y1 - y0);
+      for (let i = 0; i < n; i++) {
+        const a = lx0 + (lx1 - lx0) * i / n, b = lx0 + (lx1 - lx0) * (i + 1) / n;
+        const za = (ly, lx) => -Math.sqrt(Math.max(0.0001, hullR(lx / L2) ** 2 - ly * ly)) - 0.004;
+        const p00 = P(a, y0, za(y0, a)), p10 = P(b, y0, za(y0, b)), p01 = P(a, y1, za(y1, a));
+        if (!faces(p00[2], hullN((a + b) / 2, Math.PI / 2))) continue;
+        const sw = (b - a) * perU, su = ((startU + (a - lx0)) * perU + t * 0.22 * perU) % tickC.tw;
+        const ax = (p10[0] - p00[0]) / sw, ay = (p10[1] - p00[1]) / sw, cx = (p01[0] - p00[0]) / TH, cy = (p01[1] - p00[1]) / TH;
+        x.setTransform(ax, ay, cx, cy, p00[0] - ax * su, p00[1] - ay * su); x.drawImage(tickC, su, 0, sw + 0.6, TH, su, 0, sw + 0.6, TH);
+      }
+      x.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    let quad = null;
+    function drawBlimp(t, dt) {
+      // drifting (a slow spring toward a spot it picks every 15-30 s), turning and rocking a little
+      if ((B.next -= dt) <= 0) target(false);
+      for (const [p, v, tg] of [["X", "vx", "tx"], ["Y", "vy", "ty"], ["Z", "vz", "tz"]]) { B[v] += ((B[tg] - B[p]) * 0.045 - B[v] * 0.38) * dt; B[p] += B[v] * dt; }
+      B.Z = Math.max(ZMIN - 0.1, Math.min(ZMAX + 0.2, B.Z));
+      const yaw = 0.42 * Math.sin(t * 0.029 + B.p) + 0.12 * Math.sin(t * 0.071 + B.p * 2) - Math.max(-0.2, Math.min(0.2, B.vz * 3));
+      const roll = 0.03 * Math.sin(t * 0.37 + B.p) + 0.012 * Math.sin(t * 0.91), pitch = 0.022 * Math.sin(t * 0.23 + 1 + B.p) + B.vy * 0.3;
+      cr = Math.cos(roll); sr = Math.sin(roll); cp = Math.cos(pitch); sp = Math.sin(pitch); cyw = Math.cos(yaw); syw = Math.sin(yaw); bob = 0.015 * Math.sin(t * 0.6);
+      const corners = [[-PW / 2, -PH / 2], [PW / 2, -PH / 2], [PW / 2, PH / 2], [-PW / 2, PH / 2]].map(([a, b]) => P(a, b, PZ));
+      quad = corners.map((p) => [p[0], p[1]]);
+      const pcx = (quad[0][0] + quad[2][0]) / 2, pcy = (quad[0][1] + quad[2][1]) / 2, ph = Math.hypot(quad[3][0] - quad[0][0], quad[3][1] - quad[0][1]);
+      // the screen's light in the fog round it, and the city's glow from below
+      x.globalCompositeOperation = "lighter"; dot(x, "70,140,255", pcx, pcy, ph * 1.6, 0.3); dot(x, "255,70,170", pcx, pcy + ph * 0.6, ph * 1.4, 0.12); x.globalCompositeOperation = "source-over";
+      // spotlights from the gondola, sweeping down through the rain
+      const beamPolys = [];
+      for (const [i, lx] of [[0, -0.18], [1, 0.12]]) {
+        const ap = P(lx * 0.8, 0.58, 0), a = 0.32 * Math.sin(t * 0.21 + i * 2.1 + B.p) + (i ? 0.12 : -0.12), len = H * 1.1, hw = U * 0.12 * 3 / B.Z;
+        const ex = ap[0] + Math.sin(a) * len, ey = ap[1] + Math.cos(a) * len, nx = Math.cos(a) * hw, ny = -Math.sin(a) * hw;
+        const pts = [[ap[0] - nx * 0.04, ap[1] - ny * 0.04], [ap[0] + nx * 0.04, ap[1] + ny * 0.04], [ex + nx, ey + ny], [ex - nx, ey - ny]];
+        const gr = x.createLinearGradient(ap[0], ap[1], ex, ey); gr.addColorStop(0, "rgba(255,240,215,0.3)"); gr.addColorStop(0.5, "rgba(255,240,215,0.08)"); gr.addColorStop(1, "rgba(255,240,215,0)");
+        x.globalCompositeOperation = "lighter"; x.fillStyle = gr; poly(x, pts); x.fill(); x.globalCompositeOperation = "source-over"; beamPolys.push(pts);
+      }
+      // fins: the far one, top and bottom, behind the hull
+      const fin = (pts, near) => { const q = pts.map((p) => P(p[0], p[1], p[2])); x.fillStyle = near ? "#0d0f18" : "#08090f"; poly(x, q); x.fill(); x.strokeStyle = "rgba(130,150,210,0.25)"; x.lineWidth = LW; x.stroke(); return q; };
+      fin([[-0.88, 0, 0.3], [-1.16, 0, 0.56], [-1.3, 0, 0.56], [-1.26, 0, 0.16]]);
+      const topFin = fin([[-0.86, -0.3, 0], [-1.16, -0.58, 0], [-1.3, -0.58, 0], [-1.26, -0.15, 0]], true);
+      fin([[-0.86, 0.3, 0], [-1.16, 0.54, 0], [-1.3, 0.54, 0], [-1.26, 0.15, 0]], true);
+      // the hull
+      const pts = []; for (let i = 0; i <= 26; i++) { const lx = L2 * Math.cos(Math.PI * i / 26); for (let j = 0; j < 20; j++) { const hp = hullPt(lx, Math.PI * 2 * j / 20), q = P(hp[0], hp[1], hp[2]); pts.push([q[0], q[1]]); } }
+      const sil = hull2d(pts); let top = Infinity, bot = -Infinity; for (const p of sil) { top = Math.min(top, p[1]); bot = Math.max(bot, p[1]); }
+      const hg = x.createLinearGradient(0, top, 0, bot); hg.addColorStop(0, "#030308"); hg.addColorStop(0.3, "#0b0d16"); hg.addColorStop(0.62, "#131624"); hg.addColorStop(0.88, "#2b1a33"); hg.addColorStop(1, "#4a2648");
+      x.fillStyle = hg; poly(x, sil); x.fill();
+      x.save(); poly(x, sil); x.clip();
+      x.globalCompositeOperation = "lighter"; dot(x, "60,130,255", pcx, pcy, ph * 1.1, 0.35); x.globalCompositeOperation = "source-over";
+      // ribs and seams, the near side only; a wet sheen along the top
+      const seam = (fn, n, col, wd) => { x.strokeStyle = col; x.lineWidth = wd; x.beginPath(); let on = false;
+        for (let i = 0; i <= n; i++) { const [p, nn] = fn(i / n), q = P(p[0], p[1], p[2]); if (faces(q[2], nn)) { if (on) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); on = true; } else on = false; }
+        x.stroke(); };
+      for (const lx of [-0.95, -0.7, -0.45, 0.45, 0.7, 0.95]) seam((f) => { const ph2 = f * Math.PI * 2; return [hullPt(lx, ph2), hullN(lx, ph2)]; }, 30, "rgba(140,160,220,0.13)", LW);
+      for (const ph2 of [0.55, 2.4]) seam((f) => { const lx = -L2 * 0.98 + f * L2 * 1.96; return [hullPt(lx, ph2), hullN(lx, ph2)]; }, 30, "rgba(140,160,220,0.12)", LW);
+      x.globalCompositeOperation = "lighter"; for (const [ph2, a, wd] of [[0.42, 0.07, 10], [0.42, 0.1, 5], [0.38, 0.2, 2]]) seam((f) => { const lx = -L2 * 0.9 + f * L2 * 1.8; return [hullPt(lx, ph2), hullN(lx, ph2)]; }, 30, `rgba(150,175,255,${a})`, LW * wd); // (wet: a soft sheen along the top, a sharper line in it)
+      x.globalCompositeOperation = "source-over"; x.restore();
+      x.strokeStyle = "rgba(120,140,210,0.3)"; x.lineWidth = LW; poly(x, sil); x.stroke();
+      // the LED tickers along its flank, either side of the screen (one ribbon of text, the screen in the way)
+      ticker(t, -0.95, -0.36, 0); ticker(t, 0.36, 0.95, 0.59 + 0.72);
+      // the near fin
+      fin([[-0.88, 0, -0.3], [-1.16, 0, -0.56], [-1.3, 0, -0.56], [-1.26, 0, -0.16]], true);
+      // the gondola: a box under the belly, lit windows along it
+      { const X0 = -0.24, X1 = 0.2, Y0 = 0.44, Y1 = 0.57, Z0 = -0.11, Z1 = 0.11, v = (a, b, cc) => P(a, b, cc);
+        const F6 = [[[X0, Y0, Z0], [X1, Y0, Z0], [X1, Y1, Z0], [X0, Y1, Z0], [0, 0, -1], "#12131d"], [[X0, Y1, Z0], [X1, Y1, Z0], [X1, Y1, Z1], [X0, Y1, Z1], [0, 1, 0], "#1d1424"],
+          [[X1, Y0, Z0], [X1, Y0, Z1], [X1, Y1, Z1], [X1, Y1, Z0], [1, 0, 0], "#0c0d14"], [[X0, Y0, Z1], [X0, Y0, Z0], [X0, Y1, Z0], [X0, Y1, Z1], [-1, 0, 0], "#0c0d14"]];
+        for (const f of F6) { const q = f.slice(0, 4).map((p) => v(p[0], p[1], p[2])); if (!faces(q[0][2], f[4])) continue; x.fillStyle = f[5]; poly(x, q); x.fill(); }
+        x.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 6; i++) { const a = X0 + 0.03 + i * 0.065, q = P(a + 0.02, 0.5, Z0 - 0.002); dot(x, "255,200,130", q[0], q[1], F * 0.035 / B.Z, 0.55); }
+        x.globalCompositeOperation = "source-over"; }
+      // the screen's mount: its frame standing off the flank, its edges catching the light
+      const M = 0.035, fr = (m, z) => [[-PW / 2 - m, -PH / 2 - m], [PW / 2 + m, -PH / 2 - m], [PW / 2 + m, PH / 2 + m], [-PW / 2 - m, PH / 2 + m]].map(([a, b]) => P(a, b, z));
+      const front = fr(M, PZ), back = fr(M * 0.5, PZ + 0.16);
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; x.fillStyle = i === 2 ? "#1a1222" : "#0b0c13"; poly(x, [front[i], front[j], back[j], back[i]]); x.fill(); }
+      x.fillStyle = "#0e0f17"; poly(x, front); x.fill();
+      x.globalCompositeOperation = "lighter"; x.strokeStyle = "rgba(80,190,255,0.5)"; x.lineWidth = LW * 1.2; poly(x, front); x.stroke(); x.globalCompositeOperation = "source-over";
+      if (stage) { x.fillStyle = "#020205"; poly(x, quad); x.fill(); } // (the game goes here, main.js)
+      else { // its own ad (an affine stand-in for the perspective, small enough not to tell)
+        const a = quad[0], b = quad[1], d = quad[3]; x.setTransform((b[0] - a[0]) / 56, (b[1] - a[1]) / 56, (d[0] - a[0]) / 72, (d[1] - a[1]) / 72, a[0], a[1]);
+        x.drawImage(adC, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+        x.globalCompositeOperation = "lighter"; dot(x, "120,220,255", pcx, pcy, ph * 0.8, 0.2); x.globalCompositeOperation = "source-over";
+      }
+      // lights: a red one blinking on the top fin, the nose's white, green / red on the flank, the belly strobe
+      x.globalCompositeOperation = "lighter";
+      const lr = F * 0.06 / B.Z, tf = topFin[1];
+      if ((t + B.p) % 1.4 < 0.7) dot(x, "255,40,40", tf[0], tf[1], lr * 1.6, 0.95);
+      const nose = P(L2 * 0.99, 0, 0); dot(x, "255,255,240", nose[0], nose[1], lr * 1.2, 0.8);
+      for (const [lx, col] of [[0.75, "60,255,120"], [-0.75, "255,60,60"]]) { const hp = hullPt(lx, 0.5), q = P(hp[0], hp[1], hp[2]); if (faces(q[2], hullN(lx, 0.5))) dot(x, col, q[0], q[1], lr, 0.75); }
+      if ((t + B.p * 0.3) % 1.7 < 0.06) { const q = P(0.3, 0.6, 0); dot(x, "255,255,255", q[0], q[1], lr * 3, 1); }
+      // rain caught in the spotlights
+      x.strokeStyle = "rgba(255,245,225,0.45)"; x.lineWidth = rainMid.wd;
+      for (const pts2 of beamPolys) { x.save(); poly(x, pts2); x.clip(); x.beginPath();
+        for (const R of [rainFar, rainMid]) for (const d of R.d) { x.moveTo(d.x, d.y); x.lineTo(d.x - wind * R.len * d.k, d.y - R.len * d.k); }
+        x.stroke(); x.restore(); }
+      x.globalCompositeOperation = "source-over";
+    }
+
+    const box = { w: F * PW / (ZMIN - 0.35) * 1.12, h: F * PH / (ZMIN - 0.35) * 1.12 };
+    const api = { canvas: c, fore, W, H, box, quad: null, paint(t, dt) {
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      if (fore && (fore.width !== W || fore.height !== H)) { fore.width = W; fore.height = H; }
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+      wind = 0.18 + 0.08 * Math.sin(t * 0.13) + 0.04 * Math.sin(t * 0.47);
+      x.drawImage(skyC, 0, 0);
+      // lightning far off now and then: the clouds lit for a moment, a bolt to the horizon (one soft flash, never strobing)
+      if ((nextFlash -= dt) <= 0) { flash = 1; nextFlash = rnd(20, 50); const bx0 = rnd(W * 0.1, W * 0.9); bolt = [[bx0, H * rnd(0.08, 0.18)]];
+        while (bolt[bolt.length - 1][1] < H * 0.55) { const l = bolt[bolt.length - 1]; bolt.push([l[0] + U * rnd(-0.03, 0.03), l[1] + U * rnd(0.02, 0.05)]); } }
+      if (flash > 0) {
+        x.globalCompositeOperation = "lighter"; x.fillStyle = `rgba(120,110,190,${flash * 0.14})`; x.fillRect(0, 0, W, HZ);
+        x.strokeStyle = `rgba(210,210,255,${flash * 0.8})`; x.lineWidth = LW * 1.5; x.beginPath(); bolt.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke();
+        x.strokeStyle = `rgba(160,150,255,${flash * 0.25})`; x.lineWidth = LW * 7; x.stroke(); x.globalCompositeOperation = "source-over";
+        flash = Math.max(0, flash - dt * 2.5);
+      }
+      // searchlights sweeping the clouds
+      x.globalCompositeOperation = "lighter";
+      for (const b of beams) {
+        const a = Math.sin(t * b.sp + b.p) * b.a, len = H * 1.1, hw = U * 0.05, ex = b.x + Math.sin(a) * len, ey = H - Math.cos(a) * len;
+        const gr = x.createLinearGradient(b.x, H, ex, ey); gr.addColorStop(0, `rgba(${b.col},0.12)`); gr.addColorStop(1, `rgba(${b.col},0)`);
+        x.fillStyle = gr; poly(x, [[b.x - 2, H], [b.x + 2, H], [ex + Math.cos(a) * hw, ey + Math.sin(a) * hw], [ex - Math.cos(a) * hw, ey - Math.sin(a) * hw]]); x.fill();
+      }
+      x.globalCompositeOperation = "source-over";
+      scroll(x, cloudA, t * U * 0.006, 0, 1); scroll(x, cloudB, t * U * 0.014 + W * 0.3, H * 0.04, 1);
+      if (flash > 0) { x.globalCompositeOperation = "lighter"; scroll(x, cloudA, t * U * 0.006, 0, flash * 0.8); x.globalCompositeOperation = "source-over"; }
+      // gas flares on the horizon
+      x.globalCompositeOperation = "lighter";
+      for (const s of stacks) {
+        if ((s.next -= dt) <= 0 && s.burst <= 0) { s.burst = rnd(1.2, 2.6); s.len = s.burst; s.next = rnd(5, 16); }
+        const k = s.burst > 0 ? Math.sin(Math.PI * (1 - s.burst / s.len)) : 0; s.burst -= dt;
+        const fl = U * (0.008 + 0.07 * k) * (0.85 + 0.3 * Math.random());
+        dot(x, "255,120,30", s.x, s.y - fl * 0.3, U * (0.01 + 0.2 * k), 0.25 + 0.4 * k);
+        for (let i = 0; i < 4; i++) dot(x, i < 2 ? "255,170,60" : "255,240,180", s.x + rnd(-1, 1) * fl * 0.12, s.y - fl * (0.25 + i * 0.18), fl * (0.5 - i * 0.08), 0.7);
+      }
+      x.globalCompositeOperation = "source-over";
+      scroll(x, fogT, t * U * 0.01, H * 0.42, 0.8);
+      // the far flying cars
+      if ((nextCar -= dt) <= 0) { spawnCar(false); nextCar = rnd(1, 3.8) * 224 / Math.max(224, W * 0.5); }
+      for (let i = cars.length - 1; i >= 0; i--) { const k = cars[i]; k.x += k.dir * k.v * dt; k.y += k.vy * dt; if (k.x < -k.sz * 12 || k.x > W + k.sz * 12) cars.splice(i, 1); }
+      for (const k of cars) if (!k.fg && k.z < 0.55) drawCar(x, k, t);
+      // the city
+      x.drawImage(midC, 0, 0);
+      x.globalCompositeOperation = "lighter";
+      for (const s of midSpare) { if (Math.random() < dt * 0.04) s.on = !s.on; if (s.on) { x.fillStyle = `rgba(${s.col},${s.a})`; x.fillRect(s.x, s.y, s.w, s.h); } }
+      for (const l of lights) { const on = (t + l.p) % 2 < 0.9; if (on) dot(x, "255,40,30", l.x, l.y, l.r, 0.9); }
+      x.globalCompositeOperation = "source-over";
+      drawSigns(signs, t, dt);
+      if (vb && stage) drawVB(t); // (behind the maze, no ghosts that could be taken for the game's)
+      // steam from the roofs
+      for (const v of vents) if ((v.next -= dt) <= 0) { v.next = rnd(0.3, 1.2); puffs.push({ x: v.x, y: v.y, r: v.r, a: 0.2, vx: rnd(-1, 1) * U * 0.005 }); }
+      for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.y -= U * 0.02 * dt; q.x += (q.vx + wind * U * 0.03) * dt; q.r += U * 0.02 * dt; q.a -= dt * 0.07;
+        if (q.a <= 0) { puffs.splice(i, 1); continue; } dot(x, "150,120,170", q.x, q.y, q.r, q.a); }
+      scroll(x, fogT, -t * U * 0.007 + W * 0.5, H * 0.55, 1);
+      for (const k of cars) if (!k.fg && k.z >= 0.55) drawCar(x, k, t);
+      x.globalCompositeOperation = "lighter"; x.fillStyle = street; x.fillRect(0, H * 0.62, W, H * 0.38); x.globalCompositeOperation = "source-over";
+      rain(x, rainFar, dt, "170,180,220");
+      drawBlimp(t, dt); api.quad = quad;
+      if (nearOn) { x.drawImage(nearC, 0, 0);
+        x.globalCompositeOperation = "lighter"; for (const s of nearSpare) { if (Math.random() < dt * 0.03) s.on = !s.on; if (s.on) { x.fillStyle = `rgba(${s.col},${s.a})`; x.fillRect(s.x, s.y, s.w, s.h); } }
+        x.globalCompositeOperation = "source-over"; drawSigns(nearSigns, t, dt); }
+      rain(x, rainMid, dt, "180,190,230");
+      x.fillStyle = vig; x.fillRect(0, 0, W, H);
+      if (!stage) { x.fillStyle = "rgba(0,0,0,0.5)"; x.fillRect(0, 0, W, H); return; }
+      // in front of the game: the nearest rain, fog drifting by, now and then a flying car whooshing past close
+      fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalAlpha = 1; fx.globalCompositeOperation = "source-over"; fx.clearRect(0, 0, W, H);
+      scroll(fx, fogT, t * U * 0.018, H * 0.3, 0.35);
+      rain(fx, rainNear, dt, "190,200,235");
+      if ((nextFg -= dt) <= 0) { spawnCar(true); nextFg = rnd(18, 40); }
+      for (const k of cars) if (k.fg) { for (let i = 3; i >= 1; i--) { const ox = k.x; k.x -= k.dir * k.v * 0.012 * i; drawCar(fx, k, t, 0.25); k.x = ox; } drawCar(fx, k, t); }
+    } };
+    return api;
+  }
+
+  const MAKERS = { space, ocean, meadow, sun, bar, cyber };
+  root.BoozeLiving = { NAMES: Object.keys(MAKERS), create: (name, w, h, o) => MAKERS[name](w, h, o), WIDE: ["space", "ocean", "meadow", "sun"] };
 })(typeof self !== "undefined" ? self : this);
