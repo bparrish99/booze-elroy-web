@@ -304,6 +304,10 @@ try {
   // favorites (the author, 2026-11-15): Add Favorite asks for a name; the list shows it; Play makes its settings the
   // player's own; Remove takes it off
   {
+    // (the score for the HIGH SCORE check below goes up first: the Options page and the list each fetch that board as they show
+    // it, and a fetch racing the post cached it empty for a minute, so the check failed whenever the fetch won)
+    await p.evaluate(async () => { const c = window.__core, k = window.BoozeScoreKey.keyFor({ ...c.g.config, ghostCount: 6, mazepack: "mspac" });
+      await fetch("/api/scores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ board: k, name: "FAV HIGH", score: 43210 }) }); });
     await p.evaluate(() => { const c = window.__core; c.g.toast = null; Object.assign(c.g.config, { ghostCount: 6, mazepack: "mspac" }); c.setScene("options"); const m = c.optMenu; m.selectedItem = m.findIndex((i) => i.text === "Add Favorite") + 1; });
     await p.keyboard.press("Enter"); await p.waitForTimeout(200);
     check(await p.evaluate(() => document.getElementById("fav").open), "Add Favorite asks for a name");
@@ -316,8 +320,6 @@ try {
     check(true, "Favorites lists it");
     check(await p.evaluate(() => window.__core.g.scene.decor.some((d) => d.text === "ghosts" && d.o === 0) && window.__core.g.scene.decor.some((d) => d.text === "6" && d.o === 6)), "with its settings under the list (the option's name white, its value yellow)");
     { // HIGH SCORE: the highlighted favorite's board (the author, 2026-11-16)
-      await p.evaluate(async () => { const k = window.__core.g.scene.menu.find((i) => i.fav).fav.board;
-        await fetch("/api/scores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ board: k, name: "FAV HIGH", score: 43210 }) }); });
       await p.evaluate(() => { const c = window.__core; c.setScene("attract"); c.setScene("favorites"); });
       await p.waitForFunction(() => window.__core.g.scene.menu.some((i) => i.text === "SIX OF THEM"), null, { timeout: 5000 });
       await p.evaluate(() => { const m = window.__core.g.scene.menu; m.selectedItem = m.findIndex((i) => i.text === "SIX OF THEM") + 1; });

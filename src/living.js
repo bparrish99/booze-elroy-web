@@ -1176,7 +1176,7 @@
     const [midC, midX] = layer(W, H), midSpare = [];
     const mids = towers(midX, { xs: [[0, W]], w0: 0.06, w1: 0.14, top0: 0.52, top1: 0.8, body: "#0b0912", cell: 0.011, lit: 0.26, winA: 0.9, fog: "60,35,75", fogA: 0.5, spare: midSpare, lights: U * 0.012, vents: true, bands: 0.25 });
     // near: dark towers framing the sides (wide windows only: on narrow ones there's no room beside the blimp)
-    const nearOn = stage && W > U * 1.45, [nearC, nearX] = layer(W, H), nearSpare = [];
+    const nearOn = stage && W > U * 1.45, [nearC, nearX] = nearOn ? layer(W, H) : [null, null], nearSpare = []; // (only when there are any: a full-size layer)
     let nearL = 0, nearR = W, nears = [];
     if (nearOn) {
       nears = towers(nearX, { xs: [[-U * 0.05, W * 0.07], [W * 0.93, W + U * 0.05]], w0: 0.09, w1: 0.17, top0: 0.06, top1: 0.32, body: "#050408", cell: 0.02, lit: 0.16, winA: 1, fog: "45,25,55", fogA: 0.35, spare: nearSpare, lights: U * 0.016, bands: 0.4 });
@@ -1329,6 +1329,7 @@
     const puffs = [];
     let flash = 0, nextFlash = rnd(12, 30), bolt = null;
     const street = x.createLinearGradient(0, H * 0.62, 0, H); street.addColorStop(0, "rgba(255,60,150,0)"); street.addColorStop(0.7, "rgba(255,70,140,0.12)"); street.addColorStop(1, "rgba(255,120,90,0.2)");
+    midX.globalCompositeOperation = "lighter"; midX.fillStyle = street; midX.fillRect(0, H * 0.62, W, H * 0.38); midX.globalCompositeOperation = "source-over"; // (the street's glow, baked into the city)
     const vig = x.createRadialGradient(W / 2, H * 0.45, U * 0.3, W / 2, H * 0.5, Math.hypot(W, H) * 0.62); vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,0.55)");
 
     // ---- the blimp, in true perspective: x along the hull (nose +x), y down, z toward its far side (the screen's on its near
@@ -1394,7 +1395,7 @@
     // (chasing theatre bulbs and a NOW PLAYING sign with chevrons came out: the wider, more colourful border is enough)
     const hsl = (hd) => { const f = (n) => { const k = (n + hd / 30) % 12; return Math.round(255 * (0.6 - 0.4 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return `${f(0)},${f(8)},${f(4)}`; };
     function marquee(t, fr, M) {
-      const kz = 3.6 / B.Z, col = hsl((t * 18) % 360), z = PZ - 0.003;
+      const kz = 3.6 / B.Z, col = hsl(Math.round((t * 18) % 360 / 6) * 6), z = PZ - 0.003; // (in 6-degree steps: glow() caches a sprite per colour)
       x.globalCompositeOperation = "lighter";
       const q = fr(M - 0.006, z), c0 = fr(0, z);
       const cx = (c0[0][0] + c0[2][0]) / 2, cy = (c0[0][1] + c0[2][1]) / 2, ph = Math.hypot(c0[3][0] - c0[0][0], c0[3][1] - c0[0][1]);
@@ -1486,14 +1487,14 @@
     }
 
     const box = { w: F * PW / (ZMIN - 0.35) * 1.12, h: F * PH / (ZMIN - 0.35) * 1.12 };
-    const api = { canvas: c, fore, W, H, box, quad: null, paint(t, dt) {
+    const api = { canvas: c, fore, W, H, box, quad: null, flashes: 0, passes: 0, passDir: 1, paint(t, dt) { // (flashes: lightning so far, for the thunder: main.js)
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
       if (fore && (fore.width !== W || fore.height !== H)) { fore.width = W; fore.height = H; }
       x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
       wind = 0.18 + 0.08 * Math.sin(t * 0.13) + 0.04 * Math.sin(t * 0.47);
       x.drawImage(skyC, 0, 0);
       // lightning far off now and then: the clouds lit for a moment, a bolt to the horizon (one soft flash, never strobing)
-      if ((nextFlash -= dt) <= 0) { flash = 1; nextFlash = rnd(20, 50); const bx0 = rnd(W * 0.1, W * 0.9); bolt = [[bx0, H * rnd(0.08, 0.18)]];
+      if ((nextFlash -= dt) <= 0) { flash = 1; api.flashes += 1; nextFlash = rnd(20, 50); const bx0 = rnd(W * 0.1, W * 0.9); bolt = [[bx0, H * rnd(0.08, 0.18)]];
         while (bolt[bolt.length - 1][1] < H * 0.55) { const l = bolt[bolt.length - 1]; bolt.push([l[0] + U * rnd(-0.03, 0.03), l[1] + U * rnd(0.02, 0.05)]); } }
       if (flash > 0) {
         x.globalCompositeOperation = "lighter"; x.fillStyle = `rgba(120,110,190,${flash * 0.14})`; x.fillRect(0, 0, W, HZ);
@@ -1540,20 +1541,19 @@
         if (q.a <= 0) { puffs.splice(i, 1); continue; } dot(x, "150,120,170", q.x, q.y, q.r, q.a); }
       scroll(x, fogT, -t * U * 0.007 + W * 0.5, H * 0.55, 1);
       for (const k of cars) if (!k.fg && k.z >= 0.55) drawCar(x, k, t);
-      x.globalCompositeOperation = "lighter"; x.fillStyle = street; x.fillRect(0, H * 0.62, W, H * 0.38); x.globalCompositeOperation = "source-over";
       rain(x, rainFar, dt, "170,180,220");
       drawBlimp(t, dt); api.quad = quad;
       if (nearOn) { x.drawImage(nearC, 0, 0);
         x.globalCompositeOperation = "lighter"; for (const s of nearSpare) { if (Math.random() < dt * 0.03) s.on = !s.on; if (s.on) { x.fillStyle = `rgba(${s.col},${s.a})`; x.fillRect(s.x, s.y, s.w, s.h); } }
         x.globalCompositeOperation = "source-over"; drawSigns(nearSigns, t, dt); }
       rain(x, rainMid, dt, "180,190,230");
-      x.fillStyle = vig; x.fillRect(0, 0, W, H);
-      if (!stage) { x.fillStyle = "rgba(0,0,0,0.5)"; x.fillRect(0, 0, W, H); return; }
+      // (the stage's vignette is a CSS gradient over it: main.js)
+      if (!stage) { x.fillStyle = vig; x.fillRect(0, 0, W, H); x.fillStyle = "rgba(0,0,0,0.5)"; x.fillRect(0, 0, W, H); return; }
       // in front of the game: the nearest rain, fog drifting by, now and then a flying car whooshing past close
       fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalAlpha = 1; fx.globalCompositeOperation = "source-over"; fx.clearRect(0, 0, W, H);
       scroll(fx, fogT, t * U * 0.018, H * 0.3, 0.35);
       rain(fx, rainNear, dt, "190,200,235");
-      if ((nextFg -= dt) <= 0) { spawnCar(true); nextFg = rnd(18, 40); }
+      if ((nextFg -= dt) <= 0) { spawnCar(true); nextFg = rnd(18, 40); api.passes += 1; api.passDir = cars[cars.length - 1].dir; } // (its engine heard close: main.js)
       for (const k of cars) if (k.fg) { for (let i = 3; i >= 1; i--) { const ox = k.x; k.x -= k.dir * k.v * 0.012 * i; drawCar(fx, k, t, 0.25); k.x = ox; } drawCar(fx, k, t); }
     } };
     return api;

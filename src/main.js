@@ -417,7 +417,8 @@
     const canvas = document.getElementById("screen");
     // (cyber: what's in front of the blimp's screen, the nearest rain and fog, over the game; never in the way of a click)
     const foreCanvas = Object.assign(document.createElement("canvas"), { id: "fore" });
-    Object.assign(foreCanvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", display: "none" });
+    Object.assign(foreCanvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", display: "none",
+      background: "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.5) 100%)" }); // (and the scene's vignette, for free)
     canvas.after(foreCanvas);
     const stage = document.getElementById("stage"); let cursorHidden = false; // (the cursor hidden during play: the frame loop)
     const P = BoozeRender.createPresenter(canvas, R.screen, () => core.g.config, () => R.filmOn() || R.diorama(), R.textMask, () => R.backdrop());
@@ -570,7 +571,7 @@
     const dioOn = () => { const c = core.g.config, n = c && c.crtEffect === false && c.background; return n && SCENES[n] && (photos[n] || SCENES[n].living && typeof BoozeLiving !== "undefined") ? n : false; };
     function stageScene(name, W, H) {
       if (SCENES[name].living) { // (painted a little under the window's size on big windows, a soft rainy scene, stretched back up)
-        const k = Math.min(1, Math.sqrt(1.2e6 / (W * H))), L = BoozeLiving.create(name, W * k, H * k, { stage: true, canvas: bezelCanvas, fore: foreCanvas });
+        const k = Math.min(1, Math.sqrt(0.75e6 / (W * H))), L = BoozeLiving.create(name, W * k, H * k, { stage: true, canvas: bezelCanvas, fore: foreCanvas });
         L.paint(R.styleClock(), 0);
         return { name, W, H, k, living: L, t0: null, n: 0 };
       }
@@ -618,6 +619,18 @@
       c.imageSmoothingEnabled = false;
       c.drawImage(cv, Math.round((wide.left - cv.cropX * wide.s) * wide.dpr), Math.round((wide.top - cv.cropY * wide.s) * wide.dpr), Math.round(cv.width * k), Math.round(cv.height * k));
       if (wb.dim > 0) { c.fillStyle = `rgba(0,0,0,${wb.dim})`; c.fillRect(0, 0, wide.W, wide.H); } // (Lantern's dark, round the game too)
+    }
+    // the scenes' sound (audio.js setScene; cyber and grand): the surroundings whenever that background shows (not in Mina's film
+    // or a hidden game, which have their own), the game's sounds far off / echoing while it's set into the scene (the plain look),
+    // and cyber's thunder after each flash
+    let cyFlashes = 0, cyPasses = 0;
+    function cyberSound() {
+      const g = core.g, far = dioOn() || null, film = g.scene.name === "mina" || g.mode === "intermission3";
+      audio.setScene(film ? null : far || (!EL.active() ? g.currentBackground : null), far);
+      const n = (dio && dio.living ? dio.living.flashes : 0) + R.cyberFlashes();
+      if (n > cyFlashes) audio.thunder(); cyFlashes = n;
+      const ps = dio && dio.living ? dio.living.passes : 0; // (the flying car passing in front of the screen: its engine close)
+      if (ps > cyPasses) audio.skycar(true, dio.living.passDir); cyPasses = ps;
     }
     let fitQueued = false;
     window.addEventListener("resize", () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fit(); }); } });
@@ -754,16 +767,16 @@
       fvMsg.textContent = r.full ? "Your favorites are full (15). Remove one first." : r.status === 0 ? "Can't reach the server." : "That didn't work (" + r.status + ").";
     });
     fv.addEventListener("close", () => canvas.focus && canvas.focus());
-    // style hotkeys (the author, 2026-12-05): 9 / 0 the maze style back / on, - / = the background, in the Options page's order,
-    // anywhere but name entry (and 9 / 0 not on the pages where a number watches a replay); a small note in the corner says what it is now.
+    // style hotkeys (the author, 2026-12-05): [ / ] the maze style back / on (9 / 0 for an hour), - / = the background, in the
+    // Options page's order, anywhere but name entry; a small note in the corner says what it is now.
     // Saved like the look (C): into the player's own settings even while borrowed ones are applied; a replay's only for the
     // watching. Never reaches the core, so a game's replay never notes it
-    const STYLE_KEYS = { Digit9: ["mazeColor", -1], Digit0: ["mazeColor", 1], Minus: ["background", -1], Equal: ["background", 1] };
+    const STYLE_KEYS = { BracketLeft: ["mazeColor", -1], BracketRight: ["mazeColor", 1], Minus: ["background", -1], Equal: ["background", 1] };
     const MAZE_STYLES = [99].concat(Array.from({ length: 26 }, (_, i) => i + 1), [100, 101, 0]);
     const styleName = (k, v) => k === "background" ? String(v) : v === 99 ? "default" : v === 100 ? "27" : v === 101 ? "28" : v === 0 ? "random" : String(v);
     function styleKey(e) {
       const sk = STYLE_KEYS[e.code], sc = core.g.scene.name;
-      if (!sk || e.ctrlKey || e.metaKey || e.altKey || sc === "nameEntry" || (sk[0] === "mazeColor" && ["leaderboard", "arena", "favorite"].includes(sc))) return false;
+      if (!sk || e.ctrlKey || e.metaKey || e.altKey || sc === "nameEntry") return false;
       e.preventDefault();
       const [k, d] = sk, list = k === "background" ? core.g.backgroundOptions.concat(["random"]) : MAZE_STYLES;
       const i = list.indexOf(core.g.config[k]), v = list[((i < 0 ? 0 : i + d) + list.length) % list.length];
@@ -1110,7 +1123,7 @@
         if (wantsFullBezel() !== fullBezel || (core.g.config && core.g.config.crtEffect) !== fitLook) fit();
         rave.duck(true, false);
         if (elNaming) R.draw(); else R.drawWith(EL.draw, curMini && curMini.background);
-        paintWide(); P.present();
+        paintWide(); P.present(); cyberSound();
         escBtn.classList.add("on");
         requestAnimationFrame(frame); return;
       }
@@ -1130,7 +1143,7 @@
         rave.duck(g.scene.name === "mina" || /intermission/i.test(g.mode || "") || poppedOut || (real && !live), real);
       }
       core.g.ogOn = replay && replay.playing() ? !replay.neat() : ogOn; // (the header's "og" while the original game is on, render.js; a replay as recorded)
-      R.draw(); paintWide(); P.present(); // (paintWide first: cyber moves the game's place before it's drawn)
+      R.draw(); paintWide(); P.present(); cyberSound(); // (paintWide first: cyber moves the game's place before it's drawn)
       { // no mouse cursor over the game while a real game is on (the author, 2026-12-04: never having to move it out of the way);
         // back for the menus, name entry, a replay and the hidden games; the top buttons keep theirs
         const g = core.g, hide = g.scene.name === "game" && !g.attract && !g.autoplay && !replay.playing() && !EL.active();
