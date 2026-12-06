@@ -90,9 +90,8 @@
     }
     // moon (the author, 2026-12-06: "ultimate calm"): the game's sounds from far off, dark and soft, in a short, muffled reverb with one
     // faint echo (8 seconds of it first: the wakkas piled up into mush); the
-    // universe in front of them, like a sleep video (the author), nothing manmade: a very low hum, its tones swelling and sinking each on its own slow wave, the solar
-    // wind, and now and then a deep swell or the sky singing (long soft whistles falling, as probes hear lightning's and plasma's
-    // radio waves). (A radio channel with static and a probe's beeps came first: "harsh")
+    // universe in front of them, like a sleep video (the author), nothing manmade: the solar wind, and now and then a deep swell or the sky singing (long soft whistles falling, as probes hear lightning's and plasma's
+    // radio waves). (A radio channel with static and a probe's beeps came first: "harsh"; a very low steady hum went too)
     function buildMoon() {
       const C = buildBase(1.8, 0.5), { node, chain } = C;
       const loop = (buf, off) => { const n = ctx.createBufferSource(); n.buffer = buf; n.loop = true; n.start(0, off || 0); return n; };
@@ -101,14 +100,11 @@
       const lp = chain(C.inp, node("BiquadFilter", { type: "highpass", frequency: 110, Q: 0.5 }), node("BiquadFilter", { type: "lowpass", frequency: 1500, Q: 0.4 }), node("BiquadFilter", { type: "lowpass", frequency: 2200, Q: 0.4 }));
       chain(lp, node("Gain", { gain: 0.19 }), C.out); chain(lp, node("BiquadFilter", { type: "lowpass", frequency: 900, Q: 0.4 }), node("Gain", { gain: 0.4 }), C.pre);
       chain(lp, node("Delay", { delayTime: 0.46 }), node("BiquadFilter", { type: "lowpass", frequency: 650, Q: 0.4 }), node("Gain", { gain: 0.07 }), C.out); // (one faint echo)
-      [[55, 0.022, 0.021], [82.6, 0.022, 0.033], [110.3, 0.018, 0.027], [165.1, 0.011, 0.041], [220.6, 0.007, 0.019], [330.5, 0.0035, 0.029]].forEach(([f, v, w]) => { // (the hum)
-        const o = node("Oscillator", { type: "sine", frequency: f }), g = node("Gain", { gain: v }); chain(o, g, C.amb); o.start(); lfo(w, v * 0.8, g.gain); lfo(w * 1.7, f * 0.003, o.frequency);
-      });
       // (the author falls asleep to it: a long loop, its end faded into its start, so there's no bump where it comes round)
       const raw = noiseBuf(24, "brown"), fade = 2 * ctx.sampleRate, len = raw.length - fade, brown = ctx.createBuffer(2, len, ctx.sampleRate);
       for (let ch = 0; ch < 2; ch++) { const r = raw.getChannelData(ch), d = brown.getChannelData(ch); d.set(r.subarray(0, len)); for (let i = 0; i < fade; i++) { const k = i / fade; d[i] = r[i] * Math.sqrt(k) + r[len + i] * Math.sqrt(1 - k); } }
-      const wl = node("BiquadFilter", { type: "lowpass", frequency: 480, Q: 0.4 }), wg = node("Gain", { gain: 0.12 });
-      chain(loop(brown), wl, wg, C.amb); lfo(0.053, 0.045, wg.gain); lfo(0.037, 220, wl.frequency); // (the solar wind)
+      const wl = node("BiquadFilter", { type: "lowpass", frequency: 480, Q: 0.4 }), wg = node("Gain", { gain: 0.21 });
+      chain(loop(brown), node("BiquadFilter", { type: "highpass", frequency: 110, Q: 0.5 }), wl, wg, C.amb); lfo(0.053, 0.08, wg.gain); lfo(0.037, 220, wl.frequency); // (the solar wind)
       C.brown = brown; C.events = [[skysong, 25, 80], [swell, 30, 90]];
       return C;
     }
@@ -117,7 +113,7 @@
       for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) {
         const dur = rnd(5, 8), f0 = rnd(650, 1000), o = C.node("Oscillator", { type: "sine", frequency: f0 }), g = C.node("Gain", { gain: 0 }), p = ctx.createStereoPanner ? ctx.createStereoPanner() : C.node("Gain", {});
         o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(rnd(170, 260), t + dur);
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.015, t + dur * 0.4); g.gain.linearRampToValueAtTime(0, t + dur);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.021, t + dur * 0.4); g.gain.linearRampToValueAtTime(0, t + dur);
         if (p.pan) p.pan.value = rnd(-0.8, 0.8);
         C.chain(o, g, p, C.node("Gain", { gain: 0.4 }), C.amb); C.chain(p, C.pre);
         o.start(t); o.stop(t + dur + 0.1); t += rnd(2.5, 5);

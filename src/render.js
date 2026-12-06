@@ -1542,6 +1542,13 @@
       picksBox = { x0: PICKS_X - 38, y0: PICKS_Y - 24, x1: PICKS_X + 36, y1: PICKS_Y + 16, scene: "picks" };
     }
 
+    // the moon background's picture credit (its licence, CC BY, asks for a visible one), as tiny as it goes (the author): a 3 x 5
+    // pixel font of its own, each letter's rows from the top as bits (the cedilla hangs below)
+    const TINY = { M: "57755", O: "75557", N: "65555", ":": "02020", E: "74647", S: "74717", "/": "11244", L: "44447", ".": "00002", C: "74447", A: "75755", "Ç": "7444722", D: "65556", B: "65656", Y: "55222", 4: "55711", 0: "75557" };
+    function tiny(text, y) {
+      ctx.fillStyle = "#8a8a8a";
+      [...text].forEach((ch, i) => [...(TINY[ch] || "")].forEach((row, j) => { for (let b = 0; b < 3; b++) if (row & (4 >> b)) ctx.fillRect(Math.round(GW / 2 - text.length * 2) + i * 4 + b, y + j, 1, 1); }));
+    }
     function drawCredits() {
       begin(true); drawHeader();
       const c = (m, y, o) => print(m, 14 - m.length / 2, y, o);
@@ -1557,6 +1564,7 @@
       for (const x of [12, 13, 14, 15]) drawSpriteAtTile("spr8", 1, x, 26);
       drawSpriteAtTile("spr16", 67, 16, 25.5);
       drawMenu(core.creditsMenu, 12, 27, 2);
+      tiny("MOON: ESO/L. CALÇADA  CC BY 4.0", 172);
       scrollMessage();
       drawChar(core.creditsBooze, core.creditsBooze.x, core.creditsBooze.y);
     }
