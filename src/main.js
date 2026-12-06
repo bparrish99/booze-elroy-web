@@ -381,6 +381,10 @@
       // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
       cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
+      // moon (the author, 2026-12-06): on the dark butte's flat face, tiny on purpose ("for people who could basically play the game
+      // blindfolded"): the whole picture stays in view (min: the game's least height, device px; 200 elsewhere). mix: chalky, muted
+      // paint (render.js PAINT)
+      moon: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, paint: true, mix: [0.35, 1, 0.1, 0.85, 0.5, 0.6] },
     };
     for (const n in SCENES) {
       const sc = SCENES[n], img = photos[n]; if (!img) continue;
@@ -538,7 +542,7 @@
         }
       } else { dio = null; dioWarp = null; canvas.style.mixBlendMode = ""; canvas.style.filter = ""; }
       if (!dio || !dio.living) foreCanvas.style.display = "none";
-      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv, !!(dio && dio.living), dio && dio.under);
+      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv, !!(dio && dio.living), dio && dio.under, dioNow && SCENES[dioNow].mix);
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
       canvas.style.left = dioNow ? left + "px" : ""; canvas.style.top = dioNow ? top + "px" : "";
       canvas.style.position = fullBezel || dioNow ? "absolute" : "relative";
@@ -584,7 +588,7 @@
         return { name, W, H, k, living: L, t0: null, n: 0 };
       }
       const img = photos[name], IW = img.width, IH = img.height, sc = SCENES[name];
-      const fit = Math.min(W / IW, H / IH), s = Math.max(fit, 200 / sc.h); // (the game at least 200 px tall: closer in, round it)
+      const fit = Math.min(W / IW, H / IH), s = Math.max(fit, (sc.min || 200) / sc.h); // (the game at least 200 px tall: closer in, round it)
       let ox = (W - IW * s) / 2, oy = (H - IH * s) / 2;
       if (s > fit) { ox = W / 2 - s * (sc.x + sc.w / 2); oy = H / 2 - s * (sc.y + sc.h / 2);
         ox = IW * s > W ? Math.min(0, Math.max(W - IW * s, ox)) : (W - IW * s) / 2; oy = IH * s > H ? Math.min(0, Math.max(H - IH * s, oy)) : (H - IH * s) / 2; }

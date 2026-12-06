@@ -54,7 +54,7 @@
   const exactSetOf = (l) => (l.ghostSpeed <= 0.75 ? 3 : l.ghostSpeed <= 0.85 ? 4 : l.pacSpeed >= 1 ? 5 : 6);
   const BACKGROUND_OPTIONS = ["none", "stars", "beach", "arcade", "forest", "city", "canyon", "clouds", "planets", "abstract",
     "wave1", "wave2", "lines", "retro", "tan", "aqua", "green", "blue", "purple", "pac1", "pac2", "pac3",
-    "space", "ocean", "meadow", "sun", "2001", "grand", "cyber"]; // (2001, grand and cyber, 2026-12-05: last, and Random never picks them, RANDOM_BG; purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow and sun, 2026-12-02)
+    "space", "ocean", "meadow", "sun", "2001", "grand", "cyber", "moon"]; // (2001, grand and cyber, 2026-12-05, and moon, 2026-12-06: last, and Random never picks them, RANDOM_BG; purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow and sun, 2026-12-02)
   const SOUND_NAMES = ["thrust", "crash", "bonk", "ping", "reload", "opening", "wakka1", "wakka2", "fruit", "died", "scared", "ateGhost", "siren1", "siren2", "siren3",
     "siren4", "siren5", "dead", "extrapac", "coindrop", "phase", "intermission1"];
   const LOOPING = new Set(["scared", "siren1", "siren2", "siren3", "siren4", "siren5", "dead"]);

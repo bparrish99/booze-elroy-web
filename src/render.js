@@ -2064,7 +2064,10 @@
     // (paint: grand, the author, 2026-12-05: as if painted on the rock: under is the photo beneath this canvas; where the game
     // draws, its colour goes on like paint whose brightness follows the rock (cracks and shadows darken it, its grain shows),
     // elsewhere the rock itself, so the canvas is laid on plainly, no CSS blend)
-    const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft, warpOn, wfilm, wtime, paintOn; uniform vec3 w0, w1, w2; uniform sampler2D under;
+    // (PAINT, a scene's own in main.js SCENES mix: the paint's brightness in the dark, how much the rock's light adds, the rock's
+    // own colour in it, how thick it goes on, how much of the game's colour it keeps (less: chalkier), and under 1, thin or dim lines covering more)
+    const PAINT = [0.22, 1.2, 0.12, 0.9, 1, 1];
+    const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft, warpOn, wfilm, wtime, paintOn; uniform vec4 pmix; uniform vec2 pmore; uniform vec3 w0, w1, w2; uniform sampler2D under;
       float hsh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       vec2 wmap(vec2 o) { vec3 p = vec3(o, 1.0); float w = dot(w2, p); return vec2(dot(w0, p), dot(w1, p)) / w; }
       vec3 wtap(vec2 s) { return (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) ? vec3(0.0) : texture2D(tex, vec2(s.x, 1.0 - s.y)).rgb; }
@@ -2075,10 +2078,10 @@
           for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) acc += wtap(s + (float(i) - 1.5) * 0.25 * fx + (float(j) - 1.5) * 0.25 * fy);
           vec3 c = acc / 16.0;
           if (paintOn > 0.5) {
-            vec3 rock = texture2D(under, vuv).rgb; float top = max(c.r, max(c.g, c.b)), cov = clamp(top * 1.15, 0.0, 1.0);
-            float lum = dot(rock, vec3(0.3, 0.59, 0.11)); vec3 hue = c / max(top, 0.001);
-            vec3 paint = hue * (0.22 + 1.2 * lum) + rock * 0.12;
-            gl_FragColor = vec4(mix(rock, paint, cov * 0.9), 1.0); return; }
+            vec3 rock = texture2D(under, vuv).rgb; float top = max(c.r, max(c.g, c.b)), cov = clamp(pow(top, pmore.y) * 1.15, 0.0, 1.0);
+            float lum = dot(rock, vec3(0.3, 0.59, 0.11)); vec3 hue = c / max(top, 0.001); hue = mix(vec3(1.0), hue, pmore.x);
+            vec3 paint = hue * (pmix.x + pmix.y * lum) + rock * pmix.z;
+            gl_FragColor = vec4(mix(rock, paint, cov * pmix.w), 1.0); return; }
           if (wfilm > 0.5 && s.x >= 0.0 && s.y >= 0.0 && s.x <= 1.0 && s.y <= 1.0) {
             vec2 off = vec2(1.1 / 224.0, 0.0);
             c.r = mix(c.r, wtap(s + off).r, 0.55); c.b = mix(c.b, wtap(s - off).b, 0.55);
@@ -2590,7 +2593,7 @@
       const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return { t, f, w, h }; };
     let zmap = [1, 1, 0, 0], A = null, Z = null, B1 = null, B2 = null, PH = null, ph = 0, VH = null, cw = 0, ch = 0, cssH = 864, dpr = 1, fr = [0, 0, 1, 1];
-    let BW = 448, BH = 576, vh = 0, lastPresent = 0, warp = null, warpFilm = false, under = null, underUp = null; // bloom buffers: 448x576 over the screen, more when the canvas is wider than it
+    let BW = 448, BH = 576, vh = 0, lastPresent = 0, warp = null, warpFilm = false, under = null, underUp = null, paintMix = PAINT; // bloom buffers: 448x576 over the screen, more when the canvas is wider than it
     const pass = (prog, target, setup, ...texs) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null);
       gl.viewport(0, 0, target ? target.w : cw, target ? target.h : ch);
@@ -2604,7 +2607,7 @@
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const api = {
       webgl: true, ultra: true, zoom: CRT_ZOOM, vecBend: VEC_BEND_XY, ruinAngle: RUIN_ANGLE,
-      setWarp(m, film, und) { warp = m; warpFilm = !!film; under = und || null; }, // (the plain look: the 3x3 map from this canvas to the game picture, rows, or null)
+      setWarp(m, film, und, mix) { warp = m; warpFilm = !!film; under = und || null; paintMix = mix || PAINT; }, // (the plain look: the 3x3 map from this canvas to the game picture, rows, or null)
       // frame: where the game screen sits in the canvas, as uv fractions {x, y (from the bottom), w, h}; default the whole canvas.
       // win (CRT on): the window in device px {w, h} and this canvas's top-left in it {x, y}. The bezel is baked once over the
       // whole window, and the part outside this canvas comes back as ImageData for a static background (never redrawn per frame)
@@ -2642,6 +2645,7 @@
         if (!crtOn) { pass(pP, null, (p) => { gl.uniform2f(p.u("srcSize"), source.width, source.height); gl.uniform2f(p.u("outSize"), cw, ch); gl.uniform1f(p.u("soft"), smoothNow() ? 1 : 0);
           gl.uniform1f(p.u("warpOn"), warp ? 1 : 0); gl.uniform1f(p.u("paintOn"), warp && under ? 1 : 0);
           if (warp && under) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, underTex); if (underUp !== under) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, under); underUp = under; } gl.uniform1i(p.u("under"), 1); gl.activeTexture(gl.TEXTURE0); }
+          gl.uniform4f(p.u("pmix"), paintMix[0], paintMix[1], paintMix[2], paintMix[3]); gl.uniform2f(p.u("pmore"), paintMix[4], paintMix[5]);
           gl.uniform1f(p.u("wfilm"), warp && warpFilm ? 1 : 0); gl.uniform1f(p.u("wtime"), (performance.now() / 1000) % 1000);
           if (warp) { gl.uniform3f(p.u("w0"), warp[0], warp[1], warp[2]); gl.uniform3f(p.u("w1"), warp[3], warp[4], warp[5]); gl.uniform3f(p.u("w2"), warp[6], warp[7], warp[8]); } }, srcTex); return; }
         const time = performance.now() / 1000;
