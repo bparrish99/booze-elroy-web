@@ -1390,16 +1390,9 @@
       x.setTransform(1, 0, 0, 1, 0, 0);
     }
     // the screen's marquee (the author, 2026-12-05: "enhance the border ... to attract more of the city's denizens"): a neon tube
-    // round the frame slowly cycling through the colours, chasing bulbs inside it like a theatre's, a NOW PLAYING sign on top
-    // with chevrons blinking toward it, and the screen's light thrown wide into the fog in the tube's colour
+    // round a wider frame, slowly cycling through the colours, and the screen's light thrown wide into the fog in its colour
+    // (chasing theatre bulbs and a NOW PLAYING sign with chevrons came out: the wider, more colourful border is enough)
     const hsl = (hd) => { const f = (n) => { const k = (n + hd / 30) % 12; return Math.round(255 * (0.6 - 0.4 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return `${f(0)},${f(8)},${f(4)}`; };
-    const nowSign = neonImg("255,190,60", 22, 190, 30, (kx) => { kx.font = font(30); kx.textBaseline = "middle"; kx.textAlign = "center"; kx.strokeText("NOW PLAYING", 95, 16); });
-    const chevron = neonImg("255,60,170", 22, 34, 30, (kx) => { kx.beginPath(); kx.moveTo(4, 3); kx.lineTo(18, 15); kx.lineTo(4, 27); kx.moveTo(16, 3); kx.lineTo(30, 15); kx.lineTo(16, 27); kx.stroke(); });
-    function onPlane(img, x0, y0, wd, z) { // an image laid flat on the screen's plane (affine: small enough not to tell), its top-left at x0, y0
-      const ht = wd * img.k.height / img.k.width, a = P(x0, y0, z), b = P(x0 + wd, y0, z), d = P(x0, y0 + ht, z);
-      x.setTransform((b[0] - a[0]) / img.k.width, (b[1] - a[1]) / img.k.width, (d[0] - a[0]) / img.k.height, (d[1] - a[1]) / img.k.height, a[0], a[1]);
-      x.drawImage(img.k, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); return ht;
-    }
     function marquee(t, fr, M) {
       const kz = 3.6 / B.Z, col = hsl((t * 18) % 360), z = PZ - 0.003;
       x.globalCompositeOperation = "lighter";
@@ -1407,28 +1400,7 @@
       const cx = (c0[0][0] + c0[2][0]) / 2, cy = (c0[0][1] + c0[2][1]) / 2, ph = Math.hypot(c0[3][0] - c0[0][0], c0[3][1] - c0[0][1]);
       dot(x, col, cx, cy, ph * 1.5, 0.22);
       for (const [wd, a, cc] of [[14, 0.1, col], [6, 0.3, col], [2.6, 0.85, col], [1, 0.8, "255,255,255"]]) { x.strokeStyle = `rgba(${cc},${a})`; x.lineWidth = LW * wd * kz; poly(x, q.map((p) => [p[0], p[1]])); x.stroke(); }
-      // the bulbs, chasing round clockwise: every fourth lit, the rest glowing faintly
-      const mb = M * 0.45, w2 = PW / 2 + mb, h2 = PH / 2 + mb, per = 4 * (w2 + h2), N = 52, step = Math.floor(t * 7), r = F * 0.016 / B.Z;
-      for (let i = 0; i < N; i++) {
-        let d = i / N * per, bx, by;
-        if (d < 2 * w2) { bx = -w2 + d; by = -h2; } else if ((d -= 2 * w2) < 2 * h2) { bx = w2; by = -h2 + d; } else if ((d -= 2 * h2) < 2 * w2) { bx = w2 - d; by = h2; } else { d -= 2 * w2; bx = -w2; by = h2 - d; }
-        const p = P(bx, by, z), on = ((i - step) % 4 + 4) % 4 === 0;
-        dot(x, on ? "255,215,130" : "255,150,80", p[0], p[1], on ? r * 2.2 : r * 1.1, on ? 1 : 0.35);
-      }
-      // NOW PLAYING over the top, chevrons each side blinking in toward it
-      const sw = PW * 0.86, sy = -PH / 2 - M - 0.012;
-      const ht = sw * nowSign.k.height / nowSign.k.width; onPlane(nowSign, -sw / 2, sy - ht, sw, z);
-      const cw = sw * 0.17, blink = Math.floor(t * 2.5) % 3;
-      for (let i = 0; i < 2; i++) { // (outer, then inner, then a rest: chasing in)
-        x.globalAlpha = blink === i ? 1 : 0.3;
-        onPlane(chevron, -sw / 2 - cw * (2.1 - i), sy - ht * 0.88, cw, z); mirrored(chevron, sw / 2 + cw * (2.1 - i), sy - ht * 0.88, cw, z);
-      }
       x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
-    }
-    function mirrored(img, x1, y0, wd, z) { // the same, flipped left to right, its top-right at x1, y0
-      const ht = wd * img.k.height / img.k.width, a = P(x1, y0, z), b = P(x1 - wd, y0, z), d = P(x1, y0 + ht, z);
-      x.setTransform((b[0] - a[0]) / img.k.width, (b[1] - a[1]) / img.k.width, (d[0] - a[0]) / img.k.height, (d[1] - a[1]) / img.k.height, a[0], a[1]);
-      x.drawImage(img.k, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
     }
     let quad = null;
     function drawBlimp(t, dt) {
