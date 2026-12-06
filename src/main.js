@@ -384,7 +384,7 @@
       // moon (the author, 2026-12-06): on the dark butte's flat face, tiny on purpose ("for people who could basically play the game
       // blindfolded"): the whole picture stays in view (min: the game's least height, device px; 200 elsewhere). mix: chalky, muted
       // paint (render.js PAINT)
-      moon: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, cover: true, top: true, paint: true, mix: [0.35, 1, 0.1, 0.85, 0.5, 0.6] },
+      moon: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, cover: true, top: true, paint: true, mix: [0.2, 0.9, 0.25, 0.5, 0.25, 0.7] },
     };
     for (const n in SCENES) {
       const sc = SCENES[n], img = photos[n]; if (!img) continue;
