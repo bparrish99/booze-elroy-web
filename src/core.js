@@ -2387,7 +2387,7 @@
         if (abilityKeys() && (key === "space" || key === "lalt") && curAbility() === VACUUM) vacuum();
         if (abilityKeys() && (key === "space" || key === "lalt") && curAbility() === PUSH) push();
         if (abilityKeys() && (key === "space" || key === "lalt") && !T(g.chars.pac.phased) && T(ability())) phasePac();
-        if (key === "tab" || key === "p") togglePause();
+        if (key === "tab" || key === "p") togglePause(); // (the web edition sends no "tab" since 2026-12-06; kept for older replays that noted it)
       },
       gamepadpressed(button) {
         if (abilityKeys() && button === "a" && curAbility() === REWIND && env.rewind) env.rewind();

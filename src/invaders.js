@@ -416,7 +416,7 @@
     function key(k, down) {
       if (!on) return;
       if (k === "escape") { if (down) exit(); return; }
-      if (down && (k === "p" || k === "tab")) { paused = !paused; return; }
+      if (down && k === "p") { paused = !paused; return; }
       if (FIRE.has(k)) {
         if (!down) return;
         if (phase === "over" && t > 60 && !asking) { newGame(); return; }

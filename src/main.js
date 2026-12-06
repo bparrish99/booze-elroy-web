@@ -4,10 +4,10 @@
   const A = window.BOOZE_ASSETS;           // { data, images:{name:dataURI}, sounds:{name:b64}, backgrounds:{name:dataURI} }
   const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   const KEYMAP = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Enter: "return", NumpadEnter: "return",
-    Escape: "escape", Space: "space", Backspace: "backspace", Tab: "tab", KeyA: "a", KeyD: "d", KeyW: "w", KeyS: "s", KeyZ: "z", KeyQ: "q" };
+    Escape: "escape", Space: "space", Backspace: "backspace", KeyA: "a", KeyD: "d", KeyW: "w", KeyS: "s", KeyZ: "z", KeyQ: "q" };
   for (let c = 65; c <= 90; c++) { const l = String.fromCharCode(c); KEYMAP["Key" + l] = KEYMAP["Key" + l] || l.toLowerCase(); }
   for (let d = 0; d <= 9; d++) KEYMAP["Digit" + d] = String(d);
-  KEYMAP.F11 = null; KEYMAP.AltLeft = "lalt";
+  KEYMAP.F11 = null; KEYMAP.AltLeft = "lalt"; // (no Tab: it paused, too easy to hit by accident; the author, 2026-12-06. P pauses)
 
   async function start() {
     const down = {};

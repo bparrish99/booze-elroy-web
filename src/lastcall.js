@@ -380,7 +380,7 @@
     function key(k, down) {
       if (!on || !down) return;
       if (k === "escape") { exit(); return; }
-      if (k === "p" || k === "tab") { paused = !paused; return; }
+      if (k === "p") { paused = !paused; return; }
       if (paused) return;
       if (FIRE.has(k)) { if (phase === "over" && t > 60 && !asking) { newGame(); return; } serve(); return; }
       if (k === "up" || k === "w") moveLane(-1);
