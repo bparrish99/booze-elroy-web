@@ -357,13 +357,7 @@
         } else {
           setCurrentMaze(mazepack);
         }
-        // (web edition, the author 2026-11-23: with Plus Mode on, "Default" is Pac-Man Plus's blue-green style 5 on every maze, not
-        // just the arcade one: env.plusColorEveryMaze; without it, the original)
-        const defaultColor = (g.config.plusMode && (g.currentMaze === "pac" || (env.plusColorEveryMaze && env.plusColorEveryMaze()))) ? 5 : getCurrentMaze().defaultColor;
-        if (g.config.mazeColor === 99) g.currentMazeColor = defaultColor;
-        else if (g.config.mazeColor === 0) g.currentMazeColor = styleRand(1, maze.maxColors - 1); // Random: 1-26 (never 27, darkstar: the author)
-        else g.currentMazeColor = g.config.mazeColor;
-        g.currentBackground = g.config.background === "random" ? RANDOM_BG() : g.config.background;
+        applyLooks(); // (the maze style and background)
         g.startX = (getCurrentMaze().w * 8 / 2) - 224 / 2;
         g.startY = (getCurrentMaze().h * 8 / 2) - 248 / 2;
         g.xDelta = 0;
@@ -2585,6 +2579,17 @@
       if (g.scene.gamepadpressed) g.scene.gamepadpressed(button);
     }
 
+    // the board's maze style and background from the settings (and at once, from the web edition's style hotkeys: main.js)
+    function applyLooks(only) { // (only: "mazeColor" / "background", just that one, so a Random other isn't picked again)
+      // (web edition, the author 2026-11-23: with Plus Mode on, "Default" is Pac-Man Plus's blue-green style 5 on every maze, not
+      // just the arcade one: env.plusColorEveryMaze; without it, the original)
+      const defaultColor = (g.config.plusMode && (g.currentMaze === "pac" || (env.plusColorEveryMaze && env.plusColorEveryMaze()))) ? 5 : getCurrentMaze().defaultColor;
+      if (only === "background") { /* the background alone */ } else if (g.config.mazeColor === 99) g.currentMazeColor = defaultColor;
+      else if (g.config.mazeColor === 0) g.currentMazeColor = styleRand(1, maze.maxColors - 1); // Random: 1-26 (never 27, darkstar: the author)
+      else g.currentMazeColor = g.config.mazeColor;
+      if (only !== "mazeColor") g.currentBackground = g.config.background === "random" ? RANDOM_BG() : g.config.background;
+    }
+
     function init() {
       resetConfigs();
       const saved = env.loadConfig ? env.loadConfig() : null;
@@ -2597,7 +2602,7 @@
     }
 
     return {
-      g, init, setScene, keypressed, update: () => g.scene.update(FIXED_DT),
+      g, init, setScene, keypressed, applyLooks, update: () => g.scene.update(FIXED_DT),
       FIXED_DT, mode, maze, levels, graphics, getCurrentMaze, applyVolume, applyMusicVolume, resetConfigs, rand, curAbility, ABILITY_NAMES, RANDOM, REWIND, PAUSE, VACUUM, VACUUM_FX, PUSH, PUSH_FX, PUSH_MAX,
       // web edition (rewind.js): put the looping sounds back in line with the game state, the way the game itself picks
       // them: eyes heading home -> "dead", any ghost frightened -> "scared", otherwise the siren for the dots left

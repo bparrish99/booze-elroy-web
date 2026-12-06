@@ -754,6 +754,25 @@
       fvMsg.textContent = r.full ? "Your favorites are full (15). Remove one first." : r.status === 0 ? "Can't reach the server." : "That didn't work (" + r.status + ").";
     });
     fv.addEventListener("close", () => canvas.focus && canvas.focus());
+    // style hotkeys (the author, 2026-12-05): 9 / 0 the maze style back / on, - / = the background, in the Options page's order,
+    // anywhere but name entry (and 9 / 0 not on the pages where a number watches a replay); a brief message says what it is now.
+    // Saved like the look (C): into the player's own settings even while borrowed ones are applied; a replay's only for the
+    // watching. Never reaches the core, so a game's replay never notes it
+    const STYLE_KEYS = { Digit9: ["mazeColor", -1], Digit0: ["mazeColor", 1], Minus: ["background", -1], Equal: ["background", 1] };
+    const MAZE_STYLES = [99].concat(Array.from({ length: 26 }, (_, i) => i + 1), [100, 101, 0]);
+    const styleName = (k, v) => k === "background" ? String(v) : v === 99 ? "default" : v === 100 ? "27" : v === 101 ? "28" : v === 0 ? "random" : String(v);
+    function styleKey(e) {
+      const sk = STYLE_KEYS[e.code], sc = core.g.scene.name;
+      if (!sk || e.ctrlKey || e.metaKey || e.altKey || sc === "nameEntry" || (sk[0] === "mazeColor" && ["leaderboard", "arena", "favorite"].includes(sc))) return false;
+      e.preventDefault();
+      const [k, d] = sk, list = k === "background" ? core.g.backgroundOptions.concat(["random"]) : MAZE_STYLES;
+      const i = list.indexOf(core.g.config[k]), v = list[((i < 0 ? 0 : i + d) + list.length) % list.length];
+      core.g.config[k] = v;
+      if (!replay.playing()) { const own = LB.ownSettings(); own[k] = v; try { localStorage.setItem("booze-elroy-options", JSON.stringify({ ...own })); } catch { /* ignore */ } }
+      core.applyLooks(k);
+      toast((k === "background" ? "background\n" : "maze style\n") + styleName(k, v), 1300);
+      return true;
+    }
     const accountAt = (e) => { const B = R.accountBox(); if (!B) return null; const p = toGame(e); return p.x >= B.x0 && p.x < B.x1 && p.y >= B.y0 && p.y < B.y1 ? B : null; };
 
     window.addEventListener("keydown", (e) => {
@@ -772,6 +791,7 @@
       }
       cheatKey(e);
       if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && restartGame()) { e.preventDefault(); return; }
+      if (styleKey(e)) return;
       // name entry takes typed characters as they are (shifted symbols included)
       if (core.g.scene.name === "nameEntry" && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault(); core.keypressed(e.key); return;
