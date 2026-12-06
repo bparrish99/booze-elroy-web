@@ -378,10 +378,10 @@
       // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
       cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
-      // moon (the author, 2026-12-06): on the dark butte's flat face, tiny on purpose ("for people who could basically play the game
+      // pluto (the author, 2026-12-06): on the dark butte's flat face, tiny on purpose ("for people who could basically play the game
       // blindfolded"): the whole picture stays in view (min: the game's least height, device px; 200 elsewhere). mix: chalky, muted
       // paint (render.js PAINT)
-      moon: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, cover: true, top: true, paint: true, mix: [0.2, 0.9, 0.25, 0.5, 0.4, 0.7] },
+      pluto: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, cover: true, top: true, paint: true, mix: [0.2, 0.9, 0.25, 0.5, 0.4, 0.7] },
     };
     for (const n in SCENES) {
       const sc = SCENES[n], img = photos[n]; if (!img) continue;

@@ -391,8 +391,8 @@
     // style; now Default means it, and any style picked on purpose shows instead, just for fun)
     const sunDefault = () => g.currentBackground === "sun" && g.config.mazeColor === 99;
     // backgrounds with a maze style of their own for "Default" (any other style can still be picked): grand, the yellow style 3
-    // (the author, 2026-12-05); moon, the grey style 9 (2026-12-06). Looks only
-    const BG_STYLE = { grand: 3, moon: 9 }, bgDefault = () => (g.config.mazeColor === 99 && BG_STYLE[g.currentBackground]) || 0;
+    // (the author, 2026-12-05); pluto, the grey style 9 (2026-12-06). Looks only
+    const BG_STYLE = { grand: 3, pluto: 9 }, bgDefault = () => (g.config.mazeColor === 99 && BG_STYLE[g.currentBackground]) || 0;
     const solarOn = () => g.scene.name === "game" && !raveOn() && (sunDefault() || g.currentMazeColor === SOLAR);
     const sunFx = { last: null, dt: 0 };
     // the quality governor (the author, 2026-12-04: a friend's slower computer): it watches how often frames actually come and,
@@ -864,7 +864,7 @@
       }
       return L.canvas;
     }
-    // a photo scene in the plain look (grand, moon; and cyber, painted live by main.js): the game is set into the scene (main.js SCENES), its own picture plain black
+    // a photo scene in the plain look (grand, pluto; and cyber, painted live by main.js): the game is set into the scene (main.js SCENES), its own picture plain black
     let diorama = false;
     const backgroundOf = (name) => (diorama ? null : assets.backgrounds[name] || livingBackground(name));
     // heat shimmer with the Sun background (the author, 2026-12-04: "a shimmering mirage"): everything in the picture wavers
@@ -1542,7 +1542,7 @@
       picksBox = { x0: PICKS_X - 38, y0: PICKS_Y - 24, x1: PICKS_X + 36, y1: PICKS_Y + 16, scene: "picks" };
     }
 
-    // the moon background's picture credit (its licence, CC BY, asks for a visible one), as tiny as it goes (the author): a 3 x 5
+    // the pluto background's picture credit (its licence, CC BY, asks for a visible one), as tiny as it goes (the author): a 3 x 5
     // pixel font of its own, each letter's rows from the top as bits (the cedilla hangs below)
     const TINY = { M: "57755", O: "75557", N: "65555", ":": "02020", E: "74647", S: "74717", "/": "11244", L: "44447", ".": "00002", C: "74447", A: "75755", "Ç": "7444722", D: "65556", B: "65656", Y: "55222", 4: "55711", 0: "75557" };
     function tiny(text, y) {
@@ -1564,7 +1564,7 @@
       for (const x of [12, 13, 14, 15]) drawSpriteAtTile("spr8", 1, x, 26);
       drawSpriteAtTile("spr16", 67, 16, 25.5);
       drawMenu(core.creditsMenu, 12, 27, 2);
-      tiny("MOON: ESO/L. CALÇADA  CC BY 4.0", 172);
+      tiny("PLUTO: ESO/L. CALÇADA  CC BY 4.0", 172);
       scrollMessage();
       drawChar(core.creditsBooze, core.creditsBooze.x, core.creditsBooze.y);
     }

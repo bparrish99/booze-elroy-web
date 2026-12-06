@@ -88,11 +88,11 @@
       for (const [d, k] of [[0.7, 0.35], [1.5, 0.15]]) { const dl = C.node("Delay", { delayTime: d }), dg = C.node("Gain", { gain: k }); C.chain(g, dl, dg, C.amb); } // (the canyon's answer)
       o.start(t); rasp.start(t); o.stop(t + dur + 0.1); rasp.stop(t + dur + 0.1);
     }
-    // moon (the author, 2026-12-06: "ultimate calm"): the game's sounds from far off, dark and soft, in a short, muffled reverb with one
+    // pluto (the author, 2026-12-06: "ultimate calm"): the game's sounds from far off, dark and soft, in a short, muffled reverb with one
     // faint echo (8 seconds of it first: the wakkas piled up into mush); the
     // universe in front of them, like a sleep video (the author), nothing manmade: the solar wind, and now and then a deep swell or the sky singing (long soft whistles falling, as probes hear lightning's and plasma's
     // radio waves). (A radio channel with static and a probe's beeps came first: "harsh"; a very low steady hum went too)
-    function buildMoon() {
+    function buildPluto() {
       const C = buildBase(1.8, 0.5), { node, chain } = C;
       const loop = (buf, off) => { const n = ctx.createBufferSource(); n.buffer = buf; n.loop = true; n.start(0, off || 0); return n; };
       const lfo = (f, depth, param) => { const o = node("Oscillator", { type: "sine", frequency: f }), g = node("Gain", { gain: depth }); chain(o, g, param); o.start(); };
@@ -109,7 +109,7 @@
       return C;
     }
     function skysong() { // a few long whistles falling, slowly, mostly reverb
-      const C = SCN.moon; let t = ctx.currentTime + 0.05;
+      const C = SCN.pluto; let t = ctx.currentTime + 0.05;
       for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) {
         const dur = rnd(5, 8), f0 = rnd(650, 1000), o = C.node("Oscillator", { type: "sine", frequency: f0 }), g = C.node("Gain", { gain: 0 }), p = ctx.createStereoPanner ? ctx.createStereoPanner() : C.node("Gain", {});
         o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(rnd(170, 260), t + dur);
@@ -120,7 +120,7 @@
       }
     }
     function swell() { // something vast, far below hearing nearly: a deep breath of low noise rising and sinking over a quarter of a minute
-      const C = SCN.moon, t = ctx.currentTime, dur = rnd(12, 18), n = ctx.createBufferSource(); n.buffer = C.brown; n.loop = true;
+      const C = SCN.pluto, t = ctx.currentTime, dur = rnd(12, 18), n = ctx.createBufferSource(); n.buffer = C.brown; n.loop = true;
       const f = C.node("BiquadFilter", { type: "lowpass", frequency: 70, Q: 1 }), g = C.node("Gain", { gain: 0 });
       f.frequency.setValueAtTime(70, t); f.frequency.linearRampToValueAtTime(190, t + dur / 2); f.frequency.linearRampToValueAtTime(70, t + dur);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + dur / 2); g.gain.linearRampToValueAtTime(0, t + dur);
@@ -141,7 +141,7 @@
       C.node = node; C.chain = chain;
       return C;
     }
-    const BUILD = { cyber: () => (cy = buildCyber()), grand: buildCanyon, moon: buildMoon };
+    const BUILD = { cyber: () => (cy = buildCyber()), grand: buildCanyon, pluto: buildPluto };
     const rnd = (a, b) => a + Math.random() * (b - a);
     function siren() { // a police siren far off, drifting past: a wail or a hi-lo, Doppler falling as it goes, panned across, in the reverb
       const C = cy, t = ctx.currentTime, dur = rnd(7, 11), base = rnd(700, 950), pan0 = Math.random() < 0.5 ? -0.9 : 0.9;
