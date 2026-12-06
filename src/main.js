@@ -377,7 +377,7 @@
     //   sits in the landscape: the author, after a brighter, saturated first try. Blinky, red light on red rock, is faint there)
     const SCENES = {
       "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
-      grand: { quad: [[471, 586], [561, 562], [579, 685], [489, 726]], blend: "screen", filter: "brightness(1.35) saturate(0.8) sepia(0.25)" },
+      grand: { quad: [[471, 586], [561, 562], [579, 685], [489, 726]], paint: true }, // (projected like light until the paint: blend "screen", filter "brightness(1.35) saturate(0.8) sepia(0.25)")
       // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
       cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
@@ -528,17 +528,21 @@
         } else if (dio.quad) { // (slanted: the canvas over the place's box, the presenter drawing the game into it in perspective)
           left = Math.floor(r.x / dpr0); top = Math.floor(r.y / dpr0); cssW = cw = Math.ceil((r.x + r.w) / dpr0) - left; cssH = chh = Math.ceil((r.y + r.h) / dpr0) - top;
           dioWarp = homography(dio.quad.map((p) => [(p[0] / dpr0 - left) / cw, (p[1] / dpr0 - top) / chh]));
+          if (SCENES[dioNow].paint) { // (painted on: the presenter gets the photo under its canvas, pixel for pixel)
+            const u = document.createElement("canvas"); u.width = Math.round(cw * dpr); u.height = Math.round(chh * dpr);
+            dio.paint(u.getContext("2d"), left * dpr0, top * dpr0); dio.under = u;
+          }
         } else {
           cssH = chh = Math.max(60, Math.round(r.h / dpr0)); cssW = cw = Math.round(chh * 224 / 288); dioWarp = null;
           left = Math.round((r.x + r.w / 2) / dpr0 - cw / 2); top = Math.round((r.y + r.h / 2) / dpr0 - chh / 2);
         }
       } else { dio = null; dioWarp = null; canvas.style.mixBlendMode = ""; canvas.style.filter = ""; }
       if (!dio || !dio.living) foreCanvas.style.display = "none";
-      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv, !!(dio && dio.living));
+      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv, !!(dio && dio.living), dio && dio.under);
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
       canvas.style.left = dioNow ? left + "px" : ""; canvas.style.top = dioNow ? top + "px" : "";
       canvas.style.position = fullBezel || dioNow ? "absolute" : "relative";
-      if (dioNow) { canvas.style.mixBlendMode = SCENES[dioNow].blend; canvas.style.filter = SCENES[dioNow].filter || ""; } // (relative: above #bezel, which the plain look paints the window on) canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
+      if (dioNow) { canvas.style.mixBlendMode = SCENES[dioNow].blend || ""; canvas.style.filter = SCENES[dioNow].filter || ""; } // (relative: above #bezel, which the plain look paints the window on) canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
       scr = { x: (cw - cssW) / 2, y: (chh - cssH) / 2, w: cssW, h: cssH };
       const W = Math.round(availW * dpr), H = Math.round(availH * dpr);
       const bg = P.resize(Math.round(cw * dpr), Math.round(chh * dpr), chh, { x: scr.x / cw, y: scr.y / chh, w: cssW / cw, h: cssH / chh },
@@ -585,7 +589,7 @@
       if (s > fit) { ox = W / 2 - s * (sc.x + sc.w / 2); oy = H / 2 - s * (sc.y + sc.h / 2);
         ox = IW * s > W ? Math.min(0, Math.max(W - IW * s, ox)) : (W - IW * s) / 2; oy = IH * s > H ? Math.min(0, Math.max(H - IH * s, oy)) : (H - IH * s) / 2; }
       return { name, W, H, painted: false, rect: { x: ox + s * sc.x, y: oy + s * sc.y, w: s * sc.w, h: s * sc.h }, quad: sc.quad && sc.quad.map((p) => [ox + s * p[0], oy + s * p[1]]),
-        paint(x) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, ox, oy, IW * s, IH * s); } };
+        paint(x, dx = 0, dy = 0) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, ox - dx, oy - dy, IW * s, IH * s); } }; // (dx, dy: a patch of it from there)
     }
     // cyber: the blimp's screen in css px; the canvas's place round it (whole pixels) and the perspective map into it
     function livingPlace() {

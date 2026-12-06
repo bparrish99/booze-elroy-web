@@ -2061,7 +2061,10 @@
     // (film: cyber's blimp screen, the author, 2026-12-05: "some of the grain you'd expect in, oh, a certain 1982 movie": film grain
     // fresh 24 times a second, faint scanlines (faded out where they'd be finer than the screen's pixels), red / blue fringes, a
     // soft bright band rolling up, a slight flicker (3%, no flashing), a lifted bluish black and darker corners; only on the screen)
-    const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft, warpOn, wfilm, wtime; uniform vec3 w0, w1, w2;
+    // (paint: grand, the author, 2026-12-05: as if painted on the rock: under is the photo beneath this canvas; where the game
+    // draws, its colour goes on like paint whose brightness follows the rock (cracks and shadows darken it, its grain shows),
+    // elsewhere the rock itself, so the canvas is laid on plainly, no CSS blend)
+    const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft, warpOn, wfilm, wtime, paintOn; uniform vec3 w0, w1, w2; uniform sampler2D under;
       float hsh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       vec2 wmap(vec2 o) { vec3 p = vec3(o, 1.0); float w = dot(w2, p); return vec2(dot(w0, p), dot(w1, p)) / w; }
       vec3 wtap(vec2 s) { return (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) ? vec3(0.0) : texture2D(tex, vec2(s.x, 1.0 - s.y)).rgb; }
@@ -2071,6 +2074,11 @@
           vec3 acc = vec3(0.0);
           for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) acc += wtap(s + (float(i) - 1.5) * 0.25 * fx + (float(j) - 1.5) * 0.25 * fy);
           vec3 c = acc / 16.0;
+          if (paintOn > 0.5) {
+            vec3 rock = texture2D(under, vuv).rgb; float top = max(c.r, max(c.g, c.b)), cov = clamp(top * 1.15, 0.0, 1.0);
+            float lum = dot(rock, vec3(0.3, 0.59, 0.11)); vec3 hue = c / max(top, 0.001);
+            vec3 paint = hue * (0.22 + 1.2 * lum) + rock * 0.12;
+            gl_FragColor = vec4(mix(rock, paint, cov * 0.9), 1.0); return; }
           if (wfilm > 0.5 && s.x >= 0.0 && s.y >= 0.0 && s.x <= 1.0 && s.y <= 1.0) {
             vec2 off = vec2(1.1 / 224.0, 0.0);
             c.r = mix(c.r, wtap(s + off).r, 0.55); c.b = mix(c.b, wtap(s - off).b, 0.55);
@@ -2576,13 +2584,13 @@
     const newTex = (filter) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); return t; };
-    const srcTex = newTex(gl.LINEAR), maskTex = newTex(gl.NEAREST), backTex = newTex(gl.LINEAR);
+    const srcTex = newTex(gl.LINEAR), maskTex = newTex(gl.NEAREST), backTex = newTex(gl.LINEAR), underTex = newTex(gl.LINEAR);
     let backImg = null; // the picture backTex holds
     const mkTarget = (w, h) => { const t = newTex(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return { t, f, w, h }; };
     let zmap = [1, 1, 0, 0], A = null, Z = null, B1 = null, B2 = null, PH = null, ph = 0, VH = null, cw = 0, ch = 0, cssH = 864, dpr = 1, fr = [0, 0, 1, 1];
-    let BW = 448, BH = 576, vh = 0, lastPresent = 0, warp = null, warpFilm = false; // bloom buffers: 448x576 over the screen, more when the canvas is wider than it
+    let BW = 448, BH = 576, vh = 0, lastPresent = 0, warp = null, warpFilm = false, under = null, underUp = null; // bloom buffers: 448x576 over the screen, more when the canvas is wider than it
     const pass = (prog, target, setup, ...texs) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null);
       gl.viewport(0, 0, target ? target.w : cw, target ? target.h : ch);
@@ -2596,7 +2604,7 @@
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const api = {
       webgl: true, ultra: true, zoom: CRT_ZOOM, vecBend: VEC_BEND_XY, ruinAngle: RUIN_ANGLE,
-      setWarp(m, film) { warp = m; warpFilm = !!film; }, // (the plain look: the 3x3 map from this canvas to the game picture, rows, or null)
+      setWarp(m, film, und) { warp = m; warpFilm = !!film; under = und || null; }, // (the plain look: the 3x3 map from this canvas to the game picture, rows, or null)
       // frame: where the game screen sits in the canvas, as uv fractions {x, y (from the bottom), w, h}; default the whole canvas.
       // win (CRT on): the window in device px {w, h} and this canvas's top-left in it {x, y}. The bezel is baked once over the
       // whole window, and the part outside this canvas comes back as ImageData for a static background (never redrawn per frame)
@@ -2632,7 +2640,9 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
         if (!crtOn) { pass(pP, null, (p) => { gl.uniform2f(p.u("srcSize"), source.width, source.height); gl.uniform2f(p.u("outSize"), cw, ch); gl.uniform1f(p.u("soft"), smoothNow() ? 1 : 0);
-          gl.uniform1f(p.u("warpOn"), warp ? 1 : 0); gl.uniform1f(p.u("wfilm"), warp && warpFilm ? 1 : 0); gl.uniform1f(p.u("wtime"), (performance.now() / 1000) % 1000);
+          gl.uniform1f(p.u("warpOn"), warp ? 1 : 0); gl.uniform1f(p.u("paintOn"), warp && under ? 1 : 0);
+          if (warp && under) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, underTex); if (underUp !== under) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, under); underUp = under; } gl.uniform1i(p.u("under"), 1); gl.activeTexture(gl.TEXTURE0); }
+          gl.uniform1f(p.u("wfilm"), warp && warpFilm ? 1 : 0); gl.uniform1f(p.u("wtime"), (performance.now() / 1000) % 1000);
           if (warp) { gl.uniform3f(p.u("w0"), warp[0], warp[1], warp[2]); gl.uniform3f(p.u("w1"), warp[3], warp[4], warp[5]); gl.uniform3f(p.u("w2"), warp[6], warp[7], warp[8]); } }, srcTex); return; }
         const time = performance.now() / 1000;
         const dt = Math.min(0.1, Math.max(0, time - (lastPresent || time))); lastPresent = time;
