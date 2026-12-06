@@ -529,7 +529,7 @@
         }
       } else { dio = null; dioWarp = null; canvas.style.mixBlendMode = ""; canvas.style.filter = ""; }
       if (!dio || !dio.living) foreCanvas.style.display = "none";
-      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv);
+      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv, !!(dio && dio.living));
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
       canvas.style.left = dioNow ? left + "px" : ""; canvas.style.top = dioNow ? top + "px" : "";
       canvas.style.position = fullBezel || dioNow ? "absolute" : "relative";
@@ -599,7 +599,7 @@
         const t = R.styleClock(); dio.living.paint(t, dio.t0 === null ? 0 : Math.min(0.1, t - dio.t0)); dio.t0 = t;
         const [l, tp] = livingPlace();
         if (l !== dio.left || tp !== dio.top) { dio.left = l; dio.top = tp; canvas.style.left = l + "px"; canvas.style.top = tp + "px"; }
-        if (P.setWarp) P.setWarp(dioWarp.inv);
+        if (P.setWarp) P.setWarp(dioWarp.inv, true); // (with the film look on its screen)
         return true;
       }
       foreCanvas.style.display = "none";

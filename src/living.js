@@ -1334,14 +1334,14 @@
     // ---- the blimp, in true perspective: x along the hull (nose +x), y down, z toward its far side (the screen's on its near
     // flank, z < 0); the camera at the origin looking down +z
     const L2 = 1.2, RAD = 0.5, PW = 0.56, PH = 0.72, PZ = -0.535, F = U * (stage ? 1.15 : 0.5), // (behind the maze: smaller, out of the way)
-      CX0 = W / 2, CY0 = H * 0.42, ZMIN = 2.55, ZMAX = 3.7;
+      CX0 = W / 2, CY0 = H * 0.42, ZMIN = 3.05, ZMAX = 4.3; // (further off, the author: 2.55-3.7 at first)
     const B = { X: 0, Y: 0, Z: 3, vx: 0, vy: 0, vz: 0, tx: 0, ty: 0, tz: 3, next: 0, p: rnd(0, 60) };
     let cr = 1, sr = 0, cp = 1, sp = 0, cyw = 1, syw = 0, bob = 0;
     function target(first) {
       // (worked out at the screen, nearer than the hull's middle: perspective throws it further out, so it could leave the window)
       const Z = rnd(ZMIN, ZMAX), Zs = Z + PZ, half = F * L2 * 1.15 / (Z - 0.4), hh = F * (RAD + 0.04) / (Z - 0.5), m = U * 0.02;
       const a = nearL + half + m, b = nearR - half - m, px = a < b ? rnd(a, b) : (nearL + nearR) / 2;
-      const ya = hh + H * 0.02, yb = Math.max(ya, H * 0.42), py = rnd(ya, yb);
+      const ya = hh + H * 0.02, yb = Math.max(ya, H * 0.32), py = rnd(ya, yb); // (high in the sky: its middle above a third of the way down)
       B.tz = Z; B.tx = (px - CX0) * Zs / F; B.ty = (py - CY0) * Zs / F; B.next = rnd(14, 28);
       if (first) { B.X = B.tx; B.Y = B.ty; B.Z = B.tz; }
     }
