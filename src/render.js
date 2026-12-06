@@ -391,8 +391,8 @@
     // style; now Default means it, and any style picked on purpose shows instead, just for fun)
     const sunDefault = () => g.currentBackground === "sun" && g.config.mazeColor === 99;
     // backgrounds with a maze style of their own for "Default" (any other style can still be picked): grand, the yellow style 3
-    // (the author, 2026-12-05). Looks only
-    const BG_STYLE = { grand: 3 }, bgDefault = () => (g.config.mazeColor === 99 && BG_STYLE[g.currentBackground]) || 0;
+    // (the author, 2026-12-05); moon, the grey style 9 (2026-12-06). Looks only
+    const BG_STYLE = { grand: 3, moon: 9 }, bgDefault = () => (g.config.mazeColor === 99 && BG_STYLE[g.currentBackground]) || 0;
     const solarOn = () => g.scene.name === "game" && !raveOn() && (sunDefault() || g.currentMazeColor === SOLAR);
     const sunFx = { last: null, dt: 0 };
     // the quality governor (the author, 2026-12-04: a friend's slower computer): it watches how often frames actually come and,
