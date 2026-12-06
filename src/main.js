@@ -1006,7 +1006,14 @@
       if (!fsApi) return;
       try { const pr = fsApi.el() ? fsApi.exit() : fsApi.req(); if (pr && pr.catch) pr.catch(() => {}); } catch { /* ignore */ }
     }
-    function syncFsButton() { fsBtn.title = fsApi && fsApi.el() ? "Exit fullscreen (F)" : "Fullscreen (F)"; setTimeout(() => window.dispatchEvent(new Event("resize")), 60); }
+    // Esc in fullscreen goes back in the game, as it does in a window (the author, 2026-12-05): the Keyboard Lock API hands the page
+    // the Esc key while fullscreen (Chrome / Edge / Opera only; holding Esc ~2 s still leaves fullscreen, and the browser says so;
+    // elsewhere the browser keeps Esc for itself and it just leaves fullscreen, nothing the page can do). F still toggles it.
+    function syncEscLock() {
+      const kb = navigator.keyboard; if (!kb || !kb.lock) return;
+      try { if (fsApi && fsApi.el()) kb.lock(["Escape"]).catch(() => {}); else kb.unlock(); } catch { /* ignore */ }
+    }
+    function syncFsButton() { syncEscLock(); fsBtn.title = fsApi && fsApi.el() ? "Exit fullscreen (F)" : "Fullscreen (F)"; setTimeout(() => window.dispatchEvent(new Event("resize")), 60); }
     if (fsApi && (document.fullscreenEnabled || document.webkitFullscreenEnabled || true)) {
       fsBtn.classList.add("on");
       fsBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
