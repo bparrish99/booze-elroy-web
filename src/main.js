@@ -363,9 +363,7 @@
     // background, dark like the others
     const photos = {};
     await Promise.all(Object.keys(A.photos || {}).map(async (n) => { photos[n] = await loadImg(A.photos[n]); }));
-    // where the game goes in each photo (an upright rectangle the game's shape, in the photo's pixels) and how it's laid in
-    // 2001: inside the monolith (its face TL (889,63), TR (1114,62), BR (1111,589), BL (899,589): as wide as its narrowest, in from
-    //   its sides, in the middle of its height; the canvas blends "lighten", so the game's black takes the monolith's dark grey)
+    // where the game goes in each photo (quad: its corners, in the photo's pixels) and how it's laid in
     // grand: on the sunlit cliff face of the Grand Canyon's butte, its flattest stretch, flush with it (quad: the game's corners
     //   on the wall, TL TR BR BL, its verticals upright, its top and bottom running with the rim's and the foot's lines; drawn in
     //   perspective by the presenter, render.js pP warp, in one resampling), projected onto the rock like
@@ -376,7 +374,6 @@
     //   light ("screen": the rock shows through, lit by the game; a little brighter, muted and warmed toward the rock's tones so it
     //   sits in the landscape: the author, after a brighter, saturated first try. Blinky, red light on red rock, is faint there)
     const SCENES = {
-      "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
       grand: { quad: [[471, 586], [561, 562], [579, 685], [489, 726]], cover: true, paint: true }, // (projected like light until the paint: blend "screen", filter "brightness(1.35) saturate(0.8) sepia(0.25)")
       // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
@@ -388,8 +385,7 @@
     };
     for (const n in SCENES) {
       const sc = SCENES[n], img = photos[n]; if (!img) continue;
-      if (sc.quad) { const xs = sc.quad.map((p) => p[0]), ys = sc.quad.map((p) => p[1]); sc.x = Math.min(...xs); sc.y = Math.min(...ys); sc.w = Math.max(...xs) - sc.x; sc.h = Math.max(...ys) - sc.y; } // (its box)
-      else { sc.h = sc.w * 288 / 224; if (n === "2001") sc.y = 325.5 - sc.h / 2; } // (2001: the monolith's middle)
+      { const xs = sc.quad.map((p) => p[0]), ys = sc.quad.map((p) => p[1]); sc.x = Math.min(...xs); sc.y = Math.min(...ys); sc.w = Math.max(...xs) - sc.x; sc.h = Math.max(...ys) - sc.y; } // (its box)
       const c = document.createElement("canvas"); c.width = 224; c.height = 288;
       const x = c.getContext("2d"), sh = Math.min(img.height, sc.h * 3), sw = sh * 224 / 288;
       const sx = Math.max(0, Math.min(img.width - sw, sc.x + sc.w / 2 - sw / 2)), sy = Math.max(0, Math.min(img.height - sh, sc.y + sc.h / 2 - sh / 2));
@@ -517,9 +513,8 @@
       fullBezel = wantsFullBezel(); fitLook = core.g.config && core.g.config.crtEffect; // the bezel is baked per look
       let cw = fullBezel ? Math.min(availW, Math.round(cssW * MARGIN)) : cssW, chh = fullBezel ? Math.min(availH, Math.round(cssH * MARGIN)) : cssH;
       let left = Math.round((availW - cw) / 2), top = Math.round((availH - chh) / 2);
-      // a photo scene in the plain look: the photo filling the window (letterboxed; closer in round the game where it would be
-      // small), the canvas standing upright in its place at exactly its size there (no transform: projecting it onto the
-      // monolith's slight lean resampled it a second time and stair-stepped the walls)
+      // a photo scene in the plain look: the photo filling the window (closer in round the game where it would be small), the canvas
+      // over the game's place in it, the presenter drawing it there in perspective (one resampling: a CSS transform stair-steps)
       const dpr0 = window.devicePixelRatio || 1, dioNow = dioOn();
       R.setDiorama(dioNow);
       if (dioNow) {
@@ -529,16 +524,13 @@
         if (dio.living) { // (cyber: the canvas a box big enough for the blimp's screen at its nearest, moved with it every frame)
           dio.cw = cssW = cw = Math.ceil(dio.living.box.w / (dio.k * dpr0)) + 2; dio.ch = cssH = chh = Math.ceil(dio.living.box.h / (dio.k * dpr0)) + 2;
           [left, top] = livingPlace(); dio.left = left; dio.top = top;
-        } else if (dio.quad) { // (slanted: the canvas over the place's box, the presenter drawing the game into it in perspective)
+        } else { // (slanted: the canvas over the place's box, the presenter drawing the game into it in perspective)
           left = Math.floor(r.x / dpr0); top = Math.floor(r.y / dpr0); cssW = cw = Math.ceil((r.x + r.w) / dpr0) - left; cssH = chh = Math.ceil((r.y + r.h) / dpr0) - top;
           dioWarp = homography(dio.quad.map((p) => [(p[0] / dpr0 - left) / cw, (p[1] / dpr0 - top) / chh]));
           if (SCENES[dioNow].paint) { // (painted on: the presenter gets the photo under its canvas, pixel for pixel)
             const u = document.createElement("canvas"); u.width = Math.round(cw * dpr); u.height = Math.round(chh * dpr);
             dio.paint(u.getContext("2d"), left * dpr0, top * dpr0); dio.under = u;
           }
-        } else {
-          cssH = chh = Math.max(60, Math.round(r.h / dpr0)); cssW = cw = Math.round(chh * 224 / 288); dioWarp = null;
-          left = Math.round((r.x + r.w / 2) / dpr0 - cw / 2); top = Math.round((r.y + r.h / 2) / dpr0 - chh / 2);
         }
       } else { dio = null; dioWarp = null; canvas.style.mixBlendMode = ""; canvas.style.filter = ""; }
       if (!dio || !dio.living) foreCanvas.style.display = "none";
@@ -604,7 +596,7 @@
     }
     function paintDiorama() {
       if (!dioOn()) { if (dio) fit(); if (dioShown) { dioShown = false; bezelCanvas.style.display = "none"; foreCanvas.style.display = "none"; } return false; }
-      if (!dio || dio.name !== dioOn()) fit(); // (straight from one scene to another, 2001 -> grand: a new stage, the author's bug)
+      if (!dio || dio.name !== dioOn()) fit(); // (straight from one scene to another: a new stage, the author's bug)
       if (dio.living) { // (cyber: painted every frame, on the styles' clock, so a pause holds it; the governor may skip frames)
         if (!dioShown) { dioShown = true; wideOn = false; bezelCanvas.style.display = "block"; foreCanvas.style.display = "block"; }
         R.heavy(); const lv = R.quality().level;

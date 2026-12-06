@@ -54,7 +54,7 @@
   const exactSetOf = (l) => (l.ghostSpeed <= 0.75 ? 3 : l.ghostSpeed <= 0.85 ? 4 : l.pacSpeed >= 1 ? 5 : 6);
   const BACKGROUND_OPTIONS = ["none", "stars", "beach", "arcade", "forest", "city", "canyon", "clouds", "planets", "abstract",
     "wave1", "wave2", "lines", "retro", "tan", "aqua", "green", "blue", "purple", "pac1", "pac2", "pac3",
-    "space", "ocean", "meadow", "sun", "2001", "grand", "cyber", "moon"]; // (2001, grand and cyber, 2026-12-05, and moon, 2026-12-06: last, and Random never picks them, RANDOM_BG; purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow and sun, 2026-12-02)
+    "space", "ocean", "meadow", "sun", "grand", "cyber", "moon"]; // (grand and cyber, 2026-12-05, and moon, 2026-12-06: last, and Random never picks them, RANDOM_BG; purple: web edition, the author, 2026-11-16; space and ocean: the living ones, render.js / living.js, 2026-11-22; meadow and sun, 2026-12-02)
   const SOUND_NAMES = ["thrust", "crash", "bonk", "ping", "reload", "opening", "wakka1", "wakka2", "fruit", "died", "scared", "ateGhost", "siren1", "siren2", "siren3",
     "siren4", "siren5", "dead", "extrapac", "coindrop", "phase", "intermission1"];
   const LOOPING = new Set(["scared", "siren1", "siren2", "siren3", "siren4", "siren5", "dead"]);
@@ -113,9 +113,9 @@
     // (env.styleRand, 2026-11-18: a viewer's Random styles drew from the game's RNG and threw replays out of step, a
     // phone's replay of a PC's game went its own way); without it, as in the original
     const styleRand = (m, n) => (env.styleRand ? env.styleRand(m, n, rand) : rand(m, n));
-    // Random's background picks: every background but none and the photos the game is set into (2001, grand: never sprung on
+    // Random's background picks: every background but none and the photos the game is set into (grand, cyber, moon: never sprung on
     // anyone; the same range Random had before they came, so its draws are unchanged)
-    const RANDOM_BG = () => BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.indexOf("2001")) - 1];
+    const RANDOM_BG = () => BACKGROUND_OPTIONS[styleRand(2, BACKGROUND_OPTIONS.indexOf("grand")) - 1];
     const rand = (m, n) => {
       const r = rng();
       if (m === undefined) return r;
@@ -2596,6 +2596,7 @@
       resetConfigs();
       const saved = env.loadConfig ? env.loadConfig() : null;
       if (saved && typeof saved === "object") for (const k of Object.keys(saved)) if (g.defaultConfig[k] !== undefined && k !== "fullscreen") g.config[k] = saved[k];
+      if (g.config.background !== "random" && !BACKGROUND_OPTIONS.includes(g.config.background)) g.config.background = g.defaultConfig.background; // (a saved background that's gone: "2001", removed 2026-12-06)
       if (env.fixedVolume != null) g.config.volume = g.defaultConfig.volume = env.fixedVolume; // web edition: a saved volume no longer counts
       if (g.config.background === "random") g.currentBackground = RANDOM_BG();
       setCurrentMaze(g.config.mazepack);

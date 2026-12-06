@@ -864,7 +864,7 @@
       }
       return L.canvas;
     }
-    // a photo scene in the plain look (2001, grand; and cyber, painted live by main.js): the game is set into the scene (main.js SCENES), its own picture plain black
+    // a photo scene in the plain look (grand, moon; and cyber, painted live by main.js): the game is set into the scene (main.js SCENES), its own picture plain black
     let diorama = false;
     const backgroundOf = (name) => (diorama ? null : assets.backgrounds[name] || livingBackground(name));
     // heat shimmer with the Sun background (the author, 2026-12-04: "a shimmering mirage"): everything in the picture wavers
@@ -2063,7 +2063,6 @@
     // others (uneven dots); this keeps every game pixel a solid block of the same size and only blends the one screen pixel
     // its edge falls inside (sampled with LINEAR, the uv pushed to the texel centre everywhere else)
     // (soft = 1: Mina's film is on screen, a photo: plain bilinear like any video player, no pixel blocks)
-    // (and 2001: the game drawn into the monolith under its own size, at a slant; blurry beats jagged, the author)
     // (warp: a photo scene's slanted place, main.js "grand": each screen pixel taken back in perspective to the game picture, w0..w2
     // the rows of the map from this canvas to the picture (both 0..1 from the top), black outside it; one resampling, averaged)
     // (film: cyber's blimp screen, the author, 2026-12-05: "some of the grain you'd expect in, oh, a certain 1982 movie": film grain
