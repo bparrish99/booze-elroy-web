@@ -369,15 +369,15 @@
     // grand: on the sunlit cliff face of the Grand Canyon's butte, its flattest stretch, flush with it (quad: the game's corners
     //   on the wall, TL TR BR BL, its verticals upright, its top and bottom running with the rim's and the foot's lines; drawn in
     //   perspective by the presenter, render.js pP warp, in one resampling), projected onto the rock like
-    //   (leaned back, the author, 2026-12-05: "the rock face is angled back about 10 degrees": in the same place, its top on the
-    //   off-white ledge below the rim, the top a little narrower than the bottom so the sides converge upward like a face tilted away
-    //   (moving it up to the rim itself was wrong: "it fit better before, just needed to be leaned back exactly at that spot");
-    //   it was [480,585] [570,560] [570,686] [480,726])
+    //   (as if painted on the rock, the author, 2026-12-05: "fully followed the contour of the rock"; the face leans back, so its
+    //   cracks lean in the photo, ~0.13 px across for each px down, tops to the left: the game's sides slant with them, the same
+    //   place, size and top / bottom lines as before; a top narrower than the bottom was tried first and looked odd; it was
+    //   [480,585] [570,560] [570,686] [480,726], upright)
     //   light ("screen": the rock shows through, lit by the game; a little brighter, muted and warmed toward the rock's tones so it
     //   sits in the landscape: the author, after a brighter, saturated first try. Blinky, red light on red rock, is faint there)
     const SCENES = {
       "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
-      grand: { quad: [[485, 586], [565, 563], [570, 686], [480, 726]], blend: "screen", filter: "brightness(1.35) saturate(0.8) sepia(0.25)" },
+      grand: { quad: [[471, 586], [561, 562], [579, 685], [489, 726]], blend: "screen", filter: "brightness(1.35) saturate(0.8) sepia(0.25)" },
       // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
       cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
