@@ -358,15 +358,31 @@
       return c;
     }
     await Promise.all(Object.keys(A.backgrounds).map(async (n) => { backgrounds[n] = brighter(n, await loadImg(A.backgrounds[n])); }));
-    // 2001 (the author, 2026-12-05): the still of the hotel room with the monolith (assets/photos/2001.jpg). In the plain look the
-    // game is inside the monolith (STAGE, below); in the other looks the picture round the monolith is the background, dark
-    // like the others
+    // photo scenes (the author, 2026-12-05): photos with the game set into them (assets/photos/*.jpg; SCENES below). In the plain
+    // look the photo fills the window with the game in its place; in the other looks the picture round that place is the
+    // background, dark like the others
     const photos = {};
     await Promise.all(Object.keys(A.photos || {}).map(async (n) => { photos[n] = await loadImg(A.photos[n]); }));
-    if (photos["2001"]) {
-      const img = photos["2001"], c = document.createElement("canvas"); c.width = 224; c.height = 288;
-      const x = c.getContext("2d"), sh = img.height, sw = sh * 224 / 288; x.drawImage(img, 1000 - sw / 2, 0, sw, sh, 0, 0, 224, 288);
-      x.fillStyle = "rgba(0,0,0,0.6)"; x.fillRect(0, 0, 224, 288); backgrounds["2001"] = c;
+    // where the game goes in each photo (an upright rectangle the game's shape, in the photo's pixels) and how it's laid in
+    // 2001: inside the monolith (its face TL (889,63), TR (1114,62), BR (1111,589), BL (899,589): as wide as its narrowest, in from
+    //   its sides, in the middle of its height; the canvas blends "lighten", so the game's black takes the monolith's dark grey)
+    // grand: on the sunlit cliff face of the Grand Canyon's butte, its flattest stretch, flush with it (quad: the game's corners
+    //   on the wall, TL TR BR BL, its verticals upright, its top and bottom running with the rim's and the foot's lines; drawn in
+    //   perspective by the presenter, render.js pP warp, in one resampling), projected onto the rock like
+    //   light ("screen": the rock shows through, lit by the game; brightened and saturated, or sunlit rock washed it out. Blinky,
+    //   red light on red rock, is faint there)
+    const SCENES = {
+      "2001": { x: 903, y: 160, w: 200, blend: "lighten" },
+      grand: { quad: [[480, 585], [570, 560], [570, 686], [480, 726]], blend: "screen", filter: "brightness(1.8) saturate(1.4)" },
+    };
+    for (const n in SCENES) {
+      const sc = SCENES[n], img = photos[n]; if (!img) continue;
+      if (sc.quad) { const xs = sc.quad.map((p) => p[0]), ys = sc.quad.map((p) => p[1]); sc.x = Math.min(...xs); sc.y = Math.min(...ys); sc.w = Math.max(...xs) - sc.x; sc.h = Math.max(...ys) - sc.y; } // (its box)
+      else { sc.h = sc.w * 288 / 224; if (n === "2001") sc.y = 325.5 - sc.h / 2; } // (2001: the monolith's middle)
+      const c = document.createElement("canvas"); c.width = 224; c.height = 288;
+      const x = c.getContext("2d"), sh = Math.min(img.height, sc.h * 3), sw = sh * 224 / 288;
+      const sx = Math.max(0, Math.min(img.width - sw, sc.x + sc.w / 2 - sw / 2)), sy = Math.max(0, Math.min(img.height - sh, sc.y + sc.h / 2 - sh / 2));
+      x.drawImage(img, sx, sy, sw, sh, 0, 0, 224, 288); x.fillStyle = "rgba(0,0,0,0.6)"; x.fillRect(0, 0, 224, 288); backgrounds[n] = c;
     }
     await audio.ready;
 
@@ -485,28 +501,35 @@
       fullBezel = wantsFullBezel(); fitLook = core.g.config && core.g.config.crtEffect; // the bezel is baked per look
       let cw = fullBezel ? Math.min(availW, Math.round(cssW * MARGIN)) : cssW, chh = fullBezel ? Math.min(availH, Math.round(cssH * MARGIN)) : cssH;
       let left = Math.round((availW - cw) / 2), top = Math.round((availH - chh) / 2);
-      // 2001 in the plain look: the still filling the window (letterboxed, like the film; closer in round the monolith where the
-      // game would be small), the canvas standing upright in the monolith at exactly its size there (no transform: a second
-      // resampling for the monolith's slight lean stair-stepped the walls)
+      // a photo scene in the plain look: the photo filling the window (letterboxed; closer in round the game where it would be
+      // small), the canvas standing upright in its place at exactly its size there (no transform: projecting it onto the
+      // monolith's slight lean resampled it a second time and stair-stepped the walls)
       const dpr0 = window.devicePixelRatio || 1, dioNow = dioOn();
       R.setDiorama(dioNow);
       if (dioNow) {
         const DW = Math.round(availW * dpr0), DH = Math.round(availH * dpr0);
-        if (!dio || dio.W !== DW || dio.H !== DH) dio = stage2001(DW, DH);
-        const r = dio.rect; cssH = chh = Math.max(60, Math.round(r.h / dpr0)); cssW = cw = Math.round(chh * 224 / 288);
-        left = Math.round((r.x + r.w / 2) / dpr0 - cw / 2); top = Math.round((r.y + r.h / 2) / dpr0 - chh / 2);
-      } else { dio = null; canvas.style.mixBlendMode = ""; }
+        if (!dio || dio.W !== DW || dio.H !== DH || dio.name !== dioNow) dio = stageScene(dioNow, DW, DH);
+        const r = dio.rect;
+        if (dio.quad) { // (slanted: the canvas over the place's box, the presenter drawing the game into it in perspective)
+          left = Math.floor(r.x / dpr0); top = Math.floor(r.y / dpr0); cssW = cw = Math.ceil((r.x + r.w) / dpr0) - left; cssH = chh = Math.ceil((r.y + r.h) / dpr0) - top;
+          dioWarp = homography(dio.quad.map((p) => [(p[0] / dpr0 - left) / cw, (p[1] / dpr0 - top) / chh]));
+        } else {
+          cssH = chh = Math.max(60, Math.round(r.h / dpr0)); cssW = cw = Math.round(chh * 224 / 288); dioWarp = null;
+          left = Math.round((r.x + r.w / 2) / dpr0 - cw / 2); top = Math.round((r.y + r.h / 2) / dpr0 - chh / 2);
+        }
+      } else { dio = null; dioWarp = null; canvas.style.mixBlendMode = ""; canvas.style.filter = ""; }
+      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv);
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
       canvas.style.left = dioNow ? left + "px" : ""; canvas.style.top = dioNow ? top + "px" : "";
       canvas.style.position = fullBezel || dioNow ? "absolute" : "relative";
-      if (dioNow) canvas.style.mixBlendMode = "lighten"; // (the game's black takes the monolith's own dark grey under it, so no box shows) // (relative: above #bezel, which the plain look paints the window on) canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
+      if (dioNow) { canvas.style.mixBlendMode = SCENES[dioNow].blend; canvas.style.filter = SCENES[dioNow].filter || ""; } // (relative: above #bezel, which the plain look paints the window on) canvas.style.left = fullBezel ? left + "px" : ""; canvas.style.top = fullBezel ? top + "px" : "";
       scr = { x: (cw - cssW) / 2, y: (chh - cssH) / 2, w: cssW, h: cssH };
       const W = Math.round(availW * dpr), H = Math.round(availH * dpr);
       const bg = P.resize(Math.round(cw * dpr), Math.round(chh * dpr), chh, { x: scr.x / cw, y: scr.y / chh, w: cssW / cw, h: cssH / chh },
         fullBezel ? { w: W, h: H, x: Math.round(left * dpr), y: Math.round(top * dpr) } : null);
       if (bg) { bezelCanvas.width = W; bezelCanvas.height = H; bezelCanvas.getContext("2d").putImageData(bg, 0, 0); }
       bezelCanvas.style.display = bg ? "block" : "none";
-      dioShown = false; // (2001 shows it again on its next paint)
+      dioShown = false; // (a photo scene shows it again on its next paint)
       // the plain look: space and ocean fill the whole window (the author, 2026-12-01). The renderer makes them this many game
       // pixels wide / tall (the 224x288 in the middle, an even margin each side) and paintWide puts the lot behind the canvas
       wide = null;
@@ -519,26 +542,28 @@
       wideOn = false;
     }
     let wide = null, wideOn = false;
-    // 2001 (the author, 2026-12-05, "just for fun", after a painted Christmas room the same day didn't fit the project): in the
-    // plain look the window is the still from 2001 of the hotel room, and the game is inside the monolith, always, menus too.
-    // The game keeps its shape, as wide as the monolith and in the middle of its height; the rest of the monolith is black like
-    // the game's own background, so the game glows out of it. The still is painted on #bezel once per window size; fit() puts
-    // the canvas there, upright (the monolith leans a pixel in 50: the game fits inside the lean)
-    let dio = null, dioShown = false;
-    const MONOLITH = [[889, 63], [1114, 62], [1111, 589], [899, 589]]; // (its face in the still: TL, TR, BR, BL)
-    const dioOn = () => !!(photos["2001"] && core.g.config && core.g.config.crtEffect === false && core.g.config.background === "2001");
-    function stage2001(W, H) {
-      const img = photos["2001"], IW = img.width, IH = img.height, [TL, TR, BR, BL] = MONOLITH;
-      const at = (u, v) => { const t = [TL[0] + (TR[0] - TL[0]) * u, TL[1] + (TR[1] - TL[1]) * u], b = [BL[0] + (BR[0] - BL[0]) * u, BL[1] + (BR[1] - BL[1]) * u]; return [t[0] + (b[0] - t[0]) * v, t[1] + (b[1] - t[1]) * v]; };
-      // the upright rectangle inside the monolith's middle, the game's shape, a little in from its sides
-      const mw = (TR[0] - TL[0] + BR[0] - BL[0]) / 2, mh = (BL[1] - TL[1] + BR[1] - TR[1]) / 2, v0 = 0.5 - mw * 288 / 224 / mh / 2;
-      const xl = Math.max(at(0, v0)[0], at(0, 1 - v0)[0]) + mw * 0.03, xr = Math.min(at(1, v0)[0], at(1, 1 - v0)[0]) - mw * 0.03;
-      const gw = xr - xl, gh = gw * 288 / 224, mid = at(0.5, 0.5);
-      const fit = Math.min(W / IW, H / IH), s = Math.max(fit, 200 / gh); // (the game at least 200 px tall: closer in, round the monolith)
+    // photo scenes (the author, 2026-12-05, "just for fun", after a painted Christmas room the same day didn't fit the project):
+    // in the plain look the window is the photo and the game is set into it (SCENES), always, menus too. The photo is painted
+    // on #bezel once per window size; fit() puts the canvas in its place. dioOn: the scene showing, or false
+    let dio = null, dioShown = false, dioWarp = null;
+    // the perspective map from the unit square (the game picture, from the top) onto quad (TL, TR, BR, BL), its inverse (rows)
+    function homography(quad) {
+      const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = quad;
+      const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1;
+      const G = (dx3 * dy2 - dx2 * dy3) / den, Hh = (dx1 * dy3 - dx3 * dy1) / den;
+      const m = [x1 - x0 + G * x1, x3 - x0 + Hh * x3, x0, y1 - y0 + G * y1, y3 - y0 + Hh * y3, y0, G, Hh, 1];
+      const [A, B, C, D, E, Fv, Gv, Hv, I] = m, co = [E * I - Fv * Hv, C * Hv - B * I, B * Fv - C * E, Fv * Gv - D * I, A * I - C * Gv, C * D - A * Fv, D * Hv - E * Gv, B * Gv - A * Hv, A * E - B * D];
+      const det = A * co[0] + B * co[3] + C * co[6], inv = co.map((v) => v / det);
+      return { inv, back: (X, Y) => { const w = inv[6] * X + inv[7] * Y + inv[8]; return [(inv[0] * X + inv[1] * Y + inv[2]) / w, (inv[3] * X + inv[4] * Y + inv[5]) / w]; } };
+    }
+    const dioOn = () => { const c = core.g.config, n = c && c.crtEffect === false && c.background; return n && SCENES[n] && photos[n] ? n : false; };
+    function stageScene(name, W, H) {
+      const img = photos[name], IW = img.width, IH = img.height, sc = SCENES[name];
+      const fit = Math.min(W / IW, H / IH), s = Math.max(fit, 200 / sc.h); // (the game at least 200 px tall: closer in, round it)
       let ox = (W - IW * s) / 2, oy = (H - IH * s) / 2;
-      if (s > fit) { const cx = (TL[0] + BR[0]) / 2, cy = (TL[1] + BR[1]) / 2; ox = W / 2 - s * cx; oy = H / 2 - s * cy;
+      if (s > fit) { ox = W / 2 - s * (sc.x + sc.w / 2); oy = H / 2 - s * (sc.y + sc.h / 2);
         ox = IW * s > W ? Math.min(0, Math.max(W - IW * s, ox)) : (W - IW * s) / 2; oy = IH * s > H ? Math.min(0, Math.max(H - IH * s, oy)) : (H - IH * s) / 2; }
-      return { W, H, painted: false, rect: { x: ox + s * (mid[0] - gw / 2), y: oy + s * (mid[1] - gh / 2), w: s * gw, h: s * gh },
+      return { name, W, H, painted: false, rect: { x: ox + s * sc.x, y: oy + s * sc.y, w: s * sc.w, h: s * sc.h }, quad: sc.quad && sc.quad.map((p) => [ox + s * p[0], oy + s * p[1]]),
         paint(x) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, ox, oy, IW * s, IH * s); } };
     }
     function paintDiorama() {
@@ -729,6 +754,7 @@
     function toGame(e) {
       const rc = canvas.getBoundingClientRect();
       let ux = (e.clientX - rc.left - scr.x) / scr.w, uy = 1 - (e.clientY - rc.top - scr.y) / scr.h;
+      if (dioWarp) { const [u, v] = dioWarp.back((e.clientX - rc.left) / rc.width, (e.clientY - rc.top) / rc.height); ux = u; uy = 1 - v; } // (grand: back through the perspective)
       let sx = ux, sy = uy;
       if (core.g.config.crtEffect) {
         if (core.g.config.crtEffect === "discarded" && P.ruinAngle) { // the tilted monitor (the same turn as render.js tilt)
