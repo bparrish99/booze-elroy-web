@@ -755,7 +755,7 @@
     });
     fv.addEventListener("close", () => canvas.focus && canvas.focus());
     // style hotkeys (the author, 2026-12-05): 9 / 0 the maze style back / on, - / = the background, in the Options page's order,
-    // anywhere but name entry (and 9 / 0 not on the pages where a number watches a replay); a brief message says what it is now.
+    // anywhere but name entry (and 9 / 0 not on the pages where a number watches a replay); a small note in the corner says what it is now.
     // Saved like the look (C): into the player's own settings even while borrowed ones are applied; a replay's only for the
     // watching. Never reaches the core, so a game's replay never notes it
     const STYLE_KEYS = { Digit9: ["mazeColor", -1], Digit0: ["mazeColor", 1], Minus: ["background", -1], Equal: ["background", 1] };
@@ -770,7 +770,7 @@
       core.g.config[k] = v;
       if (!replay.playing()) { const own = LB.ownSettings(); own[k] = v; try { localStorage.setItem("booze-elroy-options", JSON.stringify({ ...own })); } catch { /* ignore */ } }
       core.applyLooks(k);
-      toast((k === "background" ? "background\n" : "maze style\n") + styleName(k, v), 1300);
+      core.g.note = { label: k === "background" ? "bg" : "maze", value: styleName(k, v), until: performance.now() + 1500 }; // (in the corner: render.js drawNote)
       return true;
     }
     const accountAt = (e) => { const B = R.accountBox(); if (!B) return null; const p = toGame(e); return p.x >= B.x0 && p.x < B.x1 && p.y >= B.y0 && p.y < B.y1 ? B : null; };

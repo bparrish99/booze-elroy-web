@@ -1891,7 +1891,7 @@
       if (sunShown === drawCount && scene !== "mina" && qual() < 2) heatShimmer();
       if (raveOn()) drawRave(); else confetti = []; // (none kept through a stretch without the lights, an intermission, to pop up after it)
       if (shaking) { ctx.restore(); mctx.restore(); }
-      drawToast();
+      drawToast(); drawNote();
     }
     // darkstar's lights, over everything: spotlights sweeping from the top, lasers fanning up from the bottom corners every
     // other phrase, and confetti when something good happens (the bokeh is in drawBackground, behind the maze)
@@ -1956,6 +1956,15 @@
       lines.forEach((l, i) => print(l, 14 - l.length / 2, 15 + i, 0));
     }
 
+    // the style hotkeys' note (main.js styleKey; g.note = { label, value, until }): one short line in the screen's top-right corner,
+    // under 2UP's place, out of play's way (the author, 2026-12-05: a centred popup got in the way; half-size letters were unreadable
+    // through the CRT): the label white, the value yellow, fading out
+    function drawNote() {
+      const nt = g.note; if (!nt) return;
+      const left = nt.until - performance.now(); if (left <= 0) { g.note = null; return; }
+      const a = Math.min(1, left / 300), x0 = 28 - nt.label.length - 1 - nt.value.length;
+      setColor(1, 1, 1, a); print(nt.label, x0, 1); setColor(1, 1, 1, a); print(nt.value, x0 + nt.label.length + 1, 1, 6); setColor(1, 1, 1);
+    }
     // Elroids (src/elroids.js; the space background's saucer opens it): drawn on this same screen over the space background,
     // with the game's font, so every look takes it
     function drawWith(paint, bgName) {
