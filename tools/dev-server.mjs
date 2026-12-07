@@ -45,7 +45,8 @@ export async function startDev(opts = {}) {
         return;
       }
       if (await handleEditor(req, res, u, { root: opts.editorRoot })) return; // the maze editor: /editor/ (dev only)
-      const rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, "") || "index.html";
+      const rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, "").replace(/(^|[/\\])$/, "$1index.html");
+      if (rel === "pluto") { res.writeHead(301, { location: "/pluto/" }); res.end(); return; }
       if (rel.startsWith("..")) { res.writeHead(403); res.end(); return; }
       const data = await readFile(join(ROOT, "public", rel));
       res.writeHead(200, { "content-type": TYPES[extname(rel)] || "application/octet-stream" }); res.end(data);

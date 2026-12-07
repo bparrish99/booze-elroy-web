@@ -1,0 +1,2 @@
+// dev: http://localhost:5180/ (the list of games from the live site); the build goes live at booze-elroy.com/pluto (committed, like public/index.html)
+export default ({ command }) => ({ base: command === "build" ? "/pluto/" : "/", server: { proxy: { "/api/account/picks": { target: "https://booze-elroy.com", changeOrigin: true } } }, build: { outDir: "../public/pluto", emptyOutDir: true, chunkSizeWarningLimit: 900 } });

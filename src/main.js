@@ -584,7 +584,7 @@
       let ox = (W - IW * s) / 2, oy = (H - IH * s) / 2;
       if (s > fit) { ox = W / 2 - s * (sc.x + sc.w / 2); oy = sc.top ? Math.min(0, H * 0.96 - s * (sc.y + sc.h)) : H / 2 - s * (sc.y + sc.h / 2); // (cover: no bands, the photo filling the window, cropped; top: from its top down, as long as the game's in view)
         ox = IW * s > W ? Math.min(0, Math.max(W - IW * s, ox)) : (W - IW * s) / 2; oy = IH * s > H ? Math.min(0, Math.max(H - IH * s, oy)) : (H - IH * s) / 2; }
-      return { name, W, H, painted: false, rect: { x: ox + s * sc.x, y: oy + s * sc.y, w: s * sc.w, h: s * sc.h }, quad: sc.quad && sc.quad.map((p) => [ox + s * p[0], oy + s * p[1]]),
+      return { name, W, H, painted: false, toPhoto: (x, y) => [(x - ox) / s, (y - oy) / s], rect: { x: ox + s * sc.x, y: oy + s * sc.y, w: s * sc.w, h: s * sc.h }, quad: sc.quad && sc.quad.map((p) => [ox + s * p[0], oy + s * p[1]]),
         paint(x, dx = 0, dy = 0) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, ox - dx, oy - dy, IW * s, IH * s); } }; // (dx, dy: a patch of it from there)
     }
     // cyber: the blimp's screen in css px; the canvas's place round it (whole pixels) and the perspective map into it
@@ -863,6 +863,16 @@
       if (row && row.menu.selectedItem !== row.index) { row.menu.selectedItem = row.index; LB.wakka(); }
     });
     // easter egg: tapping the "OY" block on the maze plays oy.mp3 (doesn't swallow the tap); the attract demo mutes the game, so use the real volume
+    // Charon in the pluto background's sky (the author, 2026-12-06): clicked, booze-elroy.com/pluto, the drive on Pluto. A quiet
+    // link (no pointer cursor), its whole disc, dark side too; never in a real game; a mouse only (no touch controls there)
+    const CHARON = { x: 268, y: 617, r: 116 };
+    bezelCanvas.addEventListener("pointerdown", (e) => {
+      const g = core.g;
+      if (e.pointerType !== "mouse" || e.button !== 0 || dioOn() !== "pluto" || !dio || !dio.toPhoto || !/^https?:$/.test(location.protocol)) return;
+      if (dialogOpen() || EL.active() || elNaming || g.scene.name === "nameEntry" || g.scene.name === "game" && !g.attract) return;
+      const b = bezelCanvas.getBoundingClientRect(), [x, y] = dio.toPhoto((e.clientX - b.left) * dio.W / b.width, (e.clientY - b.top) * dio.H / b.height);
+      if (Math.hypot(x - CHARON.x, y - CHARON.y) < CHARON.r) { e.preventDefault(); location.href = "/pluto/"; }
+    });
     const oySnd = audio.makeSound("oy");
     canvas.addEventListener("pointerdown", (e) => {
       touchOnly = e.pointerType !== "mouse";

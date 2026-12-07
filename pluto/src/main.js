@@ -1,0 +1,174 @@
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { Ground, BUTTE, L, near, mod, toButte, smooth, SUN_ELEV } from "./world.js";
+import { makeTerrain, makeTextures } from "./terrain.js";
+import { makeSky } from "./sky.js";
+import { makeButte } from "./butte.js";
+import { Cave, MOUTH, MID, anyCave } from "./cave.js";
+import { makeCave, caveTexture } from "./cavemesh.js";
+import { makeTrail } from "./trail.js";
+import { Rover } from "./rover.js";
+import { makeAudio } from "./audio.js";
+
+const $ = (id) => document.getElementById(id), canvas = $("view"), cover = $("cover"), msg = $("msg"), frame = $("game"), q = new URLSearchParams(location.search); if (q.has("rock")) q.set("wall", q.get("rock") || 80); // (?rock: straight to the rock, no intro: the owner's shortcut)
+const made = new Promise((ok) => { const w = new Worker(new URL("./gen.worker.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { if (e.data.done) { ok(e.data.done); w.terminate(); }  }; w.postMessage(+q.get("cave") || anyCave()); w.onerror = (e) => { msg.textContent = "something broke: " + e.message; }; });
+const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance" }); renderer.toneMapping = THREE.NoToneMapping;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.08, 14000);
+const data = await made, ground = new Ground(data), cave = new Cave(data.cave, data.my), rover = new Rover(ground, data.padH, cave);
+let out = q.has("surface") || q.has("wall"); // (been up to the surface yet?)
+function home() { if (out) rover.reset(MOUTH.x + 8, MOUTH.z, 0); else rover.reset(MOUTH.x + cave.start[0], MOUTH.z + cave.start[2], cave.yaw, data.my + cave.start[1]); }
+home();
+if (q.has("wall")) { const d = +q.get("wall") || 130; rover.reset(BUTTE.x + Math.cos(BUTTE.ang) * d, BUTTE.z + Math.sin(BUTTE.ang) * d, BUTTE.ang + Math.PI); } // (?wall: start in front of it)
+
+// ---- what's drawn
+const TN = 1024, track = new Uint8Array(TN * TN), trackTex = new THREE.DataTexture(track, TN, TN, THREE.RedFormat, THREE.UnsignedByteType); trackTex.wrapS = trackTex.wrapT = THREE.RepeatWrapping; trackTex.magFilter = THREE.LinearFilter; trackTex.minFilter = THREE.LinearMipmapLinearFilter; trackTex.generateMipmaps = true; trackTex.anisotropy = 8; trackTex.needsUpdate = true;
+const cam = new THREE.Vector3(), shared = { ...makeTextures(data), uCam: { value: cam }, uLampP: { value: new THREE.Vector4() }, uLampD: { value: new THREE.Vector3(1, 0, 0) }, uRoverInv: { value: new THREE.Matrix4() }, uRover: { value: new THREE.Vector2() }, uTrack: { value: trackTex }, uGlow: { value: 0 }, uPx: { value: 1 }, uMouth: { value: new THREE.Vector3(MOUTH.x, data.my, MOUTH.z) }, uMouthRel: { value: new THREE.Vector3() }, uCave: { value: caveTexture(data.cave.f) }, uCaveTrack: { value: null } };
+const caveTrack = new Uint8Array(TN * TN * 2), caveTrackTex = new THREE.DataTexture(caveTrack, TN, TN, THREE.RGFormat, THREE.UnsignedByteType); caveTrackTex.magFilter = THREE.LinearFilter; caveTrackTex.minFilter = THREE.LinearMipmapLinearFilter; caveTrackTex.generateMipmaps = true; caveTrackTex.anisotropy = 8; caveTrackTex.needsUpdate = true; shared.uCaveTrack.value = caveTrackTex;
+const terrain = makeTerrain(shared, 256), butte = makeButte(shared, data.padH); const caveMesh = makeCave(shared, data.walls), trail = makeTrail(shared, ground); scene.add(makeSky(shared), terrain, butte, caveMesh, trail.mesh, rover.mesh);
+const sun = new THREE.DirectionalLight(0xfff4e2, 5), fill = new THREE.HemisphereLight(0x52657f, 0x3c3e40, 0.3); sun.position.set(Math.cos(SUN_ELEV), Math.sin(SUN_ELEV), 0).multiplyScalar(100); scene.add(sun, fill);
+const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.32, 0.75, 1.0); comp.addPass(bloom);
+const last = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: { value: 0 } }, vertexShader: `varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uT; varying vec2 v; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  void main() { vec3 c = texture2D(tDiffuse, v).rgb * 1.5; c *= 1.0 - 0.35 * dot(v - 0.5, v - 0.5) * 1.6; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); c += (h(gl_FragCoord.xy + fract(uT) * 917.0) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }` }); comp.addPass(last);
+let scale = Math.min(devicePixelRatio, 1.5);
+function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(scale); renderer.setSize(w, h, false); comp.setPixelRatio(scale); comp.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); shared.uPx.value = Math.max(1, h * scale / 1080); }
+addEventListener("resize", size); size();
+
+// ---- the game on the wall: Booze Elroy itself, running in a little page hidden behind this one; its picture is the paint
+const BARE = true; // for now (the owner, 2026-12-06): no title, menus or options on the rock: Enter shows a plain list of games (Pinback's Picks as they are now, unnamed: the game's own page for them, pared down), a game's end comes back to it, Esc there gives the rover back. false: the whole game, title screen first
+let art = null, playing = false, heldGame = false, loops = 0;
+const gw = () => frame.contentWindow, core = () => gw() && gw().__core, inGame = () => { const g = core().g; return g.scene && g.scene.name === "game" && !g.autoplay && !g.attract; };
+function selfPlay() { const c = core(); c.g.autoplay = true; c.setScene("game"); }
+function list() { const c = core(); c.setScene("picks"); const s = c.g.scene; if (s.pared) return; s.pared = true; const build = s.build; s.title = () => "select game mode"; s.build = function () { build.call(this); this.decor = this.decor.filter((d) => d.y < 22); }; s.build(); } // (just the names: no settings under them)
+function wall() {
+  const w = gw(); if (!w || !w.__R || !w.__core || !w.__core.g.scene) return;
+  if (!art) { art = new THREE.CanvasTexture(w.__R.screen); art.minFilter = THREE.LinearMipmapLinearFilter; art.magFilter = THREE.LinearFilter; art.anisotropy = 8; butte.material.uniforms.uArt.value = art; butte.material.uniforms.uOn.value = 1; Object.defineProperty(w.navigator, "getGamepads", { value: gamePads, configurable: true }); if (w.__acc) w.__acc.loadPicks(); selfPlay(); w.__R.setAccount(() => null, false); // (no "login" on the rock: there's no server behind it here)
+    w.addEventListener("keydown", (e) => { if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && core().g.scene.name !== "nameEntry") { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) full(); return; } if (!playing) return; if (e.repeat && /^(Enter|Space|Escape)$/.test(e.code) && core().g.scene.name === "picks") { e.preventDefault(); e.stopImmediatePropagation(); return; } if (BARE && /^(KeyC|Bracket(Left|Right)|Minus|Equal)$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; } if (e.code === "Tab" || (e.code === "Escape" && core().g.scene.name === "attract")) { e.preventDefault(); e.stopImmediatePropagation(); leave(); } }, true); }
+  if (BARE && playing && !/^(game|mina|picks)$/.test(w.__core.g.scene.name)) { if (w.__core.g.scene.name === "attract") leave(); else list(); } // (a game over, or left: the list again; the list left: the rover)
+  const b = toButte(rover.x, rover.z), d = Math.hypot(b.u, b.v); if (playing || d < 900 || !(loops++ % 10)) art.needsUpdate = true;
+  if (w.__wall) { // heard from far off: a murmur first, from its own direction, opening up as you come near
+    const a = Math.atan2(near(BUTTE.z - rover.z), near(BUTTE.x - rover.x)) - rover.yaw - look.x, k = smooth(380, 40, d), front = b.v > 0 ? 1 : 0.45;
+    if (playing) w.__wall.set(0.2 + 0.14 * k, 2600 + 2400 * k, Math.sin(a) * 0.5 * smooth(15, 80, d)); else if (started) w.__wall.set(front * 0.26 * k ** 2.2, 380 + 3000 * k ** 3, Math.sin(a) * 0.8 * smooth(15, 80, d));
+  }
+  return { d, front: b.v > 8 && b.v < 400 && Math.abs(b.u) < 40 + b.v * 1.2 };
+}
+function play() { playing = true; keys.clear(); if (heldGame) { if (core().g.paused) core().keypressed("p"); heldGame = false; } else { const g = core().g; g.autoplay = false; g.attract = false; if (BARE) list(); else core().setScene("attract"); } gw().focus(); frame.focus(); say(`<kbd>${usePad ? "Start" : "Tab"}</kbd> back to the rover`, 6); }
+function leave() { playing = false; if (inGame()) { if (!core().g.paused) core().keypressed("p"); heldGame = true; } else selfPlay(); canvas.focus(); told = false; }
+
+// ---- controls
+function full() { const d = document; try { (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); } catch { /* ignore */ } }
+document.addEventListener("fullscreenchange", () => { const kb = navigator.keyboard; try { if (document.fullscreenElement) kb.lock(["Escape"]).catch(() => {}); else kb.unlock(); } catch { /* ignore */ } }); // (Esc stays the game's, where the browser allows)
+// the mouse on the rock: where its ray meets the paint, as a place in the game's own page
+// the mouse is grabbed once you start (the owner: out of the way): moving it looks round. Esc lets it go, a click takes it back
+const locked = () => document.pointerLockElement === canvas;
+function grab() { if (locked() || !canvas.requestPointerLock) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* ignore */ } }
+function onRock(e0) {
+  const e = locked() ? { clientX: innerWidth / 2, clientY: innerHeight / 2 } : e0; // (grabbed: what you're looking straight at)
+  if (!at || rover.under || !art) return null; const inv = new THREE.Matrix4().copy(butte.matrix).invert(), o = new THREE.Vector3().applyMatrix4(inv), d = new THREE.Vector3(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, 0.5).unproject(camera).applyMatrix4(inv).sub(o), t = (1.2 - o.z) / d.z;
+  if (o.z < 1.2 || t < 0) return null; const u = 0.5 - (o.x + d.x * t) / BUTTE.artW, v = 0.5 - (o.y + d.y * t - BUTTE.artY) / BUTTE.artH; return u > 0 && u < 1 && v > 0 && v < 1 ? { u, v } : null;
+}
+function poke(type, p, e) { const w = gw(), c = w.__R && w.document.getElementById("screen"); if (!c) return; const r = c.getBoundingClientRect(); c.dispatchEvent(new w.PointerEvent(type, { clientX: r.left + p.u * r.width, clientY: r.top + p.v * r.height, pointerId: 1, pointerType: "mouse", isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons: e.buttons, bubbles: true, cancelable: true })); }
+let pressed = null, moved = 0, told = false;
+const keys = new Set(), look = { x: 0, y: 0, drag: false, t: 0 }; let inside = !q.has("outside"), lights = false, lamp = 0, litAt = 0, started = false, zoom = 1, hintT = 0, audio = null;
+function say(html, sec) { if (html) $("hint").innerHTML = html; $("hint").classList.toggle("on", !!html); hintT = sec; }
+addEventListener("keydown", (e) => {
+  usePad = false; if (!started) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Control|Alt|Meta|Shift|OS)/.test(e.code)) return; if (e.code === "KeyF" && !e.repeat) full(); if (e.code === "KeyL") start(); return; } if (playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (e.repeat) return;
+  if (e.code === "KeyC") { inside = !inside; look.x = look.y = 0; } if (e.code === "KeyF") full(); if (e.code === "KeyL") lights = !lights; if (e.code === "KeyR") { home(); chase = null; } if (e.code === "Enter" && at && at.front) { e.preventDefault(); play(); }
+});
+addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
+canvas.addEventListener("pointerdown", (e) => { moved = 0; if (!locked()) grab(); const p = e.button === 0 && onRock(e); pressed = p || null; if (playing && p) { poke("pointerdown", p, e); return; } look.drag = true; if (!locked()) try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
+canvas.addEventListener("mousedown", (e) => { if (playing) { e.preventDefault(); gw().focus(); } }); // (looking round mid-game: the keys stay with the game)
+canvas.addEventListener("pointermove", (e) => { moved += Math.abs(e.movementX) + Math.abs(e.movementY); if (playing && !look.drag && !locked()) { const p = onRock(e); if (p) poke("pointermove", p, e); return; } if (!look.drag && !locked()) return; const s = locked() ? 0.0022 : 0.004; const mv = (v) => Math.max(-200, Math.min(200, v)) * s; look.x += mv(e.movementX); look.y = Math.max(-1.1, Math.min(1.1, look.y + mv(e.movementY))); look.t = 0; });
+addEventListener("contextmenu", (e) => e.preventDefault()); // (no browser menu on a right-click: it looks round like the left)
+canvas.addEventListener("pointerup", (e) => { if (playing && pressed && !look.drag) poke("pointerup", onRock(e) || pressed, e); else if (!playing && pressed && moved < 5 && started && at && at.front) play(); look.drag = false; pressed = null; }); canvas.addEventListener("wheel", (e) => { zoom = Math.max(0.6, Math.min(4, zoom * Math.exp(e.deltaY * 0.001))); }, { passive: true });
+// a gamepad: driving, and handed on to the game while you play (except Start, which is how you leave it)
+let usePad = false; const pad = { was: [], go: 0, turn: 0, boost: 0, jet: 0, wait: false }, BLANK = { buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+const pads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.buttons.length > 9);
+function gamePads() { const p = pads()[0]; if (!playing || !p) return [BLANK]; if (pad.wait) return [BLANK]; return [{ buttons: p.buttons.map((b, i) => (i === 8 || i === 9 || (BARE && i === 1 && core().g.scene.name !== "picks") ? BLANK.buttons[0] : b)), axes: [...p.axes] }]; }
+function pollPad(dt) {
+  const p = pads()[0]; pad.go = pad.turn = pad.boost = pad.jet = 0; if (!p) return; if (!started) msg.innerHTML = "<kbd>X</kbd> &nbsp;lights"; // (a gamepad in hand)
+  const b = p.buttons.map((x) => x.pressed), hit = (i) => b[i] && !pad.was[i], dz = (v) => (Math.abs(v || 0) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85), any = b.some((x, i) => x && !pad.was[i]); if (any || p.axes.some((a) => Math.abs(a) > 0.5)) usePad = true;
+  if (!b.some(Boolean)) pad.wait = false;
+  if (!started) { if (hit(2)) { pad.wait = true; start(); } } else if (hit(9)) { if (playing) leave(); else if (at && at.front && !rover.under) { pad.wait = true; play(); } }
+  else if (!playing && !pad.wait) {
+    const v = (i) => (p.buttons[i] ? p.buttons[i].value : 0), tr = v(7) - v(6), sx = dz(p.axes[0]); pad.go = Math.abs(tr) > 0.05 ? tr : b[12] ? 1 : b[13] ? -1 : 0; pad.turn = b[14] ? -1 : b[15] ? 1 : sx * Math.abs(sx) ** 0.4; pad.boost = b[5] ? 1 : 0; pad.jet = b[0] ? 1 : 0;
+    if (hit(3)) { inside = !inside; look.x = look.y = 0; } if (hit(2)) lights = !lights;
+  }
+  if (started && !pad.wait) { const lx = dz(p.axes[2]), ly = dz(p.axes[3]); if (lx || ly) { look.x += lx * 2.4 * dt; look.y = Math.max(-1.1, Math.min(1.1, look.y + ly * 1.6 * dt)); look.t = 0; } }
+  pad.was = b;
+}
+const wake = () => { if (!started) return; if (audio && audio.ctx.state === "suspended") audio.ctx.resume(); for (const o of (gw().__wall || { outs: [] }).outs) if (o.ctx.state === "suspended") o.ctx.resume(); };
+addEventListener("keydown", wake, true); addEventListener("pointerdown", wake, true); // (browsers keep the sound off until a key or click: a gamepad doesn't count)
+function start() { if (started) return; started = true; cover.classList.add("gone"); lights = true; litAt = performance.now(); grab(); $("controls").classList.toggle("gp", usePad); setTimeout(() => $("controls").classList.add("on"), 3000); setTimeout(() => $("controls").classList.remove("on"), 13000); audio = makeAudio(); canvas.focus(); for (const o of (gw().__wall || { outs: [] }).outs) o.ctx.resume(); }
+msg.addEventListener("click", start); if (q.has("rock")) start();
+
+// ---- wheel tracks: a map of the 128 m round the rover that rolls along with it, wiped ahead as it goes
+const tp = (v) => Math.floor(mod(v, 128) / 128 * TN); let wiped = [tp(rover.x + 64), tp(rover.z + 64)], odo = 0, fresh = false, caveFresh = false;
+function tracks() {
+  const n = [tp(rover.x + 64), tp(rover.z + 64)];
+  for (let a = 0; a < 2; a++) { let d = mod(n[a] - wiped[a] + TN / 2, TN) - TN / 2; const s = Math.sign(d); for (; d; d -= s) { const c = mod(wiped[a] + (s > 0 ? 1 : 0), TN); for (let i = 0; i < TN; i++) track[a ? c * TN + i : i * TN + c] = 0; wiped[a] = mod(wiped[a] + s, TN); } }
+  if (!rover.grounded || Math.hypot(rover.vx, rover.vz) < 0.15) return;
+  odo += 1; const c = Math.cos(rover.yaw), s = Math.sin(rover.yaw);
+  if (rover.under) { // (the cave has its own map, kept for good: your tracks are your thread)
+    const ch = rover.y - data.my < MID ? 1 : 0; for (const side of [-0.86, 0.86]) for (const w of [-0.1, 0.1]) { const x = Math.floor((near(rover.x - MOUTH.x) - c * 1.1 - s * (side + w) + 246) * 4), z = Math.floor((near(rover.z - MOUTH.z) - s * 1.1 + c * (side + w) + 128) * 4); if (x >= 0 && z >= 0 && x < TN && z < TN) caveTrack[(z * TN + x) * 2 + ch] = 220; } caveFresh = true; return;
+  }
+  for (const side of [-0.86, 0.86]) for (const f of [-1.1, -0.95]) for (const w of [-0.09, 0.03, 0.1]) { const x = tp(rover.x + c * f - s * (side + w)), z = tp(rover.z + s * f + c * (side + w)), o = z * TN + x; track[o] = Math.max(track[o], 200 + (odo % 3) * 25); }
+  fresh = true;
+}
+
+// ---- the camera: from the mast, or following behind. Playing the wall never moves it: you play from where you sit (the author). `glide` only brightens the paint a little
+let chase = null, glide = 0, at = null, bob = 0; const V = () => new THREE.Vector3(), eye = V(), aim = V(), m4 = new THREE.Matrix4(), roll = V();
+function view(dt) {
+  if (!look.drag && Math.hypot(rover.vx, rover.vz) > 2) { look.t += dt; if (look.t > 1.2) { look.x *= Math.exp(-dt * 1.6); look.y *= Math.exp(-dt * 1.6); } }
+  const B = rover.basis(m4).elements;
+  if (inside) { const ph = -look.y * 0.8, yw = look.x, f = V().set(Math.cos(ph) * Math.cos(yw), Math.sin(ph) - 0.015, Math.cos(ph) * Math.sin(yw)).applyMatrix4(m4); bob += (rover.y - bob) * Math.min(1, dt * 14); if (Math.abs(bob - rover.y) > 0.3) bob = rover.y + Math.sign(bob - rover.y) * 0.3;
+    eye.set(rover.x + B[4] * 1.75 - B[0] * 0.15, bob + B[5] * 1.75 - B[1] * 0.15, rover.z + B[6] * 1.75 - B[2] * 0.15); aim.copy(eye).add(f); roll.set(B[4], B[5] + 0.6, B[6]).normalize(); chase = null;
+  } else {
+    const a = rover.yaw + look.x, D = 7.2 * zoom, e = 0.24 + look.y; if (!chase) chase = { a, y: rover.y }; chase.a += (mod(a - chase.a + Math.PI, 2 * Math.PI) - Math.PI) * Math.min(1, dt * (look.drag ? 20 : 3)); chase.y += (rover.y - chase.y) * Math.min(1, dt * 7);
+    eye.set(rover.x - Math.cos(chase.a) * Math.cos(e) * D, chase.y + 1.0 + Math.sin(e) * D, rover.z - Math.sin(chase.a) * Math.cos(e) * D); if (rover.under) { const o = [rover.x, rover.y + 1.5, rover.z], d = [eye.x - o[0], eye.y - o[1], eye.z - o[2]], l = Math.hypot(...d); let t = 0.3; while (t < l) { const h = -cave.sd(o[0] + d[0] / l * t, o[1] + d[1] / l * t, o[2] + d[2] / l * t) - 0.35; if (h < 0.03) break; t += h; } t = Math.min(t, l) / l; eye.set(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t); } // (the camera stays out of the rock)
+    else if (cave.sd(eye.x, eye.y, eye.z) > -0.3) eye.y = Math.max(eye.y, ground.height(eye.x, eye.z) + 0.6); aim.set(rover.x, chase.y + 1.5, rover.z); roll.set(0, 1, 0);
+  }
+  glide += ((playing ? 1 : 0) - glide) * Math.min(1, dt * 2.2); if (Math.abs(glide - (playing ? 1 : 0)) < 0.0005) glide = playing ? 1 : 0;
+  camera.up.copy(roll);
+  cam.copy(eye); camera.position.set(0, 0, 0); camera.lookAt(aim.sub(eye)); camera.updateMatrixWorld();
+}
+
+const jetGeo = new THREE.BufferGeometry(), PN = 400, pp = new Float32Array(PN * 3), pa = new Float32Array(PN), ps = Array.from({ length: PN }, () => ({ t: 0 })); jetGeo.setAttribute("position", new THREE.BufferAttribute(pp, 3)); jetGeo.setAttribute("a", new THREE.BufferAttribute(pa, 1));
+const puffs = new THREE.Points(jetGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: shared, vertexShader: `attribute float a; out float vA; uniform float uPx; void main() { vA = a; vec4 p = viewMatrix * vec4(position, 1.0); gl_PointSize = min((30.0 + 130.0 * (1.0 - a)) * uPx / max(-p.z, 0.6) , 90.0); gl_Position = projectionMatrix * p; }`, fragmentShader: `precision highp float; in float vA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.5, 0.54, 0.6), max(1.0 - r, 0.0) * vA * vA * 0.28); }` })); puffs.frustumCulled = false; scene.add(puffs);
+let pi = 0; function frost(dt) { // frost kicked up by the wheels and blown by the jets: it falls as slowly as everything here
+  const v = Math.hypot(rover.vx, rover.vz), n = rover.thrust ? 3 : rover.grounded && (v > 5 || rover.slip > 2) ? (Math.random() < v / 16 ? 2 : 0) : 0, B = rover.basis(m4).elements;
+  for (let i = 0; i < n; i++) { const f = rover.thrust ? (Math.random() - 0.5) * 1.6 : -1.2, r = (Math.random() < 0.5 ? -1 : 1) * (rover.thrust ? 0.4 : 0.86), p = ps[pi++ % PN]; Object.assign(p, { t: 1, x: rover.x + B[0] * f + B[8] * r, y: rover.y + (rover.thrust ? 0.5 : 0.15), z: rover.z + B[2] * f + B[10] * r, vx: rover.vx * 0.5 + (Math.random() - 0.5) * 1.6, vy: rover.thrust ? rover.vy - 5 : 0.5 + Math.random() * 0.9, vz: rover.vz * 0.5 + (Math.random() - 0.5) * 1.6 }); }
+  ps.forEach((p, i) => { if (p.t > 0) { p.t -= dt * 0.55; p.vy -= 1.2 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; } pa[i] = Math.max(0, p.t); pp[i * 3] = near(p.x - cam.x) || 0; pp[i * 3 + 1] = (p.y - cam.y) || 0; pp[i * 3 + 2] = near(p.z - cam.z) || 0; });
+  jetGeo.attributes.position.needsUpdate = jetGeo.attributes.a.needsUpdate = true;
+}
+
+let prev = performance.now(), acc = 0, slow = 0, n = 0; const DT = 1 / 120;
+function tick(now) {
+  requestAnimationFrame(tick); const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; n++;
+  pollPad(dt);
+  lamp = lights ? smooth(0, 1.8, (now - litAt) / 1000) : 0; // (the first time they come up slowly from nothing; a sputter first read as a glitch)
+  const on = (...k) => k.some((c) => keys.has(c)) ? 1 : 0, k = { go: on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown"), turn: on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), boost: on("ShiftLeft", "ShiftRight"), jet: on("Space") }; k.go = k.go || pad.go; k.turn = k.turn || pad.turn; k.boost = k.boost || pad.boost; k.jet = k.jet || pad.jet;
+  acc += dt; while (acc >= DT) { acc -= DT; const j = rover.step(DT, started && !playing ? k : { go: 0, turn: 0, boost: 0, jet: 0 }); if (playing && rover.grounded) { rover.vx *= 0.98; rover.vz *= 0.98; } bob += 0 * j[0]; tracks(); }
+  view(dt); rover.pose(cam); frost(dt); at = wall();
+  terrain.userData.place(cam.x, cam.z); shared.uRover.value.set(rover.x, rover.z); shared.uRoverInv.value.copy(rover.mesh.matrix).invert();
+  const e = rover.mesh.matrix.elements; shared.uLampP.value.set(e[12] + e[0] * 1.05 + e[4] * 0.9, e[13] + e[1] * 1.05 + e[5] * 0.9, e[14] + e[2] * 1.05 + e[6] * 0.9, lamp); shared.uLampD.value.set(e[0] - e[4] * 0.06, e[1] - e[5] * 0.06, e[2] - e[6] * 0.06); rover.lampMat.color.setRGB(...[6, 5, 3.4].map((v) => v * lamp + 0.05));
+  rover.mesh.visible = !inside; const lit = smooth(0.4, -0.4, ground.shade(rover.x, rover.z, rover.y + 1 - ground.macro(rover.x, rover.z))); sun.intensity = 3.4 * lit; fill.intensity = 1.1;
+  const mx = near(rover.x - MOUTH.x), open = rover.under ? smooth(-100, 0, mx) : 1; if (rover.under) { sun.intensity = 3.4 * smooth(-26, -8, mx); fill.intensity = 0.3 + 0.8 * open * open; } else if (!out && mx > 6) out = true;
+  shared.uMouthRel.value.set(near(MOUTH.x - cam.x), data.my - cam.y, near(MOUTH.z - cam.z)); caveMesh.visible = Math.hypot(near(MOUTH.x - cam.x), near(MOUTH.z - cam.z)) < 900; terrain.visible = butte.visible = trail.mesh.visible = !(rover.under && rover.y < data.my - 12);
+  if (trail.frame(now / 1000, cam, rover) && audio) audio.eat();
+  const bc = Math.cos(BUTTE.ang), bs = Math.sin(BUTTE.ang); butte.matrixAutoUpdate = false; butte.matrix.set(-bs, 0, bc, near(BUTTE.x - cam.x), 0, 1, 0, data.padH - cam.y, bc, 0, bs, near(BUTTE.z - cam.z), 0, 0, 0, 1); butte.matrixWorldNeedsUpdate = true;
+  shared.uGlow.value = glide; if (fresh && !(n % 3)) { trackTex.needsUpdate = true; fresh = false; } if (caveFresh && !(n % 4)) { caveTrackTex.needsUpdate = true; caveFresh = false; }
+  if (hintT > 0 && (hintT -= dt) <= 0) say("", 0);
+  if (started && !playing && at && !rover.under) { if (at.front && !told) { told = true; say(`<kbd>${usePad ? "Start" : "Enter"}</kbd> play`, 8); } else if (!at.front && told) { told = false; say("", 0); } } else if (playing) told = false;
+  if (audio) audio.frame(rover, open); last.uniforms.uT.value = now / 1000; comp.render(dt);
+  // a slower computer gets a softer picture rather than a jerky one
+  if (started && real < 0.2) { slow += ((real > 0.024 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && scale > 0.6 && !q.has("full")) { scale *= 0.82; slow = 0; size(); } }
+}
+msg.innerHTML = "<kbd>L</kbd> &nbsp;lights"; cover.classList.add("ready"); requestAnimationFrame(tick);
+window.__pluto = { toScreen(u, v) { const p = new THREE.Vector3((0.5 - u) * BUTTE.artW, BUTTE.artY + (0.5 - v) * BUTTE.artH, 1.2).applyMatrix4(butte.matrix).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, rover, ground, cave, trail, play, leave, start, cam, keys, look, renderer, data, set: (o) => { if ("inside" in o) inside = o.inside; if ("lights" in o) lights = o.lights; }, state: () => ({ playing, at, glide, scale }) };
+void L;
