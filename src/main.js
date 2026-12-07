@@ -871,7 +871,7 @@
       if (e.pointerType !== "mouse" || e.button !== 0 || dioOn() !== "pluto" || !dio || !dio.toPhoto || !/^https?:$/.test(location.protocol)) return;
       if (dialogOpen() || EL.active() || elNaming || g.scene.name === "nameEntry" || g.scene.name === "game" && !g.attract) return;
       const b = bezelCanvas.getBoundingClientRect(), [x, y] = dio.toPhoto((e.clientX - b.left) * dio.W / b.width, (e.clientY - b.top) * dio.H / b.height);
-      if (Math.hypot(x - CHARON.x, y - CHARON.y) < CHARON.r) { e.preventDefault(); location.href = "/pluto/"; }
+      if (Math.hypot(x - CHARON.x, y - CHARON.y) < CHARON.r) { e.preventDefault(); try { sessionStorage.setItem("booze-elroy-charon", "1"); } catch { /* ignore */ } location.href = "/pluto/"; } // (the ticket in: without it, pluto/index.html sends you back here)
     });
     const oySnd = audio.makeSound("oy");
     canvas.addEventListener("pointerdown", (e) => {

@@ -1,5 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pluto</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><script>
+// the only way in is Charon (the owner, 2026-12-07): clicking it leaves a ticket, good for one trip; the address alone goes to Booze Elroy. A refresh, or the browser's back / forward, keeps you here. Not on the dev server (no /pluto there)
+if (location.pathname.startsWith("/pluto")) { let ok = true; try { const s = sessionStorage, nav = performance.getEntriesByType("navigation")[0]; ok = !!s.getItem("booze-elroy-charon") || (!!s.getItem("booze-elroy-landed") && !!nav && nav.type !== "navigate"); s.removeItem("booze-elroy-charon"); if (ok) s.setItem("booze-elroy-landed", "1"); } catch { /* no storage, no tickets: let them in */ } if (!ok) { stop(); location.replace("/"); } }
+</script><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pluto</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.7 ui-sans-serif,system-ui,sans-serif;color:#b9c4d0}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}

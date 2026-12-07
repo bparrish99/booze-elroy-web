@@ -162,8 +162,9 @@ export function makeMaze(core, screen) {
     scene, me, on: false,
     start() { // a new game: standard Pac-Man, whatever the rock was set to
       const c = core(), g = c.g; c.setScene("attract", true); Object.assign(g.config, g.defaultConfig, { background: "none", crtEffect: false, volume: g.config.volume }); c.applyVolume();
-      g.autoplay = g.attract = false; c.setScene("game"); g.sounds.coindrop.play(); st.rel = st.spot = null; st.held = false; me.x = null; for (const o of ghosts) o.x = null; this.on = true;
+      g.autoplay = g.attract = false; c.setScene("game"); g.sounds.coindrop.play(); this.fresh(); this.on = true;
     },
+    fresh() { st.rel = st.spot = null; st.held = false; me.x = null; for (const o of ghosts) o.x = null; }, // (nothing asked for, everyone straight to their places)
     // which way: -1 left, 1 right, 2 back the way you came, 0 straight on (forgets a turn asked for). Held, it counts at every junction; a tap
     // is remembered half a second, no longer (kept until he could take it, it turned him when you'd forgotten it, even in the next life)
     steer(rel) { if (core().g.paused) return; st.rel = rel || null; st.held = true; st.used = false; },
