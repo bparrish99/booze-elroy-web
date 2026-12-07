@@ -46,8 +46,11 @@ export class Rover {
     // the cave's walls and roof
     if (this.under) for (const up of [1.2, 1.8]) { const d = this.cave.sd(this.x, this.y + up, this.z) + (up > 1.5 ? 0.4 : 0.85); if (d > 0) { const n = this.cave.grad(this.x, this.y + up, this.z); if (n[1] < -0.6) continue; const into = this.vx * n[0] + this.vy * Math.max(0, n[1]) + this.vz * n[2], m = Math.min(d, 0.3); this.x -= n[0] * m; this.z -= n[2] * m; this.y -= Math.max(0, n[1]) * m; if (into > 0) { this.vx -= n[0] * into * 1.2; this.vy -= Math.max(0, n[1]) * into * 1.2; this.vz -= n[2] * into * 1.2; if (into > 1.5) this.hit = Math.min(1, into / 10); } } }
     // the butte is solid
-    const b = toButte(this.x, this.z), d = butteDist(b.u, b.v) - 4.5;
-    if (d < 0 && this.y < this.padH + butteTop(b.u, b.v) - 2) {
+    const b = toButte(this.x, this.z), d = butteDist(b.u, b.v) - 4.5, din = b.v + BUTTE.depth;
+    if (din > -5 && din < 14 && Math.abs(b.u) < 2.7 && this.y < this.padH + 10) { // (but for the little cave at its back: straight in, and no wider)
+      const bc = Math.cos(BUTTE.ang), bs = Math.sin(BUTTE.ang), side = din > -1.5 ? Math.sign(b.u) * Math.max(0, Math.abs(b.u) - 1.7) : 0, deep = Math.max(0, din - 12); this.x += bs * side - bc * deep; this.z -= bc * side + bs * deep;
+      if (side) { const vu = -this.vx * bs + this.vz * bc; if (vu * side > 0) { this.vx += bs * vu; this.vz -= bc * vu; } } if (deep) this.vx = this.vz = 0;
+    } else if (d < 0 && this.y < this.padH + butteTop(b.u, b.v) - 2) {
       const e = 0.2, nu = (butteDist(b.u + e, b.v) - butteDist(b.u - e, b.v)) / (2 * e), nv = (butteDist(b.u, b.v + e) - butteDist(b.u, b.v - e)) / (2 * e), bc = Math.cos(BUTTE.ang), bs = Math.sin(BUTTE.ang);
       const ox = -bs * nu + bc * nv, oz = bc * nu + bs * nv, into = -(this.vx * ox + this.vz * oz); this.x -= ox * d; this.z -= oz * d;
       if (into > 0) { this.vx += ox * into * 1.3; this.vz += oz * into * 1.3; if (into > 1.5) this.hit = Math.min(1, into / 10); }

@@ -12,28 +12,33 @@ import { makeCave, caveTexture } from "./cavemesh.js";
 import { makeTrail } from "./trail.js";
 import { Rover } from "./rover.js";
 import { makeAudio } from "./audio.js";
+import { makeMaze, makeDoor } from "./maze.js";
+import { COMMON } from "./glsl.js";
 
 const $ = (id) => document.getElementById(id), canvas = $("view"), cover = $("cover"), msg = $("msg"), frame = $("game"), q = new URLSearchParams(location.search); if (q.has("rock")) q.set("wall", q.get("rock") || 80); // (?rock: straight to the rock, no intro: the owner's shortcut)
 const made = new Promise((ok) => { const w = new Worker(new URL("./gen.worker.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { if (e.data.done) { ok(e.data.done); w.terminate(); }  }; w.postMessage(+q.get("cave") || anyCave()); w.onerror = (e) => { msg.textContent = "something broke: " + e.message; }; });
-const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance" }); renderer.toneMapping = THREE.NoToneMapping;
+const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance" }); renderer.toneMapping = THREE.NoToneMapping; renderer.localClippingEnabled = true;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.08, 14000);
 const data = await made, ground = new Ground(data), cave = new Cave(data.cave, data.my), rover = new Rover(ground, data.padH, cave);
 let out = q.has("surface") || q.has("wall"); // (been up to the surface yet?)
 function home() { if (out) rover.reset(MOUTH.x + 8, MOUTH.z, 0); else rover.reset(MOUTH.x + cave.start[0], MOUTH.z + cave.start[2], cave.yaw, data.my + cave.start[1]); }
 home();
-if (q.has("wall")) { const d = +q.get("wall") || 130; rover.reset(BUTTE.x + Math.cos(BUTTE.ang) * d, BUTTE.z + Math.sin(BUTTE.ang) * d, BUTTE.ang + Math.PI); } // (?wall: start in front of it)
+if (q.has("wall")) { const d = +q.get("wall") || 130; rover.reset(BUTTE.x + Math.cos(BUTTE.ang) * d, BUTTE.z + Math.sin(BUTTE.ang) * d, BUTTE.ang + Math.PI); }
+function behind(m) { const d = -BUTTE.depth - m; rover.reset(BUTTE.x + Math.cos(BUTTE.ang) * d, BUTTE.z + Math.sin(BUTTE.ang) * d, BUTTE.ang); } // behind the rock, looking at the little cave
+if (q.has("back") || q.has("maze")) { out = true; behind(+q.get("back") || 45); } // (?back: there; ?maze: straight into the maze) // (?wall: start in front of it)
 
 // ---- what's drawn
 const TN = 1024, track = new Uint8Array(TN * TN), trackTex = new THREE.DataTexture(track, TN, TN, THREE.RedFormat, THREE.UnsignedByteType); trackTex.wrapS = trackTex.wrapT = THREE.RepeatWrapping; trackTex.magFilter = THREE.LinearFilter; trackTex.minFilter = THREE.LinearMipmapLinearFilter; trackTex.generateMipmaps = true; trackTex.anisotropy = 8; trackTex.needsUpdate = true;
 const cam = new THREE.Vector3(), shared = { ...makeTextures(data), uCam: { value: cam }, uLampP: { value: new THREE.Vector4() }, uLampD: { value: new THREE.Vector3(1, 0, 0) }, uRoverInv: { value: new THREE.Matrix4() }, uRover: { value: new THREE.Vector2() }, uTrack: { value: trackTex }, uGlow: { value: 0 }, uPx: { value: 1 }, uMouth: { value: new THREE.Vector3(MOUTH.x, data.my, MOUTH.z) }, uMouthRel: { value: new THREE.Vector3() }, uCave: { value: caveTexture(data.cave.f) }, uCaveTrack: { value: null } };
 const caveTrack = new Uint8Array(TN * TN * 4), caveTrackTex = new THREE.DataTexture(caveTrack, TN, TN, THREE.RGBAFormat, THREE.UnsignedByteType); caveTrackTex.magFilter = THREE.LinearFilter; caveTrackTex.minFilter = THREE.LinearMipmapLinearFilter; caveTrackTex.generateMipmaps = true; caveTrackTex.anisotropy = 8; caveTrackTex.needsUpdate = true; shared.uCaveTrack.value = caveTrackTex;
-const terrain = makeTerrain(shared, 256), butte = makeButte(shared, data.padH); const caveMesh = makeCave(shared, data.walls), trail = makeTrail(shared, ground); scene.add(makeSky(shared), terrain, butte, caveMesh, trail.mesh, rover.mesh);
+const terrain = makeTerrain(shared, 256), butte = makeButte(shared, data.padH); butte.add(makeDoor(shared, COMMON, BUTTE.depth)); const caveMesh = makeCave(shared, data.walls), trail = makeTrail(shared, ground); scene.add(makeSky(shared), terrain, butte, caveMesh, trail.mesh, rover.mesh);
 const sun = new THREE.DirectionalLight(0xfff4e2, 5), fill = new THREE.HemisphereLight(0x52657f, 0x3c3e40, 0.3); sun.position.set(Math.cos(SUN_ELEV), Math.sin(SUN_ELEV), 0).multiplyScalar(100); scene.add(sun, fill);
-const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.addPass(new RenderPass(scene, camera));
+const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), pass = new RenderPass(scene, camera); comp.addPass(pass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.32, 0.75, 1.0); comp.addPass(bloom);
+const hp = bloom.materialHighPassFilter, cap = bloom.highPassUniforms.uCap = { value: 60000 }; hp.uniforms.uCap = cap; hp.fragmentShader = "uniform float uCap;\n" + hp.fragmentShader.replace("vec4 texel = texture2D( tDiffuse, vUv );", "vec4 texel = texture2D( tDiffuse, vUv ); if (!(texel.r + texel.g + texel.b >= 0.0)) texel = vec4(0.0, 0.0, 0.0, 1.0); texel.rgb = min(texel.rgb, vec3(uCap));"); // (one bad pixel, spread by the glow, flashed the whole screen)
 const last = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: { value: 0 } }, vertexShader: `varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uT; varying vec2 v; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-  void main() { vec3 c = texture2D(tDiffuse, v).rgb * 1.5; c *= 1.0 - 0.35 * dot(v - 0.5, v - 0.5) * 1.6; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); c += (h(gl_FragCoord.xy + fract(uT) * 917.0) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }` }); comp.addPass(last);
+  void main() { vec3 c = texture2D(tDiffuse, v).rgb * 1.5; if (!(c.r + c.g + c.b >= 0.0)) c = vec3(0.0); c *= 1.0 - 0.35 * dot(v - 0.5, v - 0.5) * 1.6; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); c += (h(gl_FragCoord.xy + fract(uT) * 917.0) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }` }); comp.addPass(last);
 let scale = Math.min(devicePixelRatio, 1.5);
 function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(scale); renderer.setSize(w, h, false); comp.setPixelRatio(scale); comp.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); shared.uPx.value = Math.max(1, h * scale / 1080); }
 addEventListener("resize", size); size();
@@ -76,7 +81,7 @@ let pressed = null, moved = 0, told = false;
 const keys = new Set(), look = { x: 0, y: 0, drag: false, t: 0 }; let inside = !q.has("outside"), lights = false, brake = false, lamp = 0, litAt = 0, started = false, zoom = 1, hintT = 0, audio = null;
 function say(html, sec) { if (html) $("hint").innerHTML = html; $("hint").classList.toggle("on", !!html); hintT = sec; }
 addEventListener("keydown", (e) => {
-  usePad = false; if (!started) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Control|Alt|Meta|Shift|OS)/.test(e.code)) return; if (e.code === "KeyF" && !e.repeat) full(); if (e.code === "KeyL") start(); return; } if (playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  usePad = false; if (!started) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Control|Alt|Meta|Shift|OS)/.test(e.code)) return; if (e.code === "KeyF" && !e.repeat) full(); if (e.code === "KeyL") start(); return; } if (playing || e.ctrlKey || e.metaKey || e.altKey) return; if (maze && maze.on) { mazeKey(e); return; }
   if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (e.repeat) return;
   if (e.code === "KeyC") { inside = !inside; look.x = look.y = 0; } if (e.code === "KeyF") full(); if (e.code === "KeyL") lights = !lights; if (e.code === "KeyB") brake = !brake; if (/^(KeyW|KeyS|ArrowUp|ArrowDown)$/.test(e.code)) brake = false; // (driving off lets it go)
   if (e.code === "KeyR") { brake = false; home(); chase = null; } if (e.code === "Enter" && at && at.front) { e.preventDefault(); play(); }
@@ -90,12 +95,13 @@ canvas.addEventListener("pointerup", (e) => { if (playing && pressed && !look.dr
 // a gamepad: driving, and handed on to the game while you play (except Start, which is how you leave it)
 let usePad = false; const pad = { was: [], go: 0, turn: 0, boost: 0, jet: 0, wait: false }, BLANK = { buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
 const pads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.buttons.length > 9);
-function gamePads() { const p = pads()[0]; if (!playing || !p) return [BLANK]; if (pad.wait) return [BLANK]; return [{ buttons: p.buttons.map((b, i) => (i === 8 || i === 9 || (BARE && i === 1 && core().g.scene.name !== "picks") ? BLANK.buttons[0] : b)), axes: [...p.axes] }]; }
+function gamePads() { if (maze && maze.on) { const want = maze.want(); return [{ buttons: BLANK.buttons.map((b, i) => (want !== null && i === [15, 13, 14, 12][want] ? { pressed: true, value: 1 } : b)), axes: BLANK.axes }]; } const p = pads()[0]; if (!playing || !p) return [BLANK]; if (pad.wait) return [BLANK]; return [{ buttons: p.buttons.map((b, i) => (i === 8 || i === 9 || (BARE && i === 1 && core().g.scene.name !== "picks") ? BLANK.buttons[0] : b)), axes: [...p.axes] }]; }
 function pollPad(dt) {
   const p = pads()[0]; pad.go = pad.turn = pad.boost = pad.jet = 0; if (!p) return; if (!started) msg.innerHTML = "<kbd>X</kbd> &nbsp;lights"; // (a gamepad in hand)
   const b = p.buttons.map((x) => x.pressed), hit = (i) => b[i] && !pad.was[i], dz = (v) => (Math.abs(v || 0) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85), any = b.some((x, i) => x && !pad.was[i]); if (any || p.axes.some((a) => Math.abs(a) > 0.5)) usePad = true;
   if (!b.some(Boolean)) pad.wait = false;
-  if (!started) { if (hit(2)) { pad.wait = true; start(); } } else if (hit(9)) { if (playing) leave(); else if (at && at.front && !rover.under) { pad.wait = true; play(); } }
+  if (!started) { if (hit(2)) { pad.wait = true; start(); } } else if (hit(9)) { if (maze && maze.on) outOfMaze(); else if (playing) leave(); else if (at && at.front && !rover.under) { pad.wait = true; play(); } }
+  else if (maze && maze.on) { const sx = p.axes[0] || 0, sy = p.axes[1] || 0, d = b[14] || sx < -0.5 ? -1 : b[15] || sx > 0.5 ? 1 : b[13] || sy > 0.6 ? 2 : b[12] || sy < -0.6 ? 0 : null; if (d !== pad.steer) { if (d !== null) maze.steer(d); else if (pad.steer !== undefined) maze.release(); } pad.steer = d; if (hit(3)) { inside = !inside; look.x = look.y = 0; } }
   else if (!playing && !pad.wait) {
     const v = (i) => (p.buttons[i] ? p.buttons[i].value : 0), tr = v(7) - v(6), sx = dz(p.axes[0]); pad.go = Math.abs(tr) > 0.05 ? tr : b[12] ? 1 : b[13] ? -1 : 0; pad.turn = b[14] ? -1 : b[15] ? 1 : sx * Math.abs(sx) ** 0.4; pad.boost = b[5] ? 1 : 0; pad.jet = b[0] ? 1 : 0;
     if (hit(3)) { inside = !inside; look.x = look.y = 0; } if (hit(2)) lights = !lights; if (hit(1)) brake = !brake; if (pad.go && !pad.went) brake = false; pad.went = !!pad.go;
@@ -106,7 +112,35 @@ function pollPad(dt) {
 const wake = () => { if (!started) return; if (audio && audio.ctx.state === "suspended") audio.ctx.resume(); for (const o of (gw().__wall || { outs: [] }).outs) if (o.ctx.state === "suspended") o.ctx.resume(); };
 addEventListener("keydown", wake, true); addEventListener("pointerdown", wake, true); // (browsers keep the sound off until a key or click: a gamepad doesn't count)
 function start() { if (started) return; started = true; cover.classList.add("gone"); lights = true; litAt = performance.now(); grab(); $("controls").classList.toggle("gp", usePad); setTimeout(() => $("controls").classList.add("on"), 3000); setTimeout(() => $("controls").classList.remove("on"), 13000); audio = makeAudio(); canvas.focus(); for (const o of (gw().__wall || { outs: [] }).outs) o.ctx.resume(); }
-msg.addEventListener("click", start); if (q.has("rock")) start();
+msg.addEventListener("click", start); if (q.has("rock") || q.has("back") || q.has("maze")) start();
+
+// ---- inside the rock (maze.js): a small cave at its back, and in there the game itself, all round you, the rover in Pac-Man's place
+let maze = null, warping = 0, askMaze = q.has("maze"); const port = $("port"), arc = $("arc"), ax = arc.getContext("2d", { willReadFrequently: true }), warp = $("warp");
+const FADE = 320; function swap(fn) { if (warping) return; warping = 1; warp.style.transition = `opacity ${FADE}ms`; warp.style.opacity = 1; setTimeout(() => { fn(); chase = null; look.x = look.y = 0; warp.style.opacity = 0; setTimeout(() => { warping = 0; warp.style.transition = "none"; }, FADE); }, FADE + 40); }
+function intoMaze() { swap(() => { if (!maze) maze = makeMaze(core, gw().__R.screen); heldGame = false; keys.clear(); brake = false; maze.scene.add(rover.mesh); pass.scene = maze.scene; bloom.strength = 0.55; bloom.threshold = 0.8; cap.value = 4; gw().__wall.inside(true); gw().__wall.set(0.3, 5000, 0); maze.start(); arc.classList.add("on"); $("controls").classList.remove("on");
+  say(usePad ? "<kbd>&#9664;</kbd><kbd>&#9654;</kbd> turn &emsp; <kbd>&#9660;</kbd> turn around &emsp; <kbd>Y</kbd> inside / outside &emsp; <kbd>Start</kbd> leave" : "<kbd>A</kbd><kbd>D</kbd> turn &emsp; <kbd>S</kbd> turn around &emsp; <kbd>C</kbd> inside / outside &emsp; wheel zoom &emsp; <kbd>P</kbd> pause &emsp; <kbd>Tab</kbd> leave", 9); }); }
+function outOfMaze() { swap(() => { maze.on = false; port.style.opacity = 0; scene.add(rover.mesh); pass.scene = scene; bloom.strength = 0.32; bloom.threshold = 1; cap.value = 60000; gw().__wall.inside(false); gw().__wall.set(0, 400, 0); selfPlay(); arc.classList.remove("on"); keys.clear(); brake = false; behind(17); say("", 0); }); } // (back outside, facing it: drive in again for another)
+const STEER = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1, KeyS: 2, ArrowDown: 2, KeyW: 0, ArrowUp: 0 }; let steering = [];
+addEventListener("keyup", (e) => { if (!steering.includes(e.code)) return; const was = steering.at(-1) === e.code; steering = steering.filter((c) => c !== e.code); if (!maze || !maze.on || !was) return; const d = STEER[steering.at(-1)]; if (d === 1 || d === -1) maze.steer(d); else maze.release(); }); // (the last one pressed counts; let go of it and one still held does)
+addEventListener("blur", () => { if (steering.length && maze) maze.release(); steering = []; });
+function mazeKey(e) {
+  if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; const d = STEER[e.code]; if (d !== undefined) { steering.push(e.code); maze.steer(d); }
+  if (e.code === "KeyC") { inside = !inside; look.x = look.y = 0; } if (e.code === "KeyF") full(); if (e.code === "KeyP") core().keypressed("p"); if (e.code === "Tab" || e.code === "Escape") outOfMaze();
+}
+function mazeFrame(dt) {
+  if (maze.over() && !warping) outOfMaze(); // (game over)
+  const me = maze.me; look.t += dt; if (look.t > 0.8 && !look.drag) { look.x *= Math.exp(-dt * 4); if (inside) look.y *= Math.exp(-dt * 4); }
+  maze.frame(dt, rover, camera.position); if (me.snap) { me.snap = false; chase = null; } const g = core().g, gone = me.gone;
+  if (inside) { const yw = me.yaw + look.x, ph = -look.y * 0.8 + gone * 0.5, r = gone * 1.1; camera.position.set(me.x - Math.cos(me.yaw) * 0.15, 1.75 - gone * 1.35, me.z - Math.sin(me.yaw) * 0.15); camera.up.set(-Math.sin(yw) * Math.sin(r), Math.cos(r), Math.cos(yw) * Math.sin(r)); aim.set(Math.cos(ph) * Math.cos(yw), Math.sin(ph) - 0.015, Math.cos(ph) * Math.sin(yw)).add(camera.position); chase = null; }
+  else { const a = me.yaw + look.x, D = 7.2 * zoom, e = Math.min(1.5, Math.max(0.05, 0.36 + look.y)); if (!chase) chase = { a, y: 0 }; chase.a += (mod(a - chase.a + Math.PI, 2 * Math.PI) - Math.PI) * Math.min(1, dt * (look.t < 0.2 ? 20 : 5.5)); camera.position.set(me.x - Math.cos(chase.a) * Math.cos(e) * D, 1 + Math.sin(e) * D, me.z - Math.sin(chase.a) * Math.cos(e) * D); camera.up.set(0, 1, 0); aim.set(me.x, 1.5, me.z); }
+  camera.lookAt(aim); camera.updateMatrixWorld(); rover.mesh.visible = !inside; port.style.opacity = 0.92 * smooth(0, 1, me.port); if (!warping) warp.style.opacity = inside ? smooth(0.55, 1, gone) : 0;
+  // the score, the lives and READY!: cut out of the game's own picture; its films (between boards) whole
+  const s = gw().__R.screen, r = devicePixelRatio || 1, film = maze.film(), k = film ? innerHeight / 288 : Math.max(1, Math.round(innerHeight * r / 360)) / r, w = Math.ceil(innerWidth / k), h = film ? 288 : Math.ceil(innerHeight / k); // (a small picture, in the game's own pixels, blown up by the page)
+  if (arc.width !== w || arc.height !== h || arc.k !== k) { arc.width = w; arc.height = h; arc.k = k; arc.style.width = w * k + "px"; arc.style.height = h * k + "px"; } ax.clearRect(0, 0, w, h);
+  const x = Math.round((w - 224) / 2), cut = (sy, sh, y, sx = 0, sw = 224) => ax.drawImage(s, sx, sy, sw, sh, x + sx, Math.round(y), sw, sh);
+  if (film) cut(0, 288, 0); else { cut(0, 16, 6); cut(272, 16, h - 20); if (g.mode === "playerUp") cut(112, 8, h * 0.3, 72, 80); if (/^(playerUp|ready|gameover)$/.test(g.mode)) cut(160, 8, h * 0.3 + 20, 72, 80); }
+}
+const QUIET = { grounded: false, slip: 0, thrust: 0, hit: 0, speed: 0 };
 
 // ---- wheel tracks: a map of the 128 m round the rover that rolls along with it, wiped ahead as it goes
 const tp = (v) => Math.floor(mod(v, 128) / 128 * TN); let wiped = [tp(rover.x + 64), tp(rover.z + 64)], odo = 0, fresh = false, caveFresh = false;
@@ -151,7 +185,7 @@ let pi = 0; function frost(dt) { // frost kicked up by the wheels and blown by t
 // the HUD: a compass along the top, the way you're looking (the sun is due east). Away while you play the rock
 const cc = $("compass"), cx = cc.getContext("2d"); let cWas = null;
 function compass() {
-  cc.classList.toggle("on", started && !playing); $("brake").classList.toggle("on", started && !playing && brake); if (!started) return;
+  const driving = started && !playing && !(maze && maze.on); cc.classList.toggle("on", driving); $("brake").classList.toggle("on", driving && brake); if (!started) return;
   const h = mod((inside || !chase ? rover.yaw + look.x : chase.a) * 180 / Math.PI + 90, 360), r = devicePixelRatio || 1, k = h.toFixed(1) + r; if (k === cWas) return; cWas = k;
   if (cc.width !== Math.round(280 * r)) { cc.width = Math.round(280 * r); cc.height = Math.round(40 * r); } cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, 280, 40); cx.textAlign = "center"; cx.shadowColor = "#000"; cx.shadowBlur = 4 * r;
   for (let a = Math.ceil((h - 65) / 15) * 15; a < h + 65; a += 15) { const x = 140 + (a - h) * 2.1, d = mod(a, 360), n = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" }[d], big = d % 90 === 0; cx.globalAlpha = 1 - smooth(35, 65, Math.abs(a - h)); cx.fillStyle = big ? "#fff" : "#b9c4d0"; cx.fillRect(x - 0.5, 8, 1, n ? 8 : 5); if (n) { cx.font = `${big ? "600 13" : "11"}px ui-sans-serif,system-ui,sans-serif`; cx.fillText(n, x, 31); } }
@@ -159,12 +193,14 @@ function compass() {
 }
 let prev = performance.now(), acc = 0, slow = 0, n = 0; const DT = 1 / 120;
 function tick(now) {
-  requestAnimationFrame(tick); const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; n++;
+  requestAnimationFrame(tick); const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; n++; if (resize) { resize = false; size(); }
   pollPad(dt);
+  if (maze && maze.on) { mazeFrame(dt); compass(); if (hintT > 0 && (hintT -= dt) <= 0) say("", 0); if (audio) audio.frame(QUIET, -0.19); last.uniforms.uT.value = now / 1000; comp.render(dt); pace(real); return; }
   lamp = lights ? smooth(0, 1.8, (now - litAt) / 1000) : 0; // (the first time they come up slowly from nothing; a sputter first read as a glitch)
   const on = (...k) => k.some((c) => keys.has(c)) ? 1 : 0, k = { go: on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown"), turn: on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), boost: on("ShiftLeft", "ShiftRight"), jet: on("Space") }; k.go = k.go || pad.go; k.turn = k.turn || pad.turn; k.boost = k.boost || pad.boost; k.jet = k.jet || pad.jet; k.brake = brake;
   acc += dt; while (acc >= DT) { acc -= DT; const j = rover.step(DT, started && !playing ? k : { go: 0, turn: 0, boost: 0, jet: 0, brake }); if (playing && rover.grounded) { rover.vx *= 0.98; rover.vz *= 0.98; } bob += 0 * j[0]; tracks(); }
   view(dt); rover.pose(cam); frost(dt); at = wall();
+  if (started && !playing && at && !warping) { const b = toButte(rover.x, rover.z); if (askMaze || (!rover.under && Math.abs(b.u) < 3 && b.v > 7.5 - BUTTE.depth && b.v < 14 - BUTTE.depth && rover.y < data.padH + 10)) { askMaze = false; intoMaze(); } }
   terrain.userData.place(cam.x, cam.z); shared.uRover.value.set(rover.x, rover.z); shared.uRoverInv.value.copy(rover.mesh.matrix).invert();
   const e = rover.mesh.matrix.elements; shared.uLampP.value.set(e[12] + e[0] * 1.05 + e[4] * 0.9, e[13] + e[1] * 1.05 + e[5] * 0.9, e[14] + e[2] * 1.05 + e[6] * 0.9, lamp); shared.uLampD.value.set(e[0] - e[4] * 0.06, e[1] - e[5] * 0.06, e[2] - e[6] * 0.06); rover.lampMat.color.setRGB(...[6, 5, 3.4].map((v) => v * lamp + 0.05));
   rover.mesh.visible = !inside; const lit = smooth(0.4, -0.4, ground.shade(rover.x, rover.z, rover.y + 1 - ground.macro(rover.x, rover.z))); sun.intensity = 3.4 * lit; fill.intensity = 1.1;
@@ -177,9 +213,11 @@ function tick(now) {
   if (hintT > 0 && (hintT -= dt) <= 0) say("", 0);
   if (started && !playing && at && !rover.under) { if (at.front && !told) { told = true; say(`<kbd>${usePad ? "Start" : "Enter"}</kbd> play`, 8); } else if (!at.front && told) { told = false; say("", 0); } } else if (playing) told = false;
   if (audio) audio.frame(rover, open); last.uniforms.uT.value = now / 1000; comp.render(dt);
-  // a slower computer gets a softer picture rather than a jerky one
-  if (started && real < 0.2) { slow += ((real > 0.024 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && scale > 0.6 && !q.has("full")) { scale *= 0.82; slow = 0; size(); } }
+  pace(real);
+}
+let resize = false; function pace(real) { // a slower computer gets a softer picture rather than a jerky one
+  if (started && real < 0.2) { slow += ((real > 0.024 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && scale > 0.6 && !q.has("full")) { scale *= 0.82; slow = 0; resize = true; } }
 }
 msg.innerHTML = "<kbd>L</kbd> &nbsp;lights"; cover.classList.add("ready"); requestAnimationFrame(tick);
-window.__pluto = { toScreen(u, v) { const p = new THREE.Vector3((0.5 - u) * BUTTE.artW, BUTTE.artY + (0.5 - v) * BUTTE.artH, 1.2).applyMatrix4(butte.matrix).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, rover, ground, cave, trail, play, leave, start, cam, keys, look, renderer, data, set: (o) => { if ("inside" in o) inside = o.inside; if ("lights" in o) lights = o.lights; }, state: () => ({ playing, at, glide, scale }) };
+window.__pluto = { get maze() { return maze; }, intoMaze, outOfMaze, toScreen(u, v) { const p = new THREE.Vector3((0.5 - u) * BUTTE.artW, BUTTE.artY + (0.5 - v) * BUTTE.artH, 1.2).applyMatrix4(butte.matrix).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, rover, ground, cave, trail, play, leave, start, cam, keys, look, renderer, data, set: (o) => { if ("inside" in o) inside = o.inside; if ("lights" in o) lights = o.lights; }, state: () => ({ playing, at, glide, scale }) };
 void L;
