@@ -61,7 +61,7 @@ function wall() {
   }
   return { d, front: b.v > 8 && b.v < 400 && Math.abs(b.u) < 40 + b.v * 1.2 };
 }
-function play() { playing = true; brake = true; /* (set for you: no rolling off mid-game) */ keys.clear(); if (heldGame) { if (core().g.paused) core().keypressed("p"); heldGame = false; } else { const g = core().g; g.autoplay = false; g.attract = false; if (BARE) list(); else core().setScene("attract"); } gw().focus(); frame.focus(); say(`<kbd>${usePad ? "Start" : "Tab"}</kbd> back to the rover`, 6); }
+function play() { playing = true; keys.clear(); if (heldGame) { if (core().g.paused) core().keypressed("p"); heldGame = false; } else { const g = core().g; g.autoplay = false; g.attract = false; if (BARE) list(); else core().setScene("attract"); } gw().focus(); frame.focus(); say(`<kbd>${usePad ? "Start" : "Tab"}</kbd> back to the rover`, 6); }
 function leave() { playing = false; if (inGame()) { if (!core().g.paused) core().keypressed("p"); heldGame = true; } else selfPlay(); canvas.focus(); told = false; }
 
 // ---- controls
@@ -198,7 +198,7 @@ function tick(now) {
   if (maze && maze.on) { mazeFrame(dt); compass(); if (hintT > 0 && (hintT -= dt) <= 0) say("", 0); if (audio) audio.frame(QUIET, -0.19); last.uniforms.uT.value = now / 1000; comp.render(dt); pace(real); return; }
   lamp = lights ? smooth(0, 1.8, (now - litAt) / 1000) : 0; // (the first time they come up slowly from nothing; a sputter first read as a glitch)
   const on = (...k) => k.some((c) => keys.has(c)) ? 1 : 0, k = { go: on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown"), turn: on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), boost: on("ShiftLeft", "ShiftRight"), jet: on("Space") }; k.go = k.go || pad.go; k.turn = k.turn || pad.turn; k.boost = k.boost || pad.boost; k.jet = k.jet || pad.jet; k.brake = brake;
-  acc += dt; while (acc >= DT) { acc -= DT; const j = rover.step(DT, started && !playing ? k : { go: 0, turn: 0, boost: 0, jet: 0, brake }); if (playing && rover.grounded) { rover.vx *= 0.98; rover.vz *= 0.98; } bob += 0 * j[0]; tracks(); }
+  acc += dt; while (acc >= DT) { acc -= DT; const j = rover.step(DT, started && !playing ? k : { go: 0, turn: 0, boost: 0, jet: 0, brake }); bob += 0 * j[0]; tracks(); }
   view(dt); rover.pose(cam); frost(dt); at = wall();
   if (started && !playing && at && !warping) { const b = toButte(rover.x, rover.z); if (askMaze || (!rover.under && Math.abs(b.u) < 3 && b.v > 7.5 - BUTTE.depth && b.v < 14 - BUTTE.depth && rover.y < data.padH + 10)) { askMaze = false; intoMaze(); } }
   terrain.userData.place(cam.x, cam.z); shared.uRover.value.set(rover.x, rover.z); shared.uRoverInv.value.copy(rover.mesh.matrix).invert();
