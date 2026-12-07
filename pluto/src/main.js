@@ -147,6 +147,15 @@ let pi = 0; function frost(dt) { // frost kicked up by the wheels and blown by t
   jetGeo.attributes.position.needsUpdate = jetGeo.attributes.a.needsUpdate = true;
 }
 
+// the HUD: a compass along the top, the way you're looking (the sun is due east). Away while you play the rock
+const cc = $("compass"), cx = cc.getContext("2d"); let cWas = null;
+function compass() {
+  cc.classList.toggle("on", started && !playing); if (!started) return;
+  const h = mod((inside || !chase ? rover.yaw + look.x : chase.a) * 180 / Math.PI + 90, 360), r = devicePixelRatio || 1, k = h.toFixed(1) + r; if (k === cWas) return; cWas = k;
+  if (cc.width !== Math.round(280 * r)) { cc.width = Math.round(280 * r); cc.height = Math.round(40 * r); } cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, 280, 40); cx.textAlign = "center"; cx.shadowColor = "#000"; cx.shadowBlur = 4 * r;
+  for (let a = Math.ceil((h - 65) / 15) * 15; a < h + 65; a += 15) { const x = 140 + (a - h) * 2.1, d = mod(a, 360), n = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" }[d], big = d % 90 === 0; cx.globalAlpha = 1 - smooth(35, 65, Math.abs(a - h)); cx.fillStyle = big ? "#fff" : "#b9c4d0"; cx.fillRect(x - 0.5, 8, 1, n ? 8 : 5); if (n) { cx.font = `${big ? "600 13" : "11"}px ui-sans-serif,system-ui,sans-serif`; cx.fillText(n, x, 31); } }
+  cx.globalAlpha = 1; cx.fillStyle = "#3dff6e"; cx.beginPath(); cx.moveTo(136, 0); cx.lineTo(144, 0); cx.lineTo(140, 6); cx.fill();
+}
 let prev = performance.now(), acc = 0, slow = 0, n = 0; const DT = 1 / 120;
 function tick(now) {
   requestAnimationFrame(tick); const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; n++;
@@ -162,7 +171,7 @@ function tick(now) {
   shared.uMouthRel.value.set(near(MOUTH.x - cam.x), data.my - cam.y, near(MOUTH.z - cam.z)); caveMesh.visible = Math.hypot(near(MOUTH.x - cam.x), near(MOUTH.z - cam.z)) < 900; terrain.visible = butte.visible = trail.mesh.visible = !(rover.under && rover.y < data.my - 12);
   if (trail.frame(now / 1000, cam, rover) && audio) audio.eat();
   const bc = Math.cos(BUTTE.ang), bs = Math.sin(BUTTE.ang); butte.matrixAutoUpdate = false; butte.matrix.set(-bs, 0, bc, near(BUTTE.x - cam.x), 0, 1, 0, data.padH - cam.y, bc, 0, bs, near(BUTTE.z - cam.z), 0, 0, 0, 1); butte.matrixWorldNeedsUpdate = true;
-  shared.uGlow.value = glide; if (fresh && !(n % 3)) { trackTex.needsUpdate = true; fresh = false; } if (caveFresh && !(n % 4)) { caveTrackTex.needsUpdate = true; caveFresh = false; }
+  compass(); shared.uGlow.value = glide; if (fresh && !(n % 3)) { trackTex.needsUpdate = true; fresh = false; } if (caveFresh && !(n % 4)) { caveTrackTex.needsUpdate = true; caveFresh = false; }
   if (hintT > 0 && (hintT -= dt) <= 0) say("", 0);
   if (started && !playing && at && !rover.under) { if (at.front && !told) { told = true; say(`<kbd>${usePad ? "Start" : "Enter"}</kbd> play`, 8); } else if (!at.front && told) { told = false; say("", 0); } } else if (playing) told = false;
   if (audio) audio.frame(rover, open); last.uniforms.uT.value = now / 1000; comp.render(dt);
