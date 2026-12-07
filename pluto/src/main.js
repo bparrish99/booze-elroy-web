@@ -163,7 +163,7 @@ function tick(now) {
   pollPad(dt);
   lamp = lights ? smooth(0, 1.8, (now - litAt) / 1000) : 0; // (the first time they come up slowly from nothing; a sputter first read as a glitch)
   const on = (...k) => k.some((c) => keys.has(c)) ? 1 : 0, k = { go: on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown"), turn: on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), boost: on("ShiftLeft", "ShiftRight"), jet: on("Space") }; k.go = k.go || pad.go; k.turn = k.turn || pad.turn; k.boost = k.boost || pad.boost; k.jet = k.jet || pad.jet; k.brake = brake;
-  acc += dt; while (acc >= DT) { acc -= DT; const j = rover.step(DT, started && !playing ? k : { go: 0, turn: 0, boost: 0, jet: 0 }); if (playing && rover.grounded) { rover.vx *= 0.98; rover.vz *= 0.98; } bob += 0 * j[0]; tracks(); }
+  acc += dt; while (acc >= DT) { acc -= DT; const j = rover.step(DT, started && !playing ? k : { go: 0, turn: 0, boost: 0, jet: 0, brake }); if (playing && rover.grounded) { rover.vx *= 0.98; rover.vz *= 0.98; } bob += 0 * j[0]; tracks(); }
   view(dt); rover.pose(cam); frost(dt); at = wall();
   terrain.userData.place(cam.x, cam.z); shared.uRover.value.set(rover.x, rover.z); shared.uRoverInv.value.copy(rover.mesh.matrix).invert();
   const e = rover.mesh.matrix.elements; shared.uLampP.value.set(e[12] + e[0] * 1.05 + e[4] * 0.9, e[13] + e[1] * 1.05 + e[5] * 0.9, e[14] + e[2] * 1.05 + e[6] * 0.9, lamp); shared.uLampD.value.set(e[0] - e[4] * 0.06, e[1] - e[5] * 0.06, e[2] - e[6] * 0.06); rover.lampMat.color.setRGB(...[6, 5, 3.4].map((v) => v * lamp + 0.05));
