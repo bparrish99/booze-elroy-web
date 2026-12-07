@@ -56,7 +56,7 @@ function wall() {
   }
   return { d, front: b.v > 8 && b.v < 400 && Math.abs(b.u) < 40 + b.v * 1.2 };
 }
-function play() { playing = true; keys.clear(); if (heldGame) { if (core().g.paused) core().keypressed("p"); heldGame = false; } else { const g = core().g; g.autoplay = false; g.attract = false; if (BARE) list(); else core().setScene("attract"); } gw().focus(); frame.focus(); say(`<kbd>${usePad ? "Start" : "Tab"}</kbd> back to the rover`, 6); }
+function play() { playing = true; brake = true; /* (set for you: no rolling off mid-game) */ keys.clear(); if (heldGame) { if (core().g.paused) core().keypressed("p"); heldGame = false; } else { const g = core().g; g.autoplay = false; g.attract = false; if (BARE) list(); else core().setScene("attract"); } gw().focus(); frame.focus(); say(`<kbd>${usePad ? "Start" : "Tab"}</kbd> back to the rover`, 6); }
 function leave() { playing = false; if (inGame()) { if (!core().g.paused) core().keypressed("p"); heldGame = true; } else selfPlay(); canvas.focus(); told = false; }
 
 // ---- controls
@@ -73,12 +73,13 @@ function onRock(e0) {
 }
 function poke(type, p, e) { const w = gw(), c = w.__R && w.document.getElementById("screen"); if (!c) return; const r = c.getBoundingClientRect(); c.dispatchEvent(new w.PointerEvent(type, { clientX: r.left + p.u * r.width, clientY: r.top + p.v * r.height, pointerId: 1, pointerType: "mouse", isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons: e.buttons, bubbles: true, cancelable: true })); }
 let pressed = null, moved = 0, told = false;
-const keys = new Set(), look = { x: 0, y: 0, drag: false, t: 0 }; let inside = !q.has("outside"), lights = false, lamp = 0, litAt = 0, started = false, zoom = 1, hintT = 0, audio = null;
+const keys = new Set(), look = { x: 0, y: 0, drag: false, t: 0 }; let inside = !q.has("outside"), lights = false, brake = false, lamp = 0, litAt = 0, started = false, zoom = 1, hintT = 0, audio = null;
 function say(html, sec) { if (html) $("hint").innerHTML = html; $("hint").classList.toggle("on", !!html); hintT = sec; }
 addEventListener("keydown", (e) => {
   usePad = false; if (!started) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Control|Alt|Meta|Shift|OS)/.test(e.code)) return; if (e.code === "KeyF" && !e.repeat) full(); if (e.code === "KeyL") start(); return; } if (playing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); keys.add(e.code); if (e.repeat) return;
-  if (e.code === "KeyC") { inside = !inside; look.x = look.y = 0; } if (e.code === "KeyF") full(); if (e.code === "KeyL") lights = !lights; if (e.code === "KeyR") { home(); chase = null; } if (e.code === "Enter" && at && at.front) { e.preventDefault(); play(); }
+  if (e.code === "KeyC") { inside = !inside; look.x = look.y = 0; } if (e.code === "KeyF") full(); if (e.code === "KeyL") lights = !lights; if (e.code === "KeyB") brake = !brake; if (/^(KeyW|KeyS|ArrowUp|ArrowDown)$/.test(e.code)) brake = false; // (driving off lets it go)
+  if (e.code === "KeyR") { brake = false; home(); chase = null; } if (e.code === "Enter" && at && at.front) { e.preventDefault(); play(); }
 });
 addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
 canvas.addEventListener("pointerdown", (e) => { moved = 0; if (!locked()) grab(); const p = e.button === 0 && onRock(e); pressed = p || null; if (playing && p) { poke("pointerdown", p, e); return; } look.drag = true; if (!locked()) try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
@@ -97,7 +98,7 @@ function pollPad(dt) {
   if (!started) { if (hit(2)) { pad.wait = true; start(); } } else if (hit(9)) { if (playing) leave(); else if (at && at.front && !rover.under) { pad.wait = true; play(); } }
   else if (!playing && !pad.wait) {
     const v = (i) => (p.buttons[i] ? p.buttons[i].value : 0), tr = v(7) - v(6), sx = dz(p.axes[0]); pad.go = Math.abs(tr) > 0.05 ? tr : b[12] ? 1 : b[13] ? -1 : 0; pad.turn = b[14] ? -1 : b[15] ? 1 : sx * Math.abs(sx) ** 0.4; pad.boost = b[5] ? 1 : 0; pad.jet = b[0] ? 1 : 0;
-    if (hit(3)) { inside = !inside; look.x = look.y = 0; } if (hit(2)) lights = !lights;
+    if (hit(3)) { inside = !inside; look.x = look.y = 0; } if (hit(2)) lights = !lights; if (hit(1)) brake = !brake; if (pad.go && !pad.went) brake = false; pad.went = !!pad.go;
   }
   if (started && !pad.wait) { const lx = dz(p.axes[2]), ly = dz(p.axes[3]); if (lx || ly) { look.x += lx * 2.4 * dt; look.y = Math.max(-1.1, Math.min(1.1, look.y + ly * 1.6 * dt)); look.t = 0; } }
   pad.was = b;
@@ -150,7 +151,7 @@ let pi = 0; function frost(dt) { // frost kicked up by the wheels and blown by t
 // the HUD: a compass along the top, the way you're looking (the sun is due east). Away while you play the rock
 const cc = $("compass"), cx = cc.getContext("2d"); let cWas = null;
 function compass() {
-  cc.classList.toggle("on", started && !playing); if (!started) return;
+  cc.classList.toggle("on", started && !playing); $("brake").classList.toggle("on", started && !playing && brake); if (!started) return;
   const h = mod((inside || !chase ? rover.yaw + look.x : chase.a) * 180 / Math.PI + 90, 360), r = devicePixelRatio || 1, k = h.toFixed(1) + r; if (k === cWas) return; cWas = k;
   if (cc.width !== Math.round(280 * r)) { cc.width = Math.round(280 * r); cc.height = Math.round(40 * r); } cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, 280, 40); cx.textAlign = "center"; cx.shadowColor = "#000"; cx.shadowBlur = 4 * r;
   for (let a = Math.ceil((h - 65) / 15) * 15; a < h + 65; a += 15) { const x = 140 + (a - h) * 2.1, d = mod(a, 360), n = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" }[d], big = d % 90 === 0; cx.globalAlpha = 1 - smooth(35, 65, Math.abs(a - h)); cx.fillStyle = big ? "#fff" : "#b9c4d0"; cx.fillRect(x - 0.5, 8, 1, n ? 8 : 5); if (n) { cx.font = `${big ? "600 13" : "11"}px ui-sans-serif,system-ui,sans-serif`; cx.fillText(n, x, 31); } }
@@ -161,7 +162,7 @@ function tick(now) {
   requestAnimationFrame(tick); const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; n++;
   pollPad(dt);
   lamp = lights ? smooth(0, 1.8, (now - litAt) / 1000) : 0; // (the first time they come up slowly from nothing; a sputter first read as a glitch)
-  const on = (...k) => k.some((c) => keys.has(c)) ? 1 : 0, k = { go: on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown"), turn: on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), boost: on("ShiftLeft", "ShiftRight"), jet: on("Space") }; k.go = k.go || pad.go; k.turn = k.turn || pad.turn; k.boost = k.boost || pad.boost; k.jet = k.jet || pad.jet;
+  const on = (...k) => k.some((c) => keys.has(c)) ? 1 : 0, k = { go: on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown"), turn: on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), boost: on("ShiftLeft", "ShiftRight"), jet: on("Space") }; k.go = k.go || pad.go; k.turn = k.turn || pad.turn; k.boost = k.boost || pad.boost; k.jet = k.jet || pad.jet; k.brake = brake;
   acc += dt; while (acc >= DT) { acc -= DT; const j = rover.step(DT, started && !playing ? k : { go: 0, turn: 0, boost: 0, jet: 0 }); if (playing && rover.grounded) { rover.vx *= 0.98; rover.vz *= 0.98; } bob += 0 * j[0]; tracks(); }
   view(dt); rover.pose(cam); frost(dt); at = wall();
   terrain.userData.place(cam.x, cam.z); shared.uRover.value.set(rover.x, rover.z); shared.uRoverInv.value.copy(rover.mesh.matrix).invert();

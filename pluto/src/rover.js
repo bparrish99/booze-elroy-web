@@ -29,6 +29,7 @@ export class Rover {
       const l0 = vl; vl -= vl * Math.min(1, dt * (k.boost ? 2 : 3.2) * bite); this.slip = Math.abs(l0);
       const slide = G + 5 * smooth(0.7, 1.4, steep);
       if (steep > 0.12 || Math.abs(vf) > 0.5) { vf -= sf * il * slide * dt; vl -= sr * il * slide * dt; }
+      if (k.brake && steep < 1.1) { const v = Math.hypot(vf, vl), q = v < 0.25 ? 0 : Math.max(0, 1 - 9 * dt / v); vf *= q; vl *= q; } // (the parking brake: stops it, and holds it on any hill it could climb)
       this.vx = c * vf - s * vl; this.vz = s * vf + c * vl;
       if (vg > 0 && steep > 1.0) { const ux = gx / steep, uz = gz / steep, into = this.vx * ux + this.vz * uz; if (into > 0) { this.vx -= ux * into * 1.25; this.vz -= uz * into * 1.25; this.vy = Math.min(this.vy, 1.5); if (into > 2) this.hit = Math.min(1, into / 10); } } // (a cliff: a bump, not a launch)
       const tr = 1.35 * smooth(0, 3.5, Math.abs(vf)) / (1 + Math.abs(vf) * 0.035) * Math.sign(vf || 1);
