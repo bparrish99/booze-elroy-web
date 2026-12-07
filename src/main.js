@@ -863,15 +863,16 @@
       if (row && row.menu.selectedItem !== row.index) { row.menu.selectedItem = row.index; LB.wakka(); }
     });
     // easter egg: tapping the "OY" block on the maze plays oy.mp3 (doesn't swallow the tap); the attract demo mutes the game, so use the real volume
-    // Charon in the pluto background's sky (the author, 2026-12-06): clicked, booze-elroy.com/pluto, the drive on Pluto. A quiet
-    // link (no pointer cursor), its whole disc, dark side too; never in a real game; a mouse only (no touch controls there)
-    const CHARON = { x: 268, y: 617, r: 116 };
+    // the sun in the pluto background's sky (the author, 2026-12-07; it was Charon, which smaller windows crop off): clicked,
+    // booze-elroy.com/pluto, the drive on Pluto. A quiet link (no pointer cursor), the sun and its near glow; never in a real game;
+    // a mouse only (no touch controls there)
+    const SUN = { x: 1629, y: 101, r: 45 };
     bezelCanvas.addEventListener("pointerdown", (e) => {
       const g = core.g;
       if (e.pointerType !== "mouse" || e.button !== 0 || dioOn() !== "pluto" || !dio || !dio.toPhoto || !/^https?:$/.test(location.protocol)) return;
       if (dialogOpen() || EL.active() || elNaming || g.scene.name === "nameEntry" || g.scene.name === "game" && !g.attract) return;
       const b = bezelCanvas.getBoundingClientRect(), [x, y] = dio.toPhoto((e.clientX - b.left) * dio.W / b.width, (e.clientY - b.top) * dio.H / b.height);
-      if (Math.hypot(x - CHARON.x, y - CHARON.y) < CHARON.r) { e.preventDefault(); try { sessionStorage.setItem("booze-elroy-charon", "1"); } catch { /* ignore */ } location.href = "/pluto/"; } // (the ticket in: without it, pluto/index.html sends you back here)
+      if (Math.hypot(x - SUN.x, y - SUN.y) < SUN.r) { e.preventDefault(); try { sessionStorage.setItem("booze-elroy-ticket", "1"); } catch { /* ignore */ } location.href = "/pluto/"; } // (the ticket in: without it, pluto/index.html sends you back here)
     });
     const oySnd = audio.makeSound("oy");
     canvas.addEventListener("pointerdown", (e) => {
