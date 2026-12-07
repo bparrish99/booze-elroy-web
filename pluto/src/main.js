@@ -7,7 +7,7 @@ import { Ground, BUTTE, L, near, mod, toButte, smooth, SUN_ELEV } from "./world.
 import { makeTerrain, makeTextures } from "./terrain.js";
 import { makeSky } from "./sky.js";
 import { makeButte } from "./butte.js";
-import { Cave, MOUTH, MID, anyCave } from "./cave.js";
+import { Cave, MOUTH, BANDS, anyCave } from "./cave.js";
 import { makeCave, caveTexture } from "./cavemesh.js";
 import { makeTrail } from "./trail.js";
 import { Rover } from "./rover.js";
@@ -26,7 +26,7 @@ if (q.has("wall")) { const d = +q.get("wall") || 130; rover.reset(BUTTE.x + Math
 // ---- what's drawn
 const TN = 1024, track = new Uint8Array(TN * TN), trackTex = new THREE.DataTexture(track, TN, TN, THREE.RedFormat, THREE.UnsignedByteType); trackTex.wrapS = trackTex.wrapT = THREE.RepeatWrapping; trackTex.magFilter = THREE.LinearFilter; trackTex.minFilter = THREE.LinearMipmapLinearFilter; trackTex.generateMipmaps = true; trackTex.anisotropy = 8; trackTex.needsUpdate = true;
 const cam = new THREE.Vector3(), shared = { ...makeTextures(data), uCam: { value: cam }, uLampP: { value: new THREE.Vector4() }, uLampD: { value: new THREE.Vector3(1, 0, 0) }, uRoverInv: { value: new THREE.Matrix4() }, uRover: { value: new THREE.Vector2() }, uTrack: { value: trackTex }, uGlow: { value: 0 }, uPx: { value: 1 }, uMouth: { value: new THREE.Vector3(MOUTH.x, data.my, MOUTH.z) }, uMouthRel: { value: new THREE.Vector3() }, uCave: { value: caveTexture(data.cave.f) }, uCaveTrack: { value: null } };
-const caveTrack = new Uint8Array(TN * TN * 2), caveTrackTex = new THREE.DataTexture(caveTrack, TN, TN, THREE.RGFormat, THREE.UnsignedByteType); caveTrackTex.magFilter = THREE.LinearFilter; caveTrackTex.minFilter = THREE.LinearMipmapLinearFilter; caveTrackTex.generateMipmaps = true; caveTrackTex.anisotropy = 8; caveTrackTex.needsUpdate = true; shared.uCaveTrack.value = caveTrackTex;
+const caveTrack = new Uint8Array(TN * TN * 4), caveTrackTex = new THREE.DataTexture(caveTrack, TN, TN, THREE.RGBAFormat, THREE.UnsignedByteType); caveTrackTex.magFilter = THREE.LinearFilter; caveTrackTex.minFilter = THREE.LinearMipmapLinearFilter; caveTrackTex.generateMipmaps = true; caveTrackTex.anisotropy = 8; caveTrackTex.needsUpdate = true; shared.uCaveTrack.value = caveTrackTex;
 const terrain = makeTerrain(shared, 256), butte = makeButte(shared, data.padH); const caveMesh = makeCave(shared, data.walls), trail = makeTrail(shared, ground); scene.add(makeSky(shared), terrain, butte, caveMesh, trail.mesh, rover.mesh);
 const sun = new THREE.DirectionalLight(0xfff4e2, 5), fill = new THREE.HemisphereLight(0x52657f, 0x3c3e40, 0.3); sun.position.set(Math.cos(SUN_ELEV), Math.sin(SUN_ELEV), 0).multiplyScalar(100); scene.add(sun, fill);
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.addPass(new RenderPass(scene, camera));
@@ -115,7 +115,7 @@ function tracks() {
   if (!rover.grounded || Math.hypot(rover.vx, rover.vz) < 0.15) return;
   odo += 1; const c = Math.cos(rover.yaw), s = Math.sin(rover.yaw);
   if (rover.under) { // (the cave has its own map, kept for good: your tracks are your thread)
-    const ch = rover.y - data.my < MID ? 1 : 0; for (const side of [-0.86, 0.86]) for (const w of [-0.1, 0.1]) { const x = Math.floor((near(rover.x - MOUTH.x) - c * 1.1 - s * (side + w) + 246) * 4), z = Math.floor((near(rover.z - MOUTH.z) - s * 1.1 + c * (side + w) + 128) * 4); if (x >= 0 && z >= 0 && x < TN && z < TN) caveTrack[(z * TN + x) * 2 + ch] = 220; } caveFresh = true; return;
+    const ch = BANDS.filter((b) => rover.y - data.my >= b).length; for (const side of [-0.86, 0.86]) for (const w of [-0.1, 0.1]) { const x = Math.floor((near(rover.x - MOUTH.x) - c * 1.1 - s * (side + w) + 246) * 4), z = Math.floor((near(rover.z - MOUTH.z) - s * 1.1 + c * (side + w) + 128) * 4); if (x >= 0 && z >= 0 && x < TN && z < TN) caveTrack[(z * TN + x) * 4 + ch] = 220; } caveFresh = true; return;
   }
   for (const side of [-0.86, 0.86]) for (const f of [-1.1, -0.95]) for (const w of [-0.09, 0.03, 0.1]) { const x = tp(rover.x + c * f - s * (side + w)), z = tp(rover.z + s * f + c * (side + w)), o = z * TN + x; track[o] = Math.max(track[o], 200 + (odo % 3) * 25); }
   fresh = true;
@@ -167,7 +167,8 @@ function tick(now) {
   terrain.userData.place(cam.x, cam.z); shared.uRover.value.set(rover.x, rover.z); shared.uRoverInv.value.copy(rover.mesh.matrix).invert();
   const e = rover.mesh.matrix.elements; shared.uLampP.value.set(e[12] + e[0] * 1.05 + e[4] * 0.9, e[13] + e[1] * 1.05 + e[5] * 0.9, e[14] + e[2] * 1.05 + e[6] * 0.9, lamp); shared.uLampD.value.set(e[0] - e[4] * 0.06, e[1] - e[5] * 0.06, e[2] - e[6] * 0.06); rover.lampMat.color.setRGB(...[6, 5, 3.4].map((v) => v * lamp + 0.05));
   rover.mesh.visible = !inside; const lit = smooth(0.4, -0.4, ground.shade(rover.x, rover.z, rover.y + 1 - ground.macro(rover.x, rover.z))); sun.intensity = 3.4 * lit; fill.intensity = 1.1;
-  const mx = near(rover.x - MOUTH.x), open = rover.under ? smooth(-100, 0, mx) : 1; if (rover.under) { sun.intensity = 3.4 * smooth(-26, -8, mx); fill.intensity = 0.3 + 0.8 * open * open; } else if (!out && mx > 6) out = true;
+  const mx = near(rover.x - MOUTH.x), open = rover.under ? smooth(-100, 0, mx) * smooth(-13, -7, rover.y - data.my) : 1; // (the wind: only in the last passage, or it would give the way out away)
+  if (rover.under) { sun.intensity = 3.4 * smooth(-26, -8, mx); fill.intensity = 0.3 + 0.8 * open * open; } else if (!out && mx > 6) out = true;
   shared.uMouthRel.value.set(near(MOUTH.x - cam.x), data.my - cam.y, near(MOUTH.z - cam.z)); caveMesh.visible = Math.hypot(near(MOUTH.x - cam.x), near(MOUTH.z - cam.z)) < 900; terrain.visible = butte.visible = trail.mesh.visible = !(rover.under && rover.y < data.my - 12);
   if (trail.frame(now / 1000, cam, rover) && audio) audio.eat();
   const bc = Math.cos(BUTTE.ang), bs = Math.sin(BUTTE.ang); butte.matrixAutoUpdate = false; butte.matrix.set(-bs, 0, bc, near(BUTTE.x - cam.x), 0, 1, 0, data.padH - cam.y, bc, 0, bs, near(BUTTE.z - cam.z), 0, 0, 0, 1); butte.matrixWorldNeedsUpdate = true;

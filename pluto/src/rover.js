@@ -6,10 +6,11 @@ import ELROY from "./elroy.png?inline";
 const WX = [1.1, 0, -1.1], WZ = 0.86, WR = 0.34;
 export class Rover {
   constructor(ground, padH, cave) { this.g = ground; this.padH = padH; this.cave = cave; this.reset(START.x, START.z, START.yaw); this.mesh = this.build(); }
-  reset(x, z, yaw, y) { Object.assign(this, { x, z, yaw, under: y !== undefined, y: (y === undefined ? this.g.height(x, z) : y) + 0.3, vx: 0, vy: 0, vz: 0, yawV: 0, steer: 0, nx: 0, ny: 1, nz: 0, air: 0, jets: 1, thrust: 0, slip: 0, hit: 0, grounded: false, spin: 0, speed: 0, hopped: false }); }
+  reset(x, z, yaw, y) { Object.assign(this, { ok: null, x, z, yaw, under: y !== undefined, y: (y === undefined ? this.g.height(x, z) : y) + 0.3, vx: 0, vy: 0, vz: 0, yawV: 0, steer: 0, nx: 0, ny: 1, nz: 0, air: 0, jets: 1, thrust: 0, slip: 0, hit: 0, grounded: false, spin: 0, speed: 0, hopped: false }); }
   ground(x, z) { return this.under ? this.cave.floor(x, this.y, z) : this.g.height(x, z); }
   step(dt, k) { // k: go (-1..1), turn (-1..1), boost, jet
-    this.under = mod(this.x - MOUTH.x + L / 2, L) - L / 2 < 1 && this.cave.sd(this.x, this.y + 0.8, this.z) < 0;
+    const mx = mod(this.x - MOUTH.x + L / 2, L) - L / 2, rock = this.cave.sd(this.x, this.y + 0.8, this.z); this.under = mx < 1 && (rock < 0 || (this.under && mx < -20));
+    if (!this.under) this.ok = null; else if (rock < -0.4) this.ok = [this.x, this.y, this.z]; else if (rock > -0.08 && this.ok) { [this.x, this.y, this.z] = this.ok; this.vx = this.vy = this.vz = 0; } // (leant on a wall until it's in the rock: back where it last had room. It used to come out on the surface)
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), H = [], at = (f, r) => this.ground(this.x + c * f - s * r, this.z + s * f + c * r);
     H.push(at(1.1, -0.86), at(1.1, 0.86), at(-1.1, -0.86), at(-1.1, 0.86));
     const gh = (H[0] + H[1] + H[2] + H[3]) / 4, sf = (H[0] + H[1] - H[2] - H[3]) / 4.4, sr = (H[1] + H[3] - H[0] - H[2]) / 3.44;

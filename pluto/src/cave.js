@@ -1,37 +1,45 @@
-// The cave: a small maze on two levels under the ice, as a block of numbers (how far each point is from the rock: negative is open air).
+// The cave: a maze on three levels under the ice, as a block of numbers (how far each point is from the rock: negative is open air).
 // The worker makes it and its walls; the rover, the camera and the lights all ask it what's solid.
 import { mod, L, smooth } from "./world.js";
 export const MOUTH = { x: 5980, z: 5480 };          // where it comes out, facing the sun
-export const VOX = 0.75, VX = 332, VY = 72, VZ = 208, MR = 4.5, AX = 1.5; // the block; the way out's radius, its axis above the floor
-export const ORG = { x: -236, y: -42, z: -78 };     // the block's corner, from the mouth
-export const LOW = -36, UP = -19, MID = -28;        // the two floors, and what divides them
+export const VOX = 0.75, VX = 332, VY = 98, VZ = 208, MR = 4.5, AX = 1.5; // the block; the way out's radius, its axis above the floor
+export const ORG = { x: -236, y: -61, z: -78 };     // the block's corner, from the mouth
+export const FLOORS = [-55, -38, -21, -8], BANDS = [-46.5, -29.5, -14.5]; // the three floors, and the last passage over them; what divides them
 const h3 = (x, y, z) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 function vn(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t) => t * t * (3 - 2 * t), a = s(x - i), b = s(y - j), c = s(z - k), l = (p, q, t) => p + (q - p) * t;
   return l(l(l(h3(i, j, k), h3(i + 1, j, k), a), l(h3(i, j + 1, k), h3(i + 1, j + 1, k), a), b), l(l(h3(i, j, k + 1), h3(i + 1, j, k + 1), a), l(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), a), b), c) * 2 - 1; }
 // the caves to choose from: 1 to 2000, less the ones the robot driver didn't get out of (scripts/check-caves.mjs; run it again if layout or carve changes)
-const NOT = new Set([53, 145, 263, 486, 545, 555, 678, 750, 763, 789, 902, 970, 1098, 1179, 1180, 1207, 1273, 1429, 1529, 1551, 1601, 1713, 1723, 1784, 1863, 1956, 1972]);
+const NOT = new Set([67, 131, 181, 230, 255, 272, 301, 332, 346, 434, 475, 478, 481, 524, 531, 547, 565, 617, 619, 625, 629, 650, 684, 688, 693, 709, 744, 773, 882, 890, 996, 1071, 1079, 1101, 1107, 1178, 1205, 1240, 1292, 1359, 1374, 1416, 1426, 1440, 1467, 1519, 1522, 1587, 1595, 1714, 1722, 1902, 1930]);
 export function anyCave() { for (;;) { const n = 1 + Math.floor(Math.random() * 2000); if (!NOT.has(n)) return n; } }
 export function layout(seed) { // tunnels as short straight pieces: [x, y (floor), z] to [x, y, z], radius
-  seed = ((Math.imul(seed ^ 0x5bd1e995, 2654435761) >>> 0) % 2147483645) + 1; const flip = seed & 64 ? -1 : 1; // (a new maze every visit: rooms moved about, the lot mirrored or not, a new far corner to wake up in)
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, segs = [], rooms = [], cols = [], links = [];
-  const dig = (a, b, r = 3.7, wig = 4.5) => { const n = 4, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), w = (rnd() - 0.5) * 2 * wig, w2 = (rnd() - 0.5) * wig; let p = a; for (let i = 1; i <= n; i++) { const t = i / n, o = i === n ? 0 : w * Math.sin(Math.PI * t) + w2 * Math.sin(2 * Math.PI * t), q = [a[0] + dx * t - dz / l * o, a[1] + (b[1] - a[1]) * t, a[2] + dz * t + dx / l * o]; segs.push([p, q, r + (rnd() - 0.5) * 0.7]); p = q; } links.push([a, b]); };
-  const floor = (nx, nz, at, from, extra) => { // every room joined up, the long way round, then a loop or two
-    const id = (i, j) => j * nx + i, P = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) P.push(at(i, j)); const seen = new Set([from]), st = [from], cut = new Set();
-    const nb = (n) => { const i = n % nx, j = Math.floor(n / nx); return [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < nx && b < nz).map(([a, b]) => id(a, b)); }, key = (a, b) => Math.min(a, b) + "-" + Math.max(a, b);
-    while (st.length) { const n = st[st.length - 1], c = nb(n).filter((m) => !seen.has(m)); if (!c.length) { st.pop(); continue; } const m = c[Math.floor(rnd() * c.length)]; seen.add(m); st.push(m); cut.add(key(n, m)); dig(P[n], P[m]); }
-    while (extra > 0) { const n = Math.floor(rnd() * P.length), c = nb(n).filter((m) => !cut.has(key(n, m))); if (c.length) { cut.add(key(n, c[0])); dig(P[n], P[c[0]]); extra--; } }
-    P.forEach((p) => rooms.push([p, 4.6 + rnd() * 2.2])); return P;
-  };
-  const jig = () => (rnd() - 0.5) * 7, A = floor(4, 4, (i, j) => [-190 + i * 34 + jig(), LOW + (rnd() - 0.5) * 2.4, (-48 + j * 32 + jig()) * flip], Math.floor(rnd() * 16), rnd() < 0.5 ? 1 : 2), lower = links.slice(), B = floor(3, 3, (i, j) => [-172 + i * 34 + jig(), UP + (rnd() - 0.5) * 1.6, (-32 + j * 32 + jig()) * flip], 6, 1);
-  const far = new Map([[A[0], 0]]), qu = [A[0]]; for (const p of qu) for (const [a, b] of lower) { const o = a === p ? b : b === p ? a : null; if (o && !far.has(o)) { far.set(o, far.get(p) + 1); qu.push(o); } }
-  const start = qu[qu.length - 1 - Math.floor(rnd() * 3)]; rooms.push([start, 12]); // (one of the three furthest rooms from the way up)
-  const ways = lower.filter((l) => l.includes(start)).map(([a, b]) => { const o = a === start ? b : a; return Math.atan2(o[2] - start[2], o[0] - start[0]); }), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-  const yaw = ways[Math.floor(rnd() * ways.length)] + (rnd() < 0.5 ? -0.55 : 0.55), at = []; // (a way on, in the corner of your eye)
-  for (let t = 0; t < 200 && at.length < 3; t++) { const a = rnd() * 2 * Math.PI; if (ways.every((w) => off(a, w) > 0.75) && at.every((b) => off(a, b) > 0.9)) at.push(a); } // (pillars, never in a way out)
-  at.forEach((a, i) => { const d = 6.6 + rnd() * 1.8; cols.push([start[0] + Math.cos(a) * d, start[2] + Math.sin(a) * d, [1.5, 1.1, 0.8][i], start[1]]); });
-  dig(A[0], [-222, LOW + 1, -44 * flip], 3.7, 1); dig([-222, LOW + 1, -44 * flip], [-222, UP, 26 * flip], 4, 3); dig([-222, UP, 26 * flip], B[6], 3.7, 2);  // the way up
-  dig(B[2], [-74, UP + 0.5, -26 * flip], 3.7, 2); dig([-74, UP + 0.5, -26 * flip], [-22, 0.1, 0], 4.2, 2); segs.push([[-22, 0.1, 0], [13, 0.1, 0], MR]);  // and out
-  return { segs, rooms, cols, start, yaw, links };
+  // A new one every visit, and nothing a compass could learn (the owner, who plays it too: never tell them where things are, or how
+  // the levels join). Each floor is a 4 x 4 grid with cells missing, moved about. Floors are joined by corkscrews, each in a random
+  // cell, a dead end on both its floors; the last one climbs to a passage over the top floor, which runs to the mouth.
+  seed = ((Math.imul(seed ^ 0x5bd1e995, 2654435761) >>> 0) % 2147483645) + 1;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, pick = (a) => a[Math.floor(rnd() * a.length)], segs = [], rooms = [], cols = [], TAU = 2 * Math.PI; for (let i = 0; i < 5; i++) rnd();
+  const dig = (a, b, r = 3.7, wig = 4.5) => { const n = 4, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), w = (rnd() - 0.5) * 2 * wig, w2 = (rnd() - 0.5) * wig; let p = a; for (let i = 1; i <= n; i++) { const t = i / n, o = i === n ? 0 : w * Math.sin(Math.PI * t) + w2 * Math.sin(2 * Math.PI * t), q = [a[0] + dx * t - dz / l * o, a[1] + (b[1] - a[1]) * t, a[2] + dz * t + dx / l * o]; segs.push([p, q, r + (rnd() - 0.5) * 0.7]); p = q; } };
+  const N = 4, R = 10, all = Array.from({ length: N * N }, (_, n) => n), mid = (n) => [-190 + (n % N) * 34, -48 + Math.floor(n / N) * 32], nb = (n) => { const i = n % N, j = Math.floor(n / N); return [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N).map(([a, b]) => b * N + a); };
+  const grow = (shut, drop) => { // one floor: its cells, less the corkscrews' and a few more, joined the long way round, then a loop or two
+    for (;;) { const cut = new Set(shut); while (cut.size < shut.length + drop) cut.add(Math.floor(rnd() * N * N)); const open = all.filter((n) => !cut.has(n)), first = pick(open), seen = new Set([first]), st = [first], E = [];
+      while (st.length) { const n = st[st.length - 1], c = nb(n).filter((m) => !cut.has(m) && !seen.has(m)); if (!c.length) { st.pop(); continue; } const m = pick(c); seen.add(m); st.push(m); E.push([n, m]); }
+      if (seen.size < open.length || shut.some((s) => !nb(s).some((m) => seen.has(m)))) continue;
+      const has = (a, b) => E.some((e) => e.includes(a) && e.includes(b)), more = open.flatMap((n) => nb(n).filter((m) => m > n && seen.has(m) && !has(n, m)).map((m) => [n, m])); for (let k = rnd() < 0.5 ? 1 : 2; k && more.length; k--) E.push(more.splice(Math.floor(rnd() * more.length), 1)[0]);
+      return { open, E, door: new Map(shut.map((s) => [s, pick(nb(s).filter((m) => seen.has(m)))])) }; } };
+  const away = (F, from) => { const d = new Map([[from, 0]]), q = [from]; for (const n of q) for (const e of F.E) if (e.includes(n)) { const m = e[0] === n ? e[1] : e[0]; if (!d.has(m)) { d.set(m, d.get(n) + 1); q.push(m); } } return { d, q }; };
+  let C, F; do { F = null; C = [pick(all), pick(all), pick(all)]; if (new Set(C).size < 3) continue; F = [grow([C[0]], 2), grow([C[0], C[1]], 2), grow([C[1], C[2]], 3)]; } while (!F || [1, 2].some((k) => away(F[k], F[k].door.get(C[k - 1])).d.get(F[k].door.get(C[k])) < 4)); // (the next way up is never just round the corner)
+  const at = F.map((f, k) => new Map(f.open.map((n) => { const [x, z] = mid(n); return [n, [x + (rnd() - 0.5) * 7, FLOORS[k] + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 7]]; })));
+  F.forEach((f, k) => { for (const [a, b] of f.E) dig(at[k].get(a), at[k].get(b)); for (const p of at[k].values()) rooms.push([p, k === 2 ? 4.2 + rnd() * 1.3 : 4.6 + rnd() * 2.2]); });
+  C.forEach((c, k) => { // the corkscrews
+    const [x, z] = mid(c), p0 = at[k].get(F[k].door.get(c)), p1 = k < 2 ? at[k + 1].get(F[k + 1].door.get(c)) : [-58, FLOORS[3], 0], a0 = Math.atan2(p0[2] - z, p0[0] - x), a1 = Math.atan2(p1[2] - z, p1[0] - x); let t = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); t += (t < 0 ? -1 : 1) * TAU; // (once round, and up to half as much again)
+    const n = Math.ceil(Math.abs(t) * 2), pt = (i) => [x + Math.cos(a0 + t * i / n) * R, FLOORS[k] + (FLOORS[k + 1] - FLOORS[k]) * Math.min(1, Math.max(0, i - 1) / (n - 2)), z + Math.sin(a0 + t * i / n) * R], lo = pt(0), hi = pt(n); let q = lo; for (let i = 1; i <= n; i++) { const w = i === n ? hi : pt(i); segs.push([q, w, 3.3]); q = w; }
+    dig(p0, lo, 3.6, 1); rooms.push([lo, 5.8], [hi, 5.8]); // (room to turn)
+    if (k < 2) dig(hi, p1, 3.6, 1); else { const j = [-56, FLOORS[3] + 0.5, 0]; dig(hi, j, 3.6, Math.min(6, Math.hypot(hi[0] - j[0], hi[2]) / 8)); dig(j, [-22, 0.1, 0], 4.2, 2); segs.push([[-22, 0.1, 0], [13, 0.1, 0], MR]); } });
+  const f0 = away(F[0], F[0].door.get(C[0])), s = f0.q[f0.q.length - 1 - Math.floor(rnd() * 3)], start = at[0].get(s); rooms.push([start, 10.5]); // (one of the three furthest rooms from the way up)
+  const ways = F[0].E.filter((e) => e.includes(s)).map((e) => { const o = at[0].get(e[0] === s ? e[1] : e[0]); return Math.atan2(o[2] - start[2], o[0] - start[0]); }), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const yaw = pick(ways) + (rnd() < 0.5 ? -0.55 : 0.55), post = []; // (a way on, in the corner of your eye)
+  for (let t = 0; t < 200 && post.length < 3; t++) { const a = rnd() * TAU; if (ways.every((w) => off(a, w) > 0.75) && post.every((b) => off(a, b) > 0.9)) post.push(a); } // (pillars, never in a way out)
+  post.forEach((a, i) => { const d = 5.9 + rnd() * 1.5; cols.push([start[0] + Math.cos(a) * d, start[2] + Math.sin(a) * d, [1.4, 1.1, 0.8][i], start[1]]); });
+  return { segs, rooms, cols, start, yaw, C };
 }
 export function carve(seed) {
   const f = new Float32Array(VX * VY * VZ).fill(6), W = layout(seed);
