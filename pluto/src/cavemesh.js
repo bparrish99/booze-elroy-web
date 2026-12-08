@@ -11,7 +11,7 @@ export function makeCave(shared, skin) {
     vertexShader: `uniform vec3 uMouthRel; out vec3 vP, vN, vRel; void main() { vP = position; vN = normal; vRel = position + uMouthRel; gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0); }`,
     fragmentShader: COMMON + /* glsl */`
 precision highp sampler3D;
-uniform sampler2D uD2, uH, uCaveTrack; uniform sampler3D uCave; uniform vec3 uMouth, uMouthRel; in vec3 vP, vN, vRel;
+uniform sampler2D uD2, uH, uCaveTrack; uniform sampler3D uCave; uniform vec3 uMouth, uMouthRel, uBar; in vec3 vP, vN, vRel;
 float sd(vec3 p) { return textureLod(uCave, ((p - vec3(${f(ORG.x)}, ${f(ORG.y)}, ${f(ORG.z)})) / ${f(VOX)} + 0.5) / vec3(${VX}.0, ${VY}.0, ${VZ}.0), 0.0).r * 8.0 - 4.0; }
 float ray(vec3 p, vec3 d, float far, float soft) { float t = 0.25, s = 1.0; for (int i = 0; i < 48; i++) { float h = -sd(p + d * t); if (h < 0.0) return 0.0; s = min(s, soft * (h + 0.05) / t); t += max(h * 0.9, 0.2); if (t > far) return clamp(s, 0.0, 1.0); } return 0.0; } // (run out of steps: call it rock, or light leaks in)
 float H(ivec2 p) { return texelFetch(uH, p & ${N - 1}, 0).r; }
@@ -49,6 +49,7 @@ void main() {
     vec3 h = normalize(l / d - normalize(vRel)); float sp = pow(max(dot(n, h), 0.0), 46.0), c = pow(max(dot(-l / d, normalize(uLampD)), 0.0), 3.0);
     col += (vec3(1.0, 0.9, 0.72) * sp * 0.2 * c * smoothstep(0.25, 0.7, dot(n0, l / d)) + alb * vec3(0.8, 0.85, 0.9) * (0.09 + 0.4 * c)) * gLamp * uLampP.w * 9.0 / (10.0 + d * d * 0.12);
   }
+  vec3 q = uBar - vP; float far = length(q); if (far < 16.0) col += alb * vec3(1.0, 0.46, 0.16) * ray(vP + n0 * 0.3, q / far, far - 0.3, 5.0) * (0.25 + 0.75 * max(dot(n, q / far), 0.0)) * 0.75 * smoothstep(16.0, 5.0, far) / (0.5 + far * far * 0.35); // (the bar's window, warm on the ice)
   gl_FragColor = vec4(col, 1.0);
 }` })); m.frustumCulled = false; void MOUTH; return m;
 }
