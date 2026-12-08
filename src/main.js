@@ -255,13 +255,26 @@
       for (const code of Object.keys(CHEATS)) if (typed.endsWith(code) && CHEATS[code].scenes.includes(sc)) { typed = ""; CHEATS[code].run(); }
     }
 
+    // the game's speed (the author, 2026-12-08; semi-secret: documented nowhere a player looks): _ / + (Shift - / =), 10% a
+    // press, 20-300%; not remembered. Everything the game steps goes with it, its sounds too, pitch and all. Not Mina's film,
+    // name entry or the hidden games. slowed: this game was played below 100% at some point: off the boards and arenas, no
+    // local best, none of the achievements that take skill. Faster counts (it's only harder)
+    let speed = 100, slowed = false;
+    const pace = () => (EL.active() || core.g.scene.name === "mina" || core.g.scene.name === "nameEntry" || core.g.mode === "intermission3" ? 1 : speed / 100);
+    function speedKey(e) {
+      if (!e.shiftKey || (e.code !== "Minus" && e.code !== "Equal") || e.ctrlKey || e.metaKey || e.altKey || core.g.scene.name === "nameEntry") return false;
+      e.preventDefault();
+      speed = Math.max(20, Math.min(300, speed + (e.code === "Equal" ? 10 : -10)));
+      core.g.note = { label: "speed", value: String(speed), until: performance.now() + 1500 };
+      return true;
+    }
     let rwd = null; // the Rewind ability (rewind.js), made once the core exists
     let replay = null; // (src/replay.js, created just below the core: the core's env reaches it lazily)
     const core = BoozeCore.create(A.data, {
       plusColorEveryMaze: () => true, // (Plus Mode's style 5 is "Default" on every maze, the author)
       testMaze, noExit: true, noAutoplay: true, crtKey: true, defaultLook: false, fixedVolume: 8, centerMenus: true, creditsOnTitle: true, restoreKeepsAV: true, proMode: true, video, rng: () => (replay ? replay.rng() : Math.random()), makeSound: audio.makeSound,
       // (replays, src/replay.js: the held keys a game sees are the replay's while one plays; a real game seeds the RNG as it starts)
-      isDown: (k) => (replay ? replay.isDown(k, (q) => !!down[q]) : !!down[k]), gameStarting: () => { if (replay) replay.gameStarting(); },
+      isDown: (k) => (replay ? replay.isDown(k, (q) => !!down[q]) : !!down[k]), gameStarting: () => { slowed = false; if (replay) replay.gameStarting(); },
       // (looks: their own randomness, not the game's, so a viewer's Random styles can't throw a replay out; a version 1
       // replay was recorded the old way, drawing from the game's, so it's played back that way)
       // (the first intermission's bubbles too: Pro Mode skips it; an older replay recorded without Pro Mode drew them from
@@ -286,7 +299,7 @@
           ...ach.filter((a) => a.mode && s >= a.points && c[a.mode.key] === a.mode.value).map((a) => a.id), // points in a mode (house of horrors, ...)
           ...ach.filter((a) => a.score && s >= a.score).map((a) => a.id), // clyde / inky / pinky / blinky: the final score
           ...ach.filter((a) => a.board && s >= a.boardScore && SK.keyFor(c) === a.board).map((a) => a.id)]); // purist / patternless: on those exact settings
-        return LB.afterGameOver(s, fpsOn); // (test mode: no leaderboards, the author, 2026-11-16; OG ELROY: its own boards, LB opts.og)
+        return LB.afterGameOver(s, fpsOn || slowed); // (a game slowed down with _ is kept off them the same way; test mode: no leaderboards, the author, 2026-11-16; OG ELROY: its own boards, LB opts.og)
       }, rewind: () => {
         if (!rwd) return;
         const was = rwd.active(); rwd.trigger();
@@ -295,7 +308,7 @@
       feat: (id) => { if (!core.g.attract && !core.g.autoplay && !(replay && replay.playing())) earned([id]); }, // a single use of an ability (hoover deluxe, personal space, the power of now)
       testMode: () => fpsOn && !(replay && replay.playing()) /* test mode (xyzzy): Pro Mode always; never in a replay (it changes the timing) */,
       exact: () => { const on = replay && replay.playing() ? replay.neat() : !ogOn; core.g.ogOn = !on; return on; } /* the arcade-exact game (NEAT) is the default since 2026-11-23, the original behind "ogelroy"; a replay plays as it was recorded, either way, the viewer's setting untouched (g.ogOn: the header's "og") */, quitGameTo: () => LB.quitGameTo(), createArena: () => LB.createArena("options"),
-      saveHighScore: (s) => { if (!(replay && replay.playing())) LB.saveBest(s); }, // (someone else's replayed score isn't the viewer's best)
+      saveHighScore: (s) => { if (!slowed && !(replay && replay.playing())) LB.saveBest(s); }, // (someone else's replayed score isn't the viewer's best)
       saveConfig: (c) => { if (LB.borrowed() || (replay && replay.playing())) return; try { localStorage.setItem("booze-elroy-options", JSON.stringify(c)); } catch { /* ignore */ } },
       loadConfig: () => (sharedCfg ? Object.assign(loadSaved() || {}, sharedCfg) : loadSaved()),
       shareConfig,
@@ -325,7 +338,7 @@
     function earned(ids) {
       if (ogOn && (core.g.scene.name === "game" || core.g.scene.name === "nameEntry")) return; // (OG ELROY games earn nothing, as NEAT's didn't when it was the extra)
       // a ghost minimum (src/achievements.js minGhosts): judged on the settings in play now, when it's earned
-      ids = ids.filter((id) => { const a = BoozeAchievements.byId(id); return !(a && a.minGhosts && !(core.g.config.ghostCount >= a.minGhosts)); });
+      ids = ids.filter((id) => { const a = BoozeAchievements.byId(id); return !(a && a.minGhosts && !(core.g.config.ghostCount >= a.minGhosts)) && !(slowed && a && (a.minGhosts || a.mode || a.score || a.board)); });
       if (!ids.length) return;
       ACC.ready().then(() => earned_(ids));
     }
@@ -808,7 +821,7 @@
       }
       cheatKey(e);
       if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && restartGame()) { e.preventDefault(); return; }
-      if (styleKey(e)) return;
+      if (speedKey(e) || styleKey(e)) return;
       // name entry takes typed characters as they are (shifted symbols included)
       if (core.g.scene.name === "nameEntry" && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault(); core.keypressed(e.key); return;
@@ -1137,7 +1150,8 @@
       }
       let dt = (now - last) / 1000; last = now;
       if (dt > 0.1) dt = 0.1;
-      acc += dt;
+      const pc = pace(); audio.setRate(pc);
+      acc += dt * pc;
       const step = core.FIXED_DT;
       if (touchDir && ["playerUp", "ready", "dying", "caught", "gameover", "levelAnimation", "intermission1", "intermission2", "intermission3", "destroyed"].includes(core.g.mode)) setTouchDir(null);
       if (!dialogOpen()) pollPad();
@@ -1152,6 +1166,7 @@
       }
       // (a replay: its keys and presses fed in step by step, at 1x / 2x / 4x or paused)
       if (replay.playing()) acc = acc * replay.speed();
+      if (pc < 1 && core.g.scene.name === "game" && core.g.mode === "normal" && !core.g.paused && !core.g.attract && !core.g.autoplay && !replay.playing()) slowed = true;
       while (acc >= step) { replay.beforeStep(); if (!rwd.update()) core.update(); rwd.record(); replay.afterStep(); acc -= step; } // a rewind playing back takes the frame
       LB.tick();
       if (wantsFullBezel() !== fullBezel || (core.g.config && core.g.config.crtEffect) !== fitLook) fit();

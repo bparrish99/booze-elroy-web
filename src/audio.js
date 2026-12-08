@@ -324,29 +324,35 @@
       } catch (e) { console.warn("audio decode failed", name, e); }
     })) : Promise.resolve();
 
+    let rate = 1; const live = new Set(); // (the game's speed, _ / +: its sounds run faster and higher, or slower and lower, with it)
     class Snd {
       constructor(name, loop) { this.name = name; this.loop = !!loop; this.vol = 1; this.node = null; this.gain = null; this.playing = false; this.offset = 0; this.startedAt = 0; }
       _start(offset) {
         const buf = buffers[this.name];
         if (!ctx || !buf) return;
-        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = this.loop;
+        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = this.loop; src.playbackRate.value = rate;
         const gain = ctx.createGain(); gain.gain.value = this.vol;
         src.connect(gain); gain.connect(gameBus);
         const me = src;
-        src.onended = () => { if (this.node === me) { this.playing = false; this.node = null; this.offset = 0; } };
-        this.node = src; this.gain = gain; this.playing = true;
-        this.startedAt = ctx.currentTime - offset;
+        src.onended = () => { if (this.node === me) { this.playing = false; this.node = null; this.offset = 0; live.delete(this); } };
+        this.node = src; this.gain = gain; this.playing = true; live.add(this);
+        this.startedAt = ctx.currentTime - offset / rate;
         src.start(0, offset % buf.duration);
       }
       play() { if (this.playing) return; if (ctx && ctx.state === "suspended") ctx.resume(); this._start(this.offset); }
       stop() { this._kill(); this.offset = 0; }
-      pause() { if (!this.playing) return; this.offset = ctx.currentTime - this.startedAt; this._kill(); }
-      _kill() { if (this.node) { const n = this.node; this.node = null; n.onended = null; try { n.stop(); } catch { /* ignore */ } } this.playing = false; }
+      pause() { if (!this.playing) return; this.offset = (ctx.currentTime - this.startedAt) * rate; this._kill(); }
+      _kill() { live.delete(this); if (this.node) { const n = this.node; this.node = null; n.onended = null; try { n.stop(); } catch { /* ignore */ } } this.playing = false; }
       isPlaying() { return this.playing; }
       setVolume(v) { this.vol = v; if (this.gain) this.gain.gain.value = v; }
       setLooping(l) { this.loop = !!l; if (this.node) this.node.loop = this.loop; }
     }
     return { ctx, ready, makeSound: (name, loop) => new Snd(name, loop), unlock() { if (ctx && ctx.state === "suspended") ctx.resume(); },
+      setRate(r) {
+        if (r === rate) return;
+        for (const s of live) { const at = (ctx.currentTime - s.startedAt) * rate; s.startedAt = ctx.currentTime - at / r; s.node.playbackRate.value = r; }
+        rate = r;
+      },
       // (darkstar's music: plays into the master gain, so the page's volume and mute apply; and the game's own samples)
       master: () => master, buffer: (name) => buffers[name] || null,
       setMaster(v) { if (master) master.gain.value = v; },
