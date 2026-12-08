@@ -119,7 +119,12 @@ try {
   await shot("a7-arena-after");
 
   // a lower score that only places in the arena
+  // (HIGH SCORE in an arena game: the arena's top score, not the regular board's: the author, 2026-12-07)
+  await api("/api/scores", { board: SIX, name: "ALLTIME", score: 90000 });
   await choose("Play");
+  check(await until("g.scene.name === 'game' && g.highScore === 6000"), "HIGH SCORE in an arena game: the arena's");
+  await p.waitForTimeout(1500);
+  check(await g("g.highScore === 6000"), "and still once the boards have loaded (the regular board's top is 90000)");
   await gameOver(100);
   check(await until("g.scene.name === 'nameEntry'"), "second score places too");
   await ev(() => { window.__core.g.scene.entry = "LOW"; window.__core.g.scene.submit(); });

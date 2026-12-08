@@ -129,17 +129,18 @@
       if (scene === "game") {
         // a real game is starting: refresh its board(s) so name entry has current data at game over
         if (lastScene !== "game" && !g.attract && !g.autoplay) {
-          // and HIGH SCORE is that board's: the settings in play, borrowed ones too (a pick, a leaderboard's, an arena's;
-          // the author, 2026-11-16: it kept the page before's), shown from the cache, then again once the board is in
-          const key = currentKey();
-          refreshHeader(key);
-          load(key, true).then(() => {
-            if (g.scene.name !== "game" || g.attract || currentKey() !== key) return;
+          // and HIGH SCORE is that board's: the settings in play, borrowed ones too (a pick, a leaderboard's; the author,
+          // 2026-11-16: it kept the page before's), shown from the cache, then again once the board is in; in an arena, the
+          // arena's own top score (the author, 2026-12-07)
+          const key = currentKey(), arenaIn = () => (inArena() && arena ? arena.id : null), id = arenaIn(), header = () => (id ? arenaHeader() : refreshHeader(key));
+          header();
+          const regular = load(key, true);
+          (id ? loadArena(id) : regular).then(() => {
+            if (g.scene.name !== "game" || g.attract || currentKey() !== key || arenaIn() !== id) return;
             const score = g.score || 0;
-            refreshHeader(key);
+            header();
             if (score > 0 && score > (g.highScore || 0)) g.highScore = score; // never below the game's own score
           });
-          if (ownConfig && arena) loadArena(arena.id);
         }
         lastScene = scene;
         return; // in a game the core keeps HIGH SCORE up to date itself
