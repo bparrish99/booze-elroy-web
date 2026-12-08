@@ -255,16 +255,16 @@
       for (const code of Object.keys(CHEATS)) if (typed.endsWith(code) && CHEATS[code].scenes.includes(sc)) { typed = ""; CHEATS[code].run(); }
     }
 
-    // the game's speed (the author, 2026-12-08; semi-secret: documented nowhere a player looks): _ / + (Shift - / =), 10% a
+    // the game's speed (the author, 2026-12-08; semi-secret: documented nowhere a player looks): the keypad's - / + (_ / + for an hour), 10% a
     // press, 20-300%; not remembered. Everything the game steps goes with it, its sounds too, pitch and all. Not Mina's film,
     // name entry or the hidden games. slowed: this game was played below 100% at some point: off the boards and arenas, no
     // local best, none of the achievements that take skill. Faster counts (it's only harder)
     let speed = 100, slowed = false;
     const pace = () => (EL.active() || core.g.scene.name === "mina" || core.g.scene.name === "nameEntry" || core.g.mode === "intermission3" ? 1 : speed / 100);
     function speedKey(e) {
-      if (!e.shiftKey || (e.code !== "Minus" && e.code !== "Equal") || e.ctrlKey || e.metaKey || e.altKey || core.g.scene.name === "nameEntry") return false;
+      if ((e.code !== "NumpadSubtract" && e.code !== "NumpadAdd") || e.ctrlKey || e.metaKey || e.altKey || core.g.scene.name === "nameEntry") return false;
       e.preventDefault();
-      speed = Math.max(20, Math.min(300, speed + (e.code === "Equal" ? 10 : -10)));
+      speed = Math.max(20, Math.min(300, speed + (e.code === "NumpadAdd" ? 10 : -10)));
       core.g.note = { label: "speed", value: String(speed), until: performance.now() + 1500 };
       return true;
     }
@@ -299,7 +299,7 @@
           ...ach.filter((a) => a.mode && s >= a.points && c[a.mode.key] === a.mode.value).map((a) => a.id), // points in a mode (house of horrors, ...)
           ...ach.filter((a) => a.score && s >= a.score).map((a) => a.id), // clyde / inky / pinky / blinky: the final score
           ...ach.filter((a) => a.board && s >= a.boardScore && SK.keyFor(c) === a.board).map((a) => a.id)]); // purist / patternless: on those exact settings
-        return LB.afterGameOver(s, fpsOn || slowed); // (a game slowed down with _ is kept off them the same way; test mode: no leaderboards, the author, 2026-11-16; OG ELROY: its own boards, LB opts.og)
+        return LB.afterGameOver(s, fpsOn || slowed); // (a game slowed down with the keypad's - is kept off them the same way; test mode: no leaderboards, the author, 2026-11-16; OG ELROY: its own boards, LB opts.og)
       }, rewind: () => {
         if (!rwd) return;
         const was = rwd.active(); rwd.trigger();

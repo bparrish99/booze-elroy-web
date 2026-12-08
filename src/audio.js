@@ -324,7 +324,7 @@
       } catch (e) { console.warn("audio decode failed", name, e); }
     })) : Promise.resolve();
 
-    let rate = 1; const live = new Set(); // (the game's speed, _ / +: its sounds run faster and higher, or slower and lower, with it)
+    let rate = 1; const live = new Set(); // (the game's speed, the keypad's - / +: its sounds run faster and higher, or slower and lower, with it)
     class Snd {
       constructor(name, loop) { this.name = name; this.loop = !!loop; this.vol = 1; this.node = null; this.gain = null; this.playing = false; this.offset = 0; this.startedAt = 0; }
       _start(offset) {
