@@ -2065,9 +2065,11 @@
     // (soft = 1: Mina's film is on screen, a photo: plain bilinear like any video player, no pixel blocks)
     // (warp: a photo scene's slanted place, main.js "grand": each screen pixel taken back in perspective to the game picture, w0..w2
     // the rows of the map from this canvas to the picture (both 0..1 from the top), black outside it; one resampling, averaged)
-    // (film: cyber's blimp screen, the author, 2026-12-05: "some of the grain you'd expect in, oh, a certain 1982 movie": film grain
-    // fresh 24 times a second, faint scanlines (faded out where they'd be finer than the screen's pixels), red / blue fringes, a
-    // soft bright band rolling up, a slight flicker (3%, no flashing), a lifted bluish black and darker corners; only on the screen)
+    // (film: cyber's blimp screen, after the giant ads in "a certain 1982 movie" (the author): each line glowing softly into the haze,
+    // coarse scanlines (one every 4 game pixels: finer ones beat against the monitor's own pixels, in waves), colours a little cooler
+    // and washed, a lifted bluish black, darker corners, film grain fresh 24 times a second, a 1.5% flicker. The picture is averaged
+    // over about a pixel and a half, in linear light: its tilted lines were jagged. Red / blue fringes and a bright band rolling up
+    // came out on 2026-12-07 (the author: "not that wavy effect"); only on the screen)
     // (paint: grand, the author, 2026-12-05: as if painted on the rock: under is the photo beneath this canvas; where the game
     // draws, its colour goes on like paint whose brightness follows the rock (cracks and shadows darken it, its grain shows),
     // elsewhere the rock itself, so the canvas is laid on plainly, no CSS blend)
@@ -2090,13 +2092,16 @@
             vec3 paint = hue * (pmix.x + pmix.y * lum) + rock * pmix.z;
             gl_FragColor = vec4(mix(rock, paint, cov * pmix.w), 1.0); return; }
           if (wfilm > 0.5 && s.x >= 0.0 && s.y >= 0.0 && s.x <= 1.0 && s.y <= 1.0) {
-            vec2 off = vec2(1.1 / 224.0, 0.0);
-            c.r = mix(c.r, wtap(s + off).r, 0.55); c.b = mix(c.b, wtap(s - off).b, 0.55);
-            float sd = length(fy) * 144.0, sl = 1.0 - 0.24 * (1.0 - smoothstep(0.3, 0.65, sd)) * (0.5 + 0.5 * cos(s.y * 144.0 * 6.28318));
-            float band = 1.0 + 0.08 * exp(-pow((fract(s.y + wtime * 0.09) - 0.5) * 8.0, 2.0));
-            float fl = 0.97 + 0.02 * sin(wtime * 7.3) + 0.01 * sin(wtime * 17.9);
-            vec2 e = s - 0.5; float vig = clamp(1.0 - dot(e, e) * 1.1, 0.0, 1.0);
-            c = (c * sl * band * fl + vec3(0.03, 0.045, 0.065)) * vig;
+            acc = vec3(0.0); vec3 halo = vec3(0.0);
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+              vec2 d = vec2(float(i), float(j)) - 1.5, w = 0.375 - 0.25 * (abs(d) - 0.5); vec3 t = wtap(s + 0.4 * (d.x * fx + d.y * fy)); acc += t * t * w.x * w.y; }
+            for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) { vec2 d = vec2(float(i), float(j)) - 2.0; vec3 t = wtap(s + d * 2.0 / srcSize); halo += t * t * exp(-dot(d, d) * 0.3); }
+            c = sqrt(acc + halo * 0.032);
+            float sl = 1.08 - 0.24 * (1.0 - smoothstep(0.28, 0.42, length(fy) * 72.0)) * (0.5 + 0.5 * cos(s.y * 72.0 * 6.28318));
+            float fl = 0.985 + 0.015 * sin(wtime * 7.3);
+            vec2 e = s - 0.5; float vig = clamp(1.0 - dot(e, e) * 0.8, 0.0, 1.0);
+            c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.9) * vec3(0.97, 1.02, 1.05);
+            c = (c + vec3(0.03, 0.055, 0.075)) * sl * fl * vig;
             float n = hsh(floor(gl_FragCoord.xy / 1.5) + floor(mod(wtime * 24.0, 997.0)) * vec2(37.0, 17.0)) - 0.5;
             c += n * (0.1 + 0.25 * c); }
           gl_FragColor = vec4(c, 1.0); return; }
