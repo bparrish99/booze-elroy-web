@@ -1,0 +1,24 @@
+// The space station from outside: a wheel round a hub, two wings of solar panels (hopeful, this far out), a lit docking port. Its port looks along +x.
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+const M = (g, m) => new THREE.Mesh(g, m), lathe = (p, n = 48) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(Math.max(0.001, r), y)), n).rotateZ(-Math.PI / 2); // (profile along x)
+function hull(win) { // plating, and rows of windows, some lit
+  const c = document.createElement("canvas"), e = document.createElement("canvas"); c.width = e.width = 2048; c.height = e.height = 256; const x = c.getContext("2d"), y = e.getContext("2d"); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; x.fillStyle = "#b9bcc0"; x.fillRect(0, 0, 2048, 256); y.fillStyle = "#000"; y.fillRect(0, 0, 2048, 256);
+  for (let i = 0; i < 64; i++) for (let j = 0; j < 8; j++) { const k = 160 + r() * 45; x.fillStyle = `rgb(${k},${k + 2},${k + 5})`; const w = r() < 0.3 ? 64 : 32; x.fillRect(i * 32, j * 32, w, 32); x.strokeStyle = "rgba(40,44,50,.6)"; x.strokeRect(i * 32 + 0.5, j * 32 + 0.5, w, 32); if (r() < 0.12) { x.fillStyle = "rgba(60,62,68,.8)"; x.fillRect(i * 32 + 6, j * 32 + 8, 20, 14); } }
+  if (win) for (let i = 0; i < 128; i++) for (const j of [92, 140]) if (i % 8 !== 0) { x.fillStyle = "#0a0c10"; x.fillRect(i * 16 + 3, j, 9, 12); if (r() < 0.55) { y.fillStyle = ["#ffd9a0", "#ffe6c0", "#cfe4ff"][Math.floor(r() * 3)]; y.fillRect(i * 16 + 4, j + 1, 7, 10); } }
+  return [c, e].map((q, i) => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; void i; return t; });
+}
+export function makeStation() {
+  const g = new THREE.Group(), [a, ae] = hull(true), [b] = hull(false), std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.45, ...o }), ringM = std({ map: a, emissiveMap: ae, emissive: 0xffffff, emissiveIntensity: 1.5 }), hubM = std({ map: b, side: THREE.DoubleSide }), dark = std({ color: 0x24272c }), steel = std({ color: 0x8d939b, metalness: 0.8, roughness: 0.35 }); b.repeat.set(1, 1); a.repeat.set(2, 1);
+  g.add(M(new THREE.TorusGeometry(36, 3.6, 28, 160).rotateY(Math.PI / 2), ringM)); // (the wheel, round the x line)
+  g.add(M(lathe([[0.1, -30], [3.2, -29], [4.6, -26], [4.6, -15], [6.4, -12], [6.4, 10], [5, 13], [5, 26], [3.4, 30], [3.4, 40], [2.6, 41], [2.6, 46], [2.15, 46], [2.15, 44]]), hubM));
+  const sp = []; for (let i = 0; i < 4; i++) { const q = i * Math.PI / 2 + Math.PI / 4; for (const [x, r] of [[0, 1.35], [3.4, 0.22], [-3.4, 0.22]]) sp.push(new THREE.CylinderGeometry(r, r, 28, 18).translate(0, 19.5, 0).rotateX(q).translate(x, 0, 0)); } g.add(M(mergeGeometries(sp), hubM));
+  // solar wings, behind
+  const pc = document.createElement("canvas"); pc.width = 256; pc.height = 128; const px = pc.getContext("2d"); px.fillStyle = "#0b1230"; px.fillRect(0, 0, 256, 128); px.strokeStyle = "#5a6a9a"; for (let i = 0; i <= 16; i++) { px.beginPath(); px.moveTo(i * 16, 0); px.lineTo(i * 16, 128); px.stroke(); if (i < 9) { px.beginPath(); px.moveTo(0, i * 16); px.lineTo(256, i * 16); px.stroke(); } } const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; const cell = std({ map: pt, roughness: 0.22, metalness: 0.6 }), w = [], arm = [new THREE.CylinderGeometry(0.4, 0.4, 92, 12).rotateX(Math.PI / 2).translate(-22, 0, 0)];
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) w.push(new THREE.BoxGeometry(17, 0.12, 8.6).translate(-22, 0, s * (14 + i * 9.4))); g.add(M(mergeGeometries(w), cell), M(mergeGeometries(arm), steel));
+  g.add(Object.assign(M(lathe([[0.1, 0], [2.4, 0.5], [4.4, 1.7], [4.4, 1.6], [2.4, 0.35], [0.1, -0.1]], 36), std({ color: 0xc9ccd0, side: THREE.DoubleSide }))).translateY(8.2).translateX(-8).rotateZ(1.2));
+  // the port: a ring of white lights, guide lights out along it
+  const lit = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) }), dots = []; for (let i = 0; i < 24; i++) { const q = i / 24 * 2 * Math.PI; dots.push(new THREE.SphereGeometry(0.11, 8, 6).translate(46.05, Math.cos(q) * 2.38, Math.sin(q) * 2.38)); } g.add(M(mergeGeometries(dots), lit([2.4, 2.6, 3]))); g.add(M(new THREE.CircleGeometry(2.1, 40).rotateY(Math.PI / 2).translate(44.1, 0, 0), dark));
+  const red = M(mergeGeometries([[0, 39.9, 0], [0, -39.9, 0], [0, 0, 39.9], [0, 0, -39.9], [-30.5, 0, 0]].map((p) => new THREE.SphereGeometry(0.32, 10, 8).translate(...p))), lit([4, 0.15, 0.08])); g.add(red); const green = []; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) green.push(new THREE.SphereGeometry(0.14, 8, 6).translate(30 + i * 3.6, 0, s * 3.75)); const gr = M(mergeGeometries(green), lit([0.1, 2.6, 0.5])); g.add(gr);
+  return { mesh: g, frame(t) { red.visible = t % 1.8 < 0.25; gr.visible = t % 1.2 < 0.8; } };
+}

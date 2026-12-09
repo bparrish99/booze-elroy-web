@@ -7,6 +7,7 @@ const vec3 SUN = vec3(${f(Math.cos(SUN_ELEV))}, ${f(Math.sin(SUN_ELEV))}, 0.0);
 const vec3 SUNC = vec3(1.0, 0.965, 0.9) * 2.6;
 uniform vec4 uLampP; uniform vec3 uLampD;       // the headlights: where (w: how bright), which way
 uniform vec4 uHat; // the helmet lamp, at your eyes: which way (w: how bright)
+uniform float uHz; // how thick the haze is where you are: 1 on the ground, thinner as you climb
 float gLamp = 1.0; uniform mat4 uRoverInv; uniform float uGlow;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 skyCol(vec3 d) { // a thin blue haze: bright and warm along the horizon under the sun, deep blue away from it
@@ -19,8 +20,8 @@ vec3 skyCol(vec3 d) { // a thin blue haze: bright and warm along the horizon und
 }
 vec3 hazed(vec3 col, vec3 rel) { // distance: the ground sinks into the horizon's glow
   float d = length(rel); vec3 v = rel / d;
-  float k = 1.0 - exp(-pow(d / 2700.0, 1.35)), s = max(dot(normalize(v.xz), vec2(1.0, 0.0)), 0.0);
-  return mix(col, skyCol(normalize(vec3(v.x, 0.012 + max(v.y, 0.0), v.z))) * 0.8, k) + vec3(0.02, 0.022, 0.024) * pow(s, 6.0) * (1.0 - exp(-d / 500.0));
+  float k = 1.0 - exp(-pow(d * uHz / 2700.0, 1.35)), s = max(dot(normalize(v.xz), vec2(1.0, 0.0)), 0.0);
+  return mix(col, skyCol(normalize(vec3(v.x, 0.012 + max(v.y, 0.0), v.z))) * 0.8, k) + vec3(0.02, 0.022, 0.024) * pow(s, 6.0) * (1.0 - exp(-d / 500.0)) * uHz;
 }
 vec3 lamps(vec3 rel, vec3 n, vec3 alb) {
   vec3 hat = vec3(0.0); if (uHat.w > 0.0) { float d = length(rel); vec3 v = rel / max(d, 1e-3); float c = max(dot(v, uHat.xyz), 0.0); hat = alb * vec3(1.0, 0.9, 0.74) * uHat.w * (pow(c, 22.0) + 0.16 * c * c) * (0.2 + 0.8 * max(dot(n, -v), 0.0)) * 7.5 / (11.0 + d * 1.2 + d * d * 0.06); }

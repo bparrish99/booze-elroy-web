@@ -3,10 +3,12 @@
 // Metres, y up. The front door is in the wall z = 0; the main room runs back to z = 9, the hall to 15, the back room to 21.
 import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { geo, sheet, box, turned, tube, ball, cut } from "./shapes.js";
+import { cabinet, elevator } from "./fittings.js";
 const PI = Math.PI;
 
 // what things are made of, as the light sees it: how much of it they send back (the pictures over it are in bar.js)
-export const ALBEDO = { floor: [0.097, 0.041, 0.015], wall: [0.066, 0.075, 0.05], backwall: [0.168, 0.076, 0.045], wood: [0.105, 0.038, 0.015], oldwood: [0.09, 0.033, 0.015], top: [0.084, 0.016, 0.008], brick: [0.125, 0.078, 0.065], tin: [0.11, 0.09, 0.062], cloth: [1, 1, 1], paint: [1, 1, 1], metal: [0.5, 0.5, 0.5], glow: [0, 0, 0], rug: [0.15, 0.045, 0.035], pic: [0.1, 0.09, 0.07], ice: [0.2, 0.3, 0.4], plain: [0.3, 0.29, 0.26], slab: [0.13, 0.128, 0.12],
+export const ALBEDO = { floor: [0.097, 0.041, 0.015], wall: [0.066, 0.075, 0.05], backwall: [0.168, 0.076, 0.045], wood: [0.105, 0.038, 0.015], oldwood: [0.09, 0.033, 0.015], top: [0.084, 0.016, 0.008], brick: [0.125, 0.078, 0.065], tin: [0.11, 0.09, 0.062], cloth: [1, 1, 1], paint: [1, 1, 1], metal: [0.5, 0.5, 0.5], glow: [0, 0, 0], rug: [0.15, 0.045, 0.035], pic: [0.1, 0.09, 0.07], ice: [0.2, 0.3, 0.4], plain: [0.3, 0.29, 0.26], slab: [0.13, 0.128, 0.12], tread: [0.06, 0.055, 0.045], lift: [0.3, 0.3, 0.29],
   "m:stool": [0.085, 0.042, 0.02], "m:chair": [0.03, 0.014, 0.008], "m:sofa": [0.06, 0.02, 0.012], "m:armchair": [0.04, 0.036, 0.022], "m:till": [0.3, 0.27, 0.24], "m:dart": [0.1, 0.095, 0.075], "m:table": [0.061, 0.023, 0.01], "m:clock": [0.097, 0.072, 0.056], "m:books": [0.065, 0.026, 0.015], "m:stool2": [0.12, 0.08, 0.06], "m:cup1": [0.4, 0.26, 0.12], "m:cup2": [0.4, 0.26, 0.12], "m:cup3": [0.36, 0.23, 0.11], "m:candle": [0.4, 0.27, 0.14] };
 // the furniture: public-domain models from polyhaven.com, slimmed and packed in bar/models.bin (a list of what's in it, then the numbers)
 export function readModels(buf) { const n = new Uint32Array(buf, 0, 1)[0], at = 4 + n, out = {}; for (const m of JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)))) { const p = new Uint16Array(buf, at + m.p, m.n * 3), q = new Int8Array(buf, at + m.nn, m.n * 3), u = new Uint16Array(buf, at + m.u, m.n * 2), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(p, (v, i) => m.lo[i % 3] + v / 65535 * (m.hi[i % 3] - m.lo[i % 3])), 3)); g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(q, (v) => v / 127), 3)); g.setAttribute("uv", new THREE.BufferAttribute(Float32Array.from(u, (v, i) => m.uv[i % 2] + v / 65535 * (m.uv[i % 2 + 2] - m.uv[i % 2])), 2)); g.setIndex([...new Uint16Array(buf, at + m.i, m.m)]); out[m.k] = g; } return out; }
@@ -19,26 +21,6 @@ export function ghostShape() { const g = [], gn = [], gi = [], r = 0.3, HT = 0.7
 
 export function buildBar(MODEL) {
   const P = [], solid = [], lights = []; // the parts; what you can't walk through; what shines
-  // ---- shapes
-  const geo = (pos, nor, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); return g; };
-  const sheet = (o, u, v, step = 0.09) => { // a flat piece: a corner, two edges; it faces u x v
-    const lu = Math.hypot(...u), lv = Math.hypot(...v), a = Math.max(1, Math.round(lu / step)), b = Math.max(1, Math.round(lv / step)), n = new THREE.Vector3(...u).cross(new THREE.Vector3(...v)).normalize(), pos = [], nor = [], idx = [];
-    for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) { for (let k = 0; k < 3; k++) pos.push(o[k] + u[k] * i / a + v[k] * j / b); nor.push(n.x, n.y, n.z); if (i < a && j < b) { const p = j * (a + 1) + i, q = p + a + 1; idx.push(p, p + 1, q + 1, p, q + 1, q); } }
-    return geo(pos, nor, idx);
-  };
-  const box = (w, h, d, r = 0.008, step = 0.14, seg = 1) => { // a box with rounded edges, cut fine enough to hold its light
-    r = Math.min(r, w / 2.01, h / 2.01, d / 2.01); const H = [w / 2, h / 2, d / 2], pos = [], nor = [], idx = [];
-    const line = (half) => { const a = []; if (!r) { const n = Math.max(1, Math.round(2 * half / step)); for (let i = 0; i <= n; i++) a.push(-half + 2 * half * i / n); return a; } for (let i = 0; i < seg; i++) a.push(-half + r - r * Math.tan(PI / 4 * (1 - i / seg))); const m = half - r, n = Math.max(1, Math.round(2 * m / step)); for (let i = 0; i <= n; i++) a.push(-m + 2 * m * i / n); for (let i = 1; i <= seg; i++) a.push(m + r * Math.tan(PI / 4 * i / seg)); return a; };
-    const L = H.map(line);
-    for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { const U = (ax + 1) % 3, V = (ax + 2) % 3, A = L[U], B = L[V], at = pos.length / 3;
-      for (const b of B) for (const a of A) { const p = []; p[ax] = s * H[ax]; p[U] = a; p[V] = b; const c = p.map((x, k) => Math.max(-H[k] + r, Math.min(H[k] - r, x))), q = p.map((x, k) => x - c[k]), l = Math.hypot(...q) || 1; if (!r) { q.fill(0); q[ax] = s; } for (let k = 0; k < 3; k++) { pos.push(c[k] + q[k] / l * r); nor.push(q[k] / l); } }
-      for (let j = 0; j < B.length - 1; j++) for (let i = 0; i < A.length - 1; i++) { const p = at + j * A.length + i, q = p + A.length; if (s > 0) idx.push(p, p + 1, q + 1, p, q + 1, q); else idx.push(p, q + 1, p + 1, p, q, q + 1); } }
-    return geo(pos, nor, idx);
-  };
-  const turned = (pts, n = 24) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y)), n); g.deleteAttribute("uv"); return g; }; // (profile from the bottom up: it faces out)
-  const tube = (pts, r, n = 40, closed = false, m = 8) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed, "catmullrom", 0.35), n, r, m, closed); g.deleteAttribute("uv"); return g; };
-  const ball = (r, a = 24, b = 16) => { const g = new THREE.SphereGeometry(r, a, b); g.deleteAttribute("uv"); return g; };
-  const cut = (pts, depth, bevel = 0.006) => { const s = new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 20 }); g.deleteAttribute("uv"); return g; };
   // ---- putting them down. tint: a colour over the material; grain: which way the wood runs (x, y or z)
   const add = (g, mat, o = {}) => {
     if (!g.index) g = mergeVertices(g, 1e-5); g = g.clone(); const m = new THREE.Matrix4().compose(new THREE.Vector3(...(o.at || [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.turn || [0, 0, 0]), "YXZ")), new THREE.Vector3(...(o.size || [1, 1, 1]))); g.applyMatrix4(m);
@@ -192,33 +174,26 @@ export function buildBar(MODEL) {
   { const x = 0.15, z = 15.45; add(turned([[0, 0], [0.15, 0], [0.15, 0.015], [0.02, 0.04], [0.012, 0.06], [0.012, 1.45]], 24), "metal", { at: [x, 0, z], tint: BRASS }); add(turned([[0.2, 1.4], [0.13, 1.66], [0.127, 1.66], [0.197, 1.4]], 32), "shade", { at: [x, 0, z], ghost: true }); add(ball(0.035, 12, 8), "glow", { at: [x, 1.52, z], tint: [4, 2.3, 1], ghost: true }); bulb(x, 1.52, z, [3.6, 2.0, 0.85], 0.06); round(x, z, 0.18); }
   frame([8, 16.2], "x-", 0.7, 0.7, 1.75, U(3, 3)); frame([2.2, 15], "z+", 0.6, 0.6, 1.75, U(1, 1));
   // the machine: BOOZE ELROY, standing against the wall at x = 8, facing the room (-x). Its side view, then its width along z
-  const CZ = 19.0, W = 0.62, SIDE = [[0, 0], [0.74, 0], [0.74, 0.1], [0.72, 0.76], [0.8, 0.86], [0.78, 0.94], [0.56, 1.03], [0.4, 1.56], [0.6, 1.64], [0.6, 1.86], [0.08, 1.86], [0, 1.7]];
-  const px = (d) => 7.96 - d; for (const s of [-1, 1]) add(cut(SIDE, 0.022, 0.004), "cab", { at: [px(0), 0.02, CZ + s * (W / 2 + 0.011) - (s > 0 ? -0.011 : 0.011)], turn: [0, PI, 0], uv: [0, 0, 1, 1] });
-  const face = (d0, y0, d1, y1, mat, o = {}) => { const g = sheet([px(d0), y0 + 0.02, CZ - W / 2], [0, 0, W], [px(d1) - px(d0), y1 - y0, 0], o.step || 0.06); return add(g, mat, o); }; // (a panel across its front, from one point of the side view up to the next)
-  face(0.7, 0.02, 0.69, 0.76, "paint", { tint: [0.016, 0.016, 0.02] }); face(0.69, 0.76, 0.775, 0.86, "paint", { tint: [0.016, 0.016, 0.02] }); face(0.775, 0.86, 0.765, 0.925, "paint", { tint: [0.016, 0.016, 0.02] }); face(0.765, 0.925, 0.54, 1.015, "panel", { uv: [0, 0, 1, 1], uvAxes: ["z", "y"] }); face(0.54, 1.015, 0.37, 1.565, "paint", { tint: [0.01, 0.01, 0.012] });
-  face(0.37, 1.565, 0.585, 1.645, "paint", { tint: [0.016, 0.016, 0.02] }); face(0.585, 1.645, 0.585, 1.855, "marquee", { uv: [0, 0, 1, 1], uvAxes: ["z", "y"] }); add(sheet([px(0.585), 1.878, CZ - W / 2], [0, 0, W], [0.5, 0, 0], 0.1), "paint", { tint: [0.016, 0.016, 0.02] });
-  add(box(0.02, 0.36, 0.3, 0.006), "metal", { at: [px(0.705), 0.36, CZ], tint: [0.16, 0.16, 0.17] }); for (const z of [-0.06, 0.06]) { add(box(0.02, 0.07, 0.045, 0.006), "metal", { at: [px(0.72), 0.44, CZ + z], tint: [0.4, 0.4, 0.42] }); add(box(0.006, 0.03, 0.02, 0.002), "glow", { at: [px(0.732), 0.445, CZ + z], tint: [2.2, 0.25, 0.08], ghost: true }); }
-  { const d = 0.655, y = 0.995, t = Math.atan2(0.09, 0.225); add(turned([[0, 0], [0.03, 0], [0.03, 0.004], [0.006, 0.008], [0.006, 0.055], [0.012, 0.058], [0.02, 0.068], [0.02, 0.08], [0.012, 0.092], [0, 0.094]], 20), "paint", { at: [px(d), y - 0.005, CZ], turn: [0, 0, t], tint: [0.6, 0.02, 0.015] }); for (const z of [-0.2]) add(turned([[0, 0], [0.016, 0], [0.016, 0.006], [0.012, 0.01], [0, 0.011]], 16), "paint", { at: [px(d), y - 0.005, CZ + z], turn: [0, 0, t], tint: [0.75, 0.72, 0.65] }); }
-  const sl = Math.atan2(0.17, 0.55), sc = { at: [px(0.463), 1.318, CZ], lean: sl, w: 0.4, h: 0.514 }; panel([px(0.56), 1.1, CZ - 0.2], [0, 0, 0.4], [0.16, 0.5, 0], [2.6, 2.6, 2.6], 3); panel([px(0.6), 1.68, CZ - 0.29], [0, 0, 0.58], [0, 0.17, 0], [7, 7, 7], 3); block(7.1, CZ - 0.36, 8, CZ + 0.36);
+  const CZ = 19.0, sc = cabinet({ add, panel }, 7.96, 0, CZ); block(7.1, CZ - 0.36, 8, CZ + 0.36);
   // a stool by it, pushed aside
   model("stool2", { at: [6.95, 0, 19.75], size: [1.1, 1.35, 1.1] }); round(6.95, 19.75, 0.2);
   // ---- the cellar (the owner, 2026-12-08: "a door that you can open, that leads down into a basement ... dark with a single hanging light ... and then we'll fill it up later"; "just in the liminal sense, not the yellow wallpaper or any of that. just... liminal"): plain walls, a bare floor, everything evenly spaced, halls into the dark
   door(-1.5, 16.2, PI / 2, 0.88, { who: "cellar", ghost: true }); for (const a of [-0.49, 0.49]) add(box(0.1, 2.16, 0.12, 0.01, 0.2), "wood", { at: [-1.47, 1.08, 16.2 + a], grain: "y" }); add(box(0.13, 0.11, 1.12, 0.01, 0.2), "wood", { at: [-1.47, 2.14, 16.2] });
-  room = "cellar"; const Y = -3, C1 = -0.2, X0 = -15, X1 = -6.06, plain = (x0, z0, x1, z1, y0 = Y, y1 = C1) => { const u = [x1 - x0, 0, z1 - z0]; add(sheet([x0, y0, z0], u, [0, y1 - y0, 0], 0.12), "plain", { off: 0 }); };
+  // (2026-12-08, later: "a much larger room, but kill those long hallways. There should be one short hallway, and at the end of that hallway is an elevator")
+  room = "cellar"; const Y = -3, C1 = -0.2, X0 = -32.06, X1 = -6.06, Z0 = 3.2, Z1 = 29.2, HX = X0 - 4.2, HT = Y + 2.35, plain = (x0, z0, x1, z1, y0 = Y, y1 = C1, st = 0.26) => { const u = [x1 - x0, 0, z1 - z0]; add(sheet([x0, y0, z0], u, [0, y1 - y0, 0], st), "plain", { off: 0 }); };
   for (let i = 0; i < 16; i++) { const x = -1.9 - (i + 0.5) * 0.26, y = -(i + 1) * 0.1875; if (i < 15) add(box(0.29, 0.035, 1.02, 0.006, 0.12), "oldwood", { at: [x, y - 0.0175, 16.2], grain: "x" }); add(sheet([x + 0.13, y, 15.7], [0, 0, 1], [0, 0.17, 0], 0.12), "oldwood", { tint: [0.6, 0.6, 0.6] }); } add(sheet([-1.95, 0, 15.7], [0, 0, 1], [0.47, 0, 0], 0.12), "oldwood");
   for (const [z, a, b] of [[15.7, -6.06, -1.48], [16.7, -1.48, -6.06]]) add(sheet([a, Y, z], [b - a, 0, 0], [0, 5.4, 0], 0.16), "plain", { off: 0 }); add(sheet([-6.06, C1, 15.7], [4.56, 2.5, 0], [0, 0, 1], 0.14), "plain"); add(tube([[-1.7, 0.92, 16.64], [-4, -0.74, 16.64], [-6, -2.1, 16.64]], 0.022, 20, false, 10), "oldwood");
-  const ground = (x0, z0, x1, z1, top = C1) => { add(sheet([x0, Y, z0], [0, 0, z1 - z0], [x1 - x0, 0, 0], 0.12), "slab", { off: 0 }); add(sheet([x0, top, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], 0.15), "plain", { off: 0 }); }, HT = Y + 2.3; ground(X0, 11.5, X1, 20.5); ground(-29, 15.5, X0, 16.9, HT); ground(-11.3, 20.5, -9.9, 30, HT);
-  plain(X1, 11.5, X1, 15.7); plain(X1, 16.7, X1, 20.5); plain(X0, 11.5, X1, 11.5); plain(X1, 20.5, -9.9, 20.5); plain(-9.9, 20.5, -11.3, 20.5, HT); plain(-11.3, 20.5, X0, 20.5); plain(X0, 20.5, X0, 16.9); plain(X0, 16.9, X0, 15.5, HT); plain(X0, 15.5, X0, 11.5);
-  plain(-29, 15.5, X0, 15.5, Y, HT); plain(X0, 16.9, -29, 16.9, Y, HT); plain(-29, 16.9, -29, 15.5, Y, HT); plain(-9.9, 20.5, -9.9, 30, Y, HT); plain(-9.9, 30, -11.3, 30, Y, HT); plain(-11.3, 30, -11.3, 20.5, Y, HT);
-  add(box(0.04, 2.04, 0.86, 0.005, 0.2), "paint", { at: [-28.97, Y + 1.02, 16.2], tint: [0.2, 0.19, 0.165] }); for (const [h, w, y, z] of [[2.12, 0.09, 1.06, 15.72], [2.12, 0.09, 1.06, 16.68], [0.09, 1.05, 2.1, 16.2]]) add(box(0.06, h, w, 0.005, 0.2), "paint", { at: [-28.96, Y + y, z], tint: [0.15, 0.142, 0.125] }); add(ball(0.03), "metal", { at: [-28.9, Y + 1, 16.54], tint: BRASS }); // (a door at the far end: shut)
-  for (const x of [-12.9, -8.3]) for (const z of [13.8, 18.6]) { add(box(0.4, 2.8, 0.4, 0.004, 0.13), "plain", { at: [x, Y + 1.4, z], off: 0 }); block(x - 0.2, z - 0.2, x + 0.2, z + 0.2); }
-  const BULB = [-10.6, -1.0, 16.2]; add(tube([[BULB[0], C1, BULB[2]], [BULB[0] + 0.003, -0.6, BULB[2]], [BULB[0], -0.88, BULB[2]]], 0.005, 10), "paint", { tint: BLACK, stiff: true, ghost: true }); add(turned([[0.016, 0], [0.019, 0.004], [0.019, 0.05], [0.008, 0.07], [0, 0.07]], 14), "paint", { at: [BULB[0], -0.94, BULB[2]], tint: BLACK, stiff: true, ghost: true }); lights.push({ at: BULB, r: 0.03, c: [3.2, 3.2, 3.2], group: 3 });
-  return { couch: 18.15, flames, bulb: BULB, parts: P, solid, lights, neon: NEON, tvs, screen: sc, fire: [FX, 0.1, 20.64], cab: { x: 7.1, z: CZ }, dj: [8.35, 8.6] };
+  const ground = (x0, z0, x1, z1, top = C1, st = 0.22) => { add(sheet([x0, Y, z0], [0, 0, z1 - z0], [x1 - x0, 0, 0], st), "slab", { off: 0 }); add(sheet([x0, top, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], st * 1.2), "plain", { off: 0 }); }, E0 = 15.45, E1 = 16.95; ground(X0, Z0, X1, Z1); ground(HX, E0, X0, E1, HT, 0.14);
+  plain(X1, Z0, X1, 15.7); plain(X1, 16.7, X1, Z1); plain(X0, Z0, X1, Z0); plain(X1, Z1, X0, Z1); plain(X0, Z1, X0, E1); plain(X0, E1, X0, E0, HT); plain(X0, E0, X0, Z0); plain(HX, E0, X0, E0, Y, HT, 0.14); plain(X0, E1, HX, E1, Y, HT, 0.14);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = -9.31 - i * 6.5, z = 6.45 + j * 6.5; add(box(0.46, 2.8, 0.46, 0.004, 0.17), "plain", { at: [x, Y + 1.4, z], off: 0 }); block(x - 0.23, z - 0.23, x + 0.23, z + 0.23); }
+  const BULB = [-19.06, -1.0, 16.2]; add(tube([[BULB[0], C1, BULB[2]], [BULB[0] + 0.003, -0.6, BULB[2]], [BULB[0], -0.88, BULB[2]]], 0.005, 10), "paint", { tint: BLACK, stiff: true, ghost: true }); add(turned([[0.016, 0], [0.019, 0.004], [0.019, 0.05], [0.008, 0.07], [0, 0.07]], 14), "paint", { at: [BULB[0], -0.94, BULB[2]], tint: BLACK, stiff: true, ghost: true }); lights.push({ at: BULB, r: 0.03, c: [10, 10, 10], group: 3 });
+  const lift = elevator({ add, bulb }, HX, Y, 16.2, HT - Y);
+  return { lift, couch: 18.15, flames, bulb: BULB, parts: P, solid, lights, neon: NEON, tvs, screen: sc, fire: [FX, 0.1, 20.64], cab: { x: 7.1, z: CZ }, dj: [8.35, 8.6] };
 }
 // parts drawn together: the same stuff, the same room, the same one if it moves
 export function groups(bar) { const m = new Map(); for (const p of bar.parts) { const k = [p.mat, p.room, p.who].join("|"); if (!m.has(k)) m.set(k, []); m.get(k).push(p); } return m; }
 // where you can stand
-export const ROOMS = [[0, 0, 12, 9], [4.1, 8.5, 5.5, 15.5], [-1.5, 15, 8, 21], [-7, 15.7, -1, 16.7], [-15, 11.5, -6.06, 20.5], [-29, 15.5, -14.5, 16.9], [-11.3, 20, -9.9, 30]];
+export const ROOMS = [[0, 0, 12, 9], [4.1, 8.5, 5.5, 15.5], [-1.5, 15, 8, 21], [-7, 15.7, -1, 16.7], [-32.06, 3.2, -6.06, 29.2], [-36.26, 15.45, -31, 16.95], [-37.1, 15.58, -35.5, 16.82], [-38.3, 15.1, -36.4, 17.3]];
 export const floorAt = (x) => -3 * Math.max(0, Math.min(1, (-1.9 - x) / 4.16)); // (everything past the cellar door is down the stairs)
 // the light in the air of the front room, for those who move about in it (barfolk.js): every half metre, at three heights, from six sides
 export const AIR = { nx: 24, nz: 18, y: [0.3, 0.95, 1.6], dir: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] };

@@ -1,5 +1,5 @@
 // Makes the ground once, when the page opens (a second or three), off the main thread.
-import { L, N, CELL, P1, N1, P2, N2, SUN_TAN, BUTTE, toButte, butteDist, butteTop, smooth, near, mod } from "./world.js";
+import { L, N, CELL, P1, N1, P2, N2, SUN_TAN, BUTTE, PAD, toButte, butteDist, butteTop, smooth, near, mod } from "./world.js";
 import { MOUTH, carve, skin } from "./cave.js";
 import { digDoor } from "./doorspot.js";
 let seed = 1930; // (the year it was found)
@@ -56,6 +56,9 @@ for (let j = -60; j <= 60; j++) for (let i = -80; i <= 60; i++) {
   const over = (1 - smooth(90, 150, Math.abs(z))) * smooth(-310, -250, x) * (1 - smooth(-40, 0, x)); h[o] += Math.max(0, my - 3 - h[o]) * over;
   h[o] += 17 * smooth(-2, -11, x) * (1 - smooth(14, 70, Math.abs(z + 3))) * (1 - smooth(60, 170, -x)) * (1 + 0.25 * noise(x / 17 + 50, z / 17 + 50, 256, 256, 9) * smooth(-10, -30, x));
 }
+// the launch pad (under the frost until it opens): level ground round it, high enough to be in the sun
+let padY = 0; { const I = Math.round(PAD.x / CELL), J = Math.round(PAD.z / CELL); let s = 0, c = 0; for (let j = -30; j <= 30; j += 3) for (let i = -30; i <= 30; i += 3) { s += h[mod(J + j, N) * N + mod(I + i, N)]; c++; } padY = s / c + 7;
+  for (let j = -90; j <= 90; j++) for (let i = -90; i <= 90; i++) { const o = mod(J + j, N) * N + mod(I + i, N), d = Math.hypot(i, j) * CELL; h[o] += (padY - h[o]) * (1 - smooth(45, 330, d)); calm[o] = Math.max(calm[o], 1 - smooth(22, 90, d)); } }
 // round the butte: the ground eased flat, a little apron of fallen rubble at its foot
 { let s = 0, c = 0; for (let j = -60; j <= 60; j += 4) for (let i = -60; i <= 60; i += 4) { s += h[mod(Math.round(BUTTE.z / CELL) + j, N) * N + mod(Math.round(BUTTE.x / CELL) + i, N)]; c++; } padH.v = s / c; }
 const hs = new Float32Array(N * N), flat = new Float32Array(N * N); hs.set(h);
@@ -95,5 +98,5 @@ for (let k = 0; k < 900; k++) { // pebbles and chips, sharp-edged
 }
 gradients(b, N2, c2, (o, gx, gz) => { d2[o * 4] = b[o]; d2[o * 4 + 1] = gx; d2[o * 4 + 2] = gz; d2[o * 4 + 3] = gx * gx + gz * gz; });
 onmessage = (e) => { const cave = carve(e.data); cave.door = digDoor(cave, e.data); const walls = skin(cave.f); // (the page says which cave)
-postMessage({ done: { my, cave, walls, h, m, d1, s1, d2, padH: padH.v } }, [h.buffer, m.buffer, d1.buffer, s1.buffer, d2.buffer, cave.f.buffer, walls.pos.buffer, walls.nor.buffer, walls.idx.buffer]); };
+postMessage({ done: { my, padY, cave, walls, h, m, d1, s1, d2, padH: padH.v } }, [h.buffer, m.buffer, d1.buffer, s1.buffer, d2.buffer, cave.f.buffer, walls.pos.buffer, walls.nor.buffer, walls.idx.buffer]); };
 void near;

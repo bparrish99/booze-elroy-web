@@ -8,6 +8,8 @@ export const G = 1.2; // gravity, m/s2: about twice Pluto's real 0.62, which was
 export const R_PLUTO = 1188300;
 // the butte with the wall: where the face's foot is, which way it looks (out of the shade, half away from the sun), its size
 export const BUTTE = { x: 4700, z: 4096, ang: Math.PI - 0.42, halfW: 44, depth: 125, top: 56, tail: 20, artW: 28, artH: 36, artY: 27 };
+// the starship's launch pad: far from the rock and the cave, so neither can be seen from it; and how big the globe is that the ship flies round (globe.js)
+export const PAD = { x: 700, z: 7900, r: 13 }, RS = 150000;
 export const START = { x: 3440, z: 3360, yaw: 0.12 };
 export const mod = (a, n) => ((a % n) + n) % n;
 export const near = (d) => mod(d + L / 2, L) - L / 2; // the short way round

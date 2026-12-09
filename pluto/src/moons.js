@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SUN_ELEV } from "./world.js";
+import { STARV } from "./sky.js";
 // Pluto's four small moons (the owner, 2026-12-07: a nod to a friend ready to "talk accuracy"), where they really are at the player's
 // date: fitted to two years of JPL Horizons positions (plu060), within a degree. They go round in Charon's plane, slower than
 // Pluto turns, so they drift back across the sky along one line through Charon, behind it now and then, and some are always down.
@@ -19,7 +20,7 @@ export function makeMoons(shared) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3)); geo.setAttribute("b", new THREE.BufferAttribute(new Float32Array(4), 1));
   const place = () => { moonsAt(Date.now()).forEach((m, i) => { m.d.toArray(geo.attributes.position.array, i * 3); geo.attributes.b.array[i] = m.b; }); geo.attributes.position.needsUpdate = geo.attributes.b.needsUpdate = true; }; place(); setInterval(place, 60000);
   const p = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: shared, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uPx; attribute float b; out float vB; void main() { vB = b * smoothstep(0.0, 0.15, position.y); gl_PointSize = (2.4 + 1.3 * b) * uPx; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position * 50.0, 1.0); }`,
+    vertexShader: STARV + `uniform float uPx; attribute float b; out float vB; void main() { vB = b * seen(position, 0.0, 0.15); gl_PointSize = (2.4 + 1.3 * b) * uPx; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * here(position) * 50.0, 1.0); }`,
     fragmentShader: `precision highp float; in float vB; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.0, 0.98, 0.95) * vB * 1.5 * max(1.0 - r * r, 0.0), 1.0); }` }));
   p.frustumCulled = false; p.renderOrder = -8; return p;
 }

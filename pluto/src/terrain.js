@@ -1,9 +1,10 @@
 // The ground, drawn: rings of grid round the camera, each twice as coarse as the one inside it, lifted to the ground's height on the
 // graphics card, every ring easing into the next so no seams show.
 import * as THREE from "three";
-import { L, N, CELL, P1, P1B, N1, P2, N2, AMP_B, R_PLUTO } from "./world.js";
+import { L, N, CELL, P1, P1B, N1, P2, N2, AMP_B, RS } from "./world.js";
 import { ORG, VOX, VX, VY, VZ } from "./cave.js";
 import { COMMON } from "./glsl.js";
+import { GLOBE } from "./globe.js";
 const LEVELS = 9, BASE = 0.2;
 const f = (x) => x.toFixed(6);
 const half = (a) => { const o = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) o[i] = THREE.DataUtils.toHalfFloat(a[i]); return o; };
@@ -46,7 +47,7 @@ export function makeTerrain(shared, cells) {
   return group;
 }
 const VS = COMMON + /* glsl */`
-uniform sampler2D uH, uM, uD1; uniform vec2 uOrg; uniform float uStep, uCells, uLast; uniform vec3 uCam; // uCam: the camera, in the world
+uniform sampler2D uH, uM, uD1; uniform vec2 uOrg; uniform float uStep, uCells, uLast; uniform vec3 uCam; uniform float uBend; // uCam: the camera, in the world
 out vec3 vRel; out vec2 vW; out float vDet;
 float H(ivec2 p) { return texelFetch(uH, p & ${N - 1}, 0).r; }
 float macro(vec2 w) { vec2 f = w / ${f(CELL)}; ivec2 i = ivec2(floor(f + 0.5)); vec2 a = f - vec2(i), x0 = 0.5 * (0.5 - a) * (0.5 - a), x1 = 0.75 - a * a, x2 = 0.5 * (0.5 + a) * (0.5 + a);
@@ -60,16 +61,17 @@ void main() {
   float lod = log2(uStep) + m;
   vDet = textureLod(uM, w / ${f(L)} + ${f(0.5 / N)}, 0.0).a * (textureLod(uD1, w / ${f(P1)}, max(lod + ${f(Math.log2(N1 / P1))}, 0.0)).r + ${f(AMP_B)} * textureLod(uD1, w / ${f(P1B)}, max(lod + ${f(Math.log2(N1 / P1B))}, 0.0)).r);
   vec3 p = vec3(w.x, macro(w) + vDet, w.y); vW = w; vRel = p - uCam;
-  vRel.y -= dot(vRel.xz, vRel.xz) / ${f(2 * R_PLUTO)}; // (the planet's own curve)
+  vRel.y -= dot(vRel.xz, vRel.xz) * uBend; // (the planet's own curve)
   gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0);
 }`;
 const FS = COMMON + /* glsl */`
-uniform sampler2D uM, uD1, uS1, uD2, uTrack; uniform vec3 uCam; uniform vec2 uRover; uniform vec3 uMouth; precision highp sampler3D; uniform sampler3D uCave;
+uniform sampler2D uM, uD1; uniform float uBend; uniform vec3 uHole;` + GLOBE + /* glsl */`
+uniform sampler2D uS1, uD2, uTrack; uniform vec3 uCam; uniform vec2 uRover; uniform vec3 uMouth; precision highp sampler3D; uniform sampler3D uCave;
 in vec3 vRel; in vec2 vW; in float vDet;
 void main() {
-  float dist = length(vRel);
+  float dist = length(vRel); vec2 ho = vW - uHole.xy; if (dot(ho, ho) < uHole.z * uHole.z) discard; // (the launch pad, open)
   vec4 M = texture(uM, vW / ${f(L)} + ${f(0.5 / N)}), A = texture(uD1, vW / ${f(P1)}), B = texture(uD1, vW / ${f(P1B)}), C = texture(uD2, vW / ${f(P2)}), C2 = texture(uD2, vW.yx / ${f(P2 * 8)}), C3 = texture(uD2, vW.yx / ${f(P2 / 4)} + 0.37);
-  float y = vRel.y + uCam.y + dot(vRel.xz, vRel.xz) / ${f(2 * R_PLUTO)}, cx = smoothstep(0.6, 1.0, abs(M.x)), cz = smoothstep(0.6, 1.0, abs(M.y)) * (1.0 - cx); // (cliffs take their grain from the side, or it smears down them)
+  float y = vRel.y + uCam.y + dot(vRel.xz, vRel.xz) * uBend, cx = smoothstep(0.6, 1.0, abs(M.x)), cz = smoothstep(0.6, 1.0, abs(M.y)) * (1.0 - cx); // (cliffs take their grain from the side, or it smears down them)
   if (cx + cz > 0.0) { vec2 sd = cx > cz ? vec2(vW.y, y) : vec2(vW.x, y); float k = cx + cz; C = mix(C, texture(uD2, sd / ${f(P2)}) * 1.6, k); C2 = mix(C2, texture(uD2, sd / ${f(P2 * 5)}) * 2.2, k); C3 *= 1.0 - k; }
   const float kB = ${f(AMP_B * P1 / P1B)};
   vec2 gs = M.xy + M.a * (A.yz + kB * B.yz);
@@ -92,5 +94,7 @@ void main() {
   alb *= 1.0 - 0.45 * track;
   float rough = sqrt(clamp(mix(0.42, 0.25, fr) * mix(0.42, 0.25, fr) + var * 0.9 + track * 0.1, 0.0, 0.6));
   float ao = clamp(0.8 + 0.5 * (A.r * M.a), 0.35, 1.15);
-  gl_FragColor = vec4(hazed(light(vRel, n, alb, rough, lit, ao), vRel), 1.0);
+  vec3 col = light(vRel, n, alb, rough, lit, ao);
+  if (uAir > 0.5) { float e = max(smoothstep(3400.0, 5900.0, length(vRel.xz)), smoothstep(2500.0, 7000.0, uHigh)); if (e > 0.0) col = mix(col, farGround(normalize(uEye + uL2P * vRel / ${f(RS)}), vRel), e); } // (its edge melts into the globe)
+  gl_FragColor = vec4(hazed(col, vRel), 1.0);
 }`;
