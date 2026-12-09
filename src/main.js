@@ -9,12 +9,26 @@
   for (let d = 0; d <= 9; d++) KEYMAP["Digit" + d] = String(d);
   KEYMAP.F11 = null; KEYMAP.AltLeft = "lalt"; // (no Tab: it paused, too easy to hit by accident; the author, 2026-12-06. P pauses)
 
+  // Pluto's BOOZE ELROY machines (?cabinet, inside a frame; the author, 2026-12-09): one look: no background, the default maze style,
+  // and no changing them; plain, since the machine draws the picture itself and this page only lies over its glass, unseen, for the
+  // clicks and the dialogs; the player's own saved looks (the same storage as the site's) are never touched
+  const CABINET = window !== window.top && new URLSearchParams(location.search).has("cabinet");
+  if (CABINET) {
+    const LOOK = { background: "none", mazeColor: 99, crtEffect: false }, K = "booze-elroy-options", S = Storage.prototype, get = S.getItem, set = S.setItem;
+    const mine = (s, k) => k === K && s === window.localStorage;
+    S.getItem = function (k) { const v = get.call(this, k); if (!mine(this, k)) return v; try { return JSON.stringify({ ...JSON.parse(v || "{}"), ...LOOK }); } catch { return v; } };
+    S.setItem = function (k, v) {
+      if (mine(this, k)) try { const own = JSON.parse(get.call(this, K) || "{}"), c = JSON.parse(v); for (const n in LOOK) if (n in own) c[n] = own[n]; else delete c[n]; v = JSON.stringify(c); } catch { /* ignore */ }
+      return set.call(this, k, v);
+    };
+  }
+
   async function start() {
     const down = {};
     const audio = BoozeAudio.createAudio(A.sounds);
     let muted = false;
     let volume = 60; // the page's volume slider, 0-100, 60 for new players (the game itself plays at a fixed 8: env.fixedVolume)
-    try {
+    if (!CABINET) try { // (a machine has its own volume, the bar's, at the new players' 60: the site's saved one doesn't count there, and isn't saved)
       muted = localStorage.getItem("booze-elroy-muted") === "1";
       const v = parseInt(localStorage.getItem("booze-elroy-volume"), 10);
       if (v >= 0 && v <= 100) volume = v;
@@ -795,7 +809,7 @@
     const styleName = (k, v) => k === "background" ? String(v) : v === 99 ? "default" : v === 100 ? "27" : v === 101 ? "28" : v === 0 ? "random" : String(v);
     function styleKey(e) {
       const sk = STYLE_KEYS[e.code], sc = core.g.scene.name;
-      if (!sk || e.ctrlKey || e.metaKey || e.altKey || sc === "nameEntry") return false;
+      if (!sk || CABINET || e.ctrlKey || e.metaKey || e.altKey || sc === "nameEntry") return false;
       e.preventDefault();
       const [k, d] = sk, list = k === "background" ? core.g.backgroundOptions.concat(["random"]) : MAZE_STYLES;
       const i = list.indexOf(core.g.config[k]), v = list[((i < 0 ? 0 : i + d) + list.length) % list.length];
@@ -997,7 +1011,7 @@
       volSlider.style.setProperty("--v", (muted ? 0 : volume) + "%");
       volSlider.title = "Volume " + (muted ? 0 : volume) + "%";
     }
-    const saveVolume = () => { try { localStorage.setItem("booze-elroy-muted", muted ? "1" : "0"); localStorage.setItem("booze-elroy-volume", String(volume)); } catch { /* ignore */ } };
+    const saveVolume = () => { if (CABINET) return; try { localStorage.setItem("booze-elroy-muted", muted ? "1" : "0"); localStorage.setItem("booze-elroy-volume", String(volume)); } catch { /* ignore */ } };
     function toggleMute() {
       if (muted || volume === 0) { muted = false; if (volume === 0) volume = 50; } else muted = true;
       saveVolume(); syncMute();
@@ -1094,7 +1108,7 @@
       syncLook();
     }
     window.addEventListener("keydown", (e) => {
-      if (dialogOpen() || core.g.scene.name === "nameEntry" || e.code !== "KeyC" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (CABINET || dialogOpen() || core.g.scene.name === "nameEntry" || e.code !== "KeyC" || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); cycleLook();
     });
     lookBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); }, true);

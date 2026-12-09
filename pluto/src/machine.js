@@ -9,8 +9,15 @@ export function machineArt(img, banner) { // the sign, the side, the panel
   return [mc, cc, jc];
 }
 export function machineGlass(sc, game) {
-  const shot = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.h), new THREE.ShaderMaterial({ uniforms: { uArt: { value: game || null }, uOn: { value: game ? 1 : 0 } }, vertexShader: "varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform sampler2D uArt; uniform float uOn; varying vec2 v; void main() { vec2 p = v * 2.0 - 1.0, q = p * (1.0 + 0.035 * p.yx * p.yx) * 1.02, e = smoothstep(vec2(1.0), vec2(0.985), abs(q)); vec2 t = q * 0.5 + 0.5; vec3 c = pow(texture2D(uArt, t).rgb, vec3(2.2)); float px = fwidth(t.y) * 288.0, l = 0.5 - 0.5 * cos(t.y * 288.0 * 6.2832); c *= mix(1.0, 0.72 + 0.5 * l, smoothstep(0.6, 0.25, px)); c = c * 1.35 + vec3(0.006, 0.007, 0.009); gl_FragColor = vec4(c * e.x * e.y * uOn * (1.0 - 0.15 * dot(p, p) * 0.5), 1.0); }` }));
+  const shot = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.h), new THREE.ShaderMaterial({ uniforms: { uArt: { value: game || null }, uOn: { value: game ? 1 : 0 } }, vertexShader: "varying vec2 v; varying vec3 vW, vN; void main() { v = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `uniform sampler2D uArt; uniform float uOn; varying vec2 v; varying vec3 vW, vN;
+      void main() { vec2 p = v * 2.0 - 1.0, q = p * (1.0 + 0.035 * p.yx * p.yx) * 1.02, e = smoothstep(vec2(1.0), vec2(0.985), abs(q)); vec2 t = q * 0.5 + 0.5; vec3 c = pow(texture2D(uArt, t).rgb, vec3(2.2)); float px = fwidth(t.y) * 288.0, l = 0.5 - 0.5 * cos(t.y * 288.0 * 6.2832); c *= mix(1.0, 0.72 + 0.5 * l, smoothstep(0.6, 0.25, px)); c *= 1.35; c = min(c, 0.9 + (c - 0.9) * 0.5) + vec3(0.006, 0.007, 0.009); c *= e.x * e.y * uOn * (1.0 - 0.15 * dot(p, p) * 0.5);
+      // the glass itself (the owner, 2026-12-09: clean, "but maybe subtly reflect the light of the room"; smudges and dust were tried and dropped):
+      // a soft band of the room's light that slides as you move, and a little more from above, where the lights are
+      vec3 r = reflect(normalize(vW - cameraPosition), normalize(vN)); vec2 s = v + r.xy * 0.45;
+      float band = exp(-pow((s.x * 0.8 + s.y * 0.6 - 0.95) * 3.2, 2.0)), above = smoothstep(-0.3, 0.9, r.y);
+      c += vec3(1.0, 0.9, 0.78) * (0.0007 + 0.008 * band + 0.0025 * above) * e.x * e.y;
+      gl_FragColor = vec4(c, 1.0); }` }));
   shot.position.set(sc.at[0] - 0.008, sc.at[1], sc.at[2]); shot.rotation.set(-sc.lean, -PI / 2, 0, "YXZ"); shot.updateMatrixWorld(); const out = new THREE.Vector3(0, 0, 1).transformDirection(shot.matrixWorld);
   return { shot, out };
 }
