@@ -3,12 +3,17 @@
 import * as THREE from "three";
 import { makePlace } from "./place.js";
 import * as LG from "./labgeo.js";
-import { smooth } from "./world.js";
+import { smooth, G as GRAV } from "./world.js";
 import LBAKE from "./deep/lab-bake.bin?url";
+import { makeCavern } from "./cavern.js";
+import { machineArt, machineGlass } from "./machine.js";
+import SPR from "../../assets/sprites/spr16.png?inline";
+import BANNER from "../../assets/images/banner.png?inline";
 const PI = Math.PI, FONT = "ui-monospace,Menlo,Consolas,monospace", canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; }, tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HAND = "'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
 export async function makeLab(renderer) {
-  const P = await makePlace(renderer, { build: LG.build, bake: LBAKE, probes: { lab: [6, 1.5, 0], ramp: [LG.RAMP.x0 + 40, -5.5, 0] }, boxes: { lab: [[0, 0, -LG.W], [LG.LEN, LG.H, LG.W]] }, haze: [0.005, 0.0055, 0.0045], thick: 0.03 }), g = P.geo; let t = 0, next = 0, fl = 1, flT = 0, burst = 0;
+  const picture = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; }), [img, banner] = await Promise.all([picture(SPR), picture(BANNER)]), [mc, cc, jc] = machineArt(img, banner);
+  const P = await makePlace(renderer, { build: LG.build, bake: LBAKE, maps: { marquee: tex(mc), cab: tex(cc), panel: tex(jc) }, probes: { lab: [6, 1.5, 0], ramp: [LG.RAMP.x0 + 40, -5.5, 0], grotto: [LG.GROTTO.x, LG.GROTTO.y + 1.5, LG.GROTTO.z] }, boxes: { lab: [[0, 0, -LG.W], [LG.LEN, LG.H, LG.W]] }, haze: [0.005, 0.0055, 0.0045], thick: 0.03 }), g = P.geo; let t = 0, next = 0, fl = 1, flT = 0, burst = 0;
   const plane = (w, h, c, k = 0.8) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(k, k, k) }));
   // the screens: what the lab was for (analyzing the alien landscape below), never quite explained
   const CS = g.screens.map((s) => { const [c, x] = canvas(256, 168), m = plane(s.w, s.h, c, 0.7); m.position.set(...s.at); m.rotation.y = s.yaw; P.scene.add(m); return { ...s, c, x, m }; });
@@ -44,6 +49,21 @@ export async function makeLab(renderer) {
   P.door = (i, sound) => { const L = locks[i]; if (!L.down) { if (sound) sound.rattle(); return false; } L.open = !L.open; if (sound) sound.hatch(L.open); return true; };
   P.openUp = (i) => Object.assign(locks[i], { down: true, a: 1, open: true, b: 1 }); // (?ramp: the first hatch already open)
   let drip = 3;
+  // ---- beyond the second hatch: the passage and the cavern (cavern.js), in the same scene so the walk through is seamless
+  const cav = P.cavern = makeCavern({ H2x: LG.H2.x, y0: LG.BOT, hatch: LG.H2, grotto: LG.GROTTO, cab: LG.CAB, furn: LG.FURN }); P.scene.add(cav.group); cav.group.visible = false;
+  { const free = P.free, inCav = (x) => x > LG.H2.x + 0.2; P.free = (x, z) => (inCav(x) ? !P.shut(x, z) && cav.free(x, z) : free(x, z)); P.floor = (x, z) => (inCav(x) ? cav.floor(x, z) : LG.floorY(x)); }
+  // jumping (the owner: "You should be able to jump in here"): the same long floating jump as outside (walker.js), in the cavern only (the lab, the ramp and the passage are too low)
+  const air = { on: false, vy: 0, y: 0 }; P.hop = () => { if (air.on || P.sit || P.me.x < cav.MOUTH + 1) return; Object.assign(air, { on: true, vy: 2.2, y: P.me.y }); };
+  // the grotto's BOOZE ELROY machine (the same as the station's: main.js plays it where you stand)
+  P.machine = machineGlass(g.screen, null); P.scene.add(P.machine.shot); P.cab = g.cab;
+  P.nearCab = () => P.me.x > LG.GROTTO.x - 60; P.inGrotto = () => P.me.x > LG.GROTTO.x - 8.5; /* (loaded from across the river, so it's ready by the time you're there) */ P.atMachine = () => P.me.x > LG.GROTTO.x - 8 && P.me.z > g.cab.z + 0.6 && P.facing(g.cab.x, g.cab.z + 0.4, 2.0, 0.6); /* (the machine faces +z) */
+  // somewhere to sit in the grotto (the owner: "be able to sit at the table and at the bar"): the three stools, facing the bar, and the table's two chairs;
+  // as in the station: where, which way you face, how high your eyes are. E sits down and gets up, or just walk off
+  { const { x: gx, z: gz } = LG.GROTTO, me = P.me, SITS = [...[-1.4, -0.2, 1.0].map((dx) => [gx + dx, gz + 1.85, Math.PI / 2, 1.5]), [gx + 5, gz - 1.2, Math.PI / 2, 1.18], [gx + 5, gz + 1.2, -Math.PI / 2, 1.18]]; P.sit = null;
+    P.atSeat = () => (P.sit || !P.inGrotto() ? null : SITS.filter((s) => Math.hypot(s[0] - me.x, s[1] - me.z) < 1.35 && Math.cos(Math.atan2(s[1] - me.z, s[0] - me.x) - me.yaw) > 0.35).sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.z) - Math.hypot(b[0] - me.x, b[1] - me.z))[0]);
+    P.sitDown = (s) => { P.sit = { s, t: 0, from: [me.x, me.z, me.y, me.yaw], up: false }; }; P.getUp = () => { if (P.sit && P.sit.t >= 1 && !P.sit.up) Object.assign(P.sit, { up: true, t: 0 }); };
+    P.seated = (dt, k) => { const S = P.sit, { s, from } = S, a = Math.atan2(Math.sin(s[2] - from[3]), Math.cos(s[2] - from[3])); if (S.t < 1) { const was = smooth(0, 1, S.t); S.t = Math.min(1, S.t + dt / 0.8); const q = smooth(0, 1, S.t), w = S.up ? 1 - q : q; me.x = from[0] + (s[0] - from[0]) * w; me.z = from[1] + (s[1] - from[1]) * w; me.y = from[2] + (s[3] - 1.66) * w; if (!S.up) me.yaw += a * (q - was); me.bob = 0; } else if (S.up) { P.sit = null; me.y = from[2]; } else if (k.go || k.side) P.getUp(); }; }
+  P.inCavern = () => P.me.x > LG.H2.x - 0.5; P.cavernMix = () => smooth(LG.H2.x + 2, cav.MOUTH + 6, P.me.x);
   P.frame = (dt, k, camera, playing, sound) => { t += dt;
     // the failing tube: mostly on, now and then a stutter
     if ((flT -= dt) < 0) { if (burst > 0) { burst--; fl = Math.random() < 0.5 ? 0.15 + Math.random() * 0.3 : 1; flT = 0.03 + Math.random() * 0.09; if (sound && fl < 0.5) sound.tick(0.5); } else { fl = 1; flT = 1.5 + Math.random() * 5; burst = 3 + Math.floor(Math.random() * 8); } }
@@ -52,6 +72,7 @@ export async function makeLab(renderer) {
       { const o = P.who[L.wl]; o.rotation.x = 2.4 * smooth(0, 1, L.a); o.position.copy(L.LV).sub(L.LV.clone().applyAxisAngle(X, o.rotation.x)); } { const o = P.who[L.wh]; o.rotation.y = 1.75 * L.b; o.position.copy(L.HG).sub(L.HG.clone().applyAxisAngle(Y, o.rotation.y)); }
       const on = L.a > 0.95, glow = 0.75 + 0.25 * Math.sin(t * (on ? 2 : 6)); L.lamp.material.color.setRGB(on ? 0.15 : 3 * glow, on ? 2.6 * glow : 0.1, on ? 0.5 : 0.05); L.U.value.set(on ? 0.1 : 1, on ? 1 : 0.06, on ? 0.25 : 0.03).multiplyScalar((on ? 0.3 : 0.6) * glow); }
     P.lift.a = clamp(P.lift.a + (P.lift.open ? dt : -dt) / 1.5, 0, 1); for (const [n, q] of [["liftL", -1], ["liftR", 1]]) P.who[n].position.z = q * P.lift.D * 0.94 * smooth(0, 1, P.lift.a);
-    if ((next -= dt) < 0) { next = 0.12; draw(); } const out = P.me.x > LG.LEN; P.move(dt, k, () => sound && sound.step(out ? 0.9 : 0.3)); P.look(dt, camera, false); if (sound) { sound.frame(out ? 0.5 : 0.15, 0); if (out && (drip -= dt) < 0) { drip = 1.5 + Math.random() * 5; sound.drip(); } } };
+    if ((next -= dt) < 0) { next = 0.12; draw(); } const cv = P.me.x > LG.H2.x, out = P.me.x > LG.LEN && !cv; cav.group.visible = P.me.x > LG.H2.x - 25 && (locks[1].b > 0.01 || cv); if (cav.group.visible) { camera.layers.enable(1); cav.frame(dt, P.me); } /* (the underbrush is on layer 1: the river's reflection leaves it out) */ cav.water.visible = P.me.x > LG.H2.x + 4;
+    if (P.sit) P.seated(dt, k); else P.move(dt, k, () => !air.on && sound && sound.step(cv ? 0.12 : out ? 0.9 : 0.3)); if (air.on) { air.vy -= GRAV * dt; air.y += air.vy * dt; const fl = P.floor(P.me.x, P.me.z); if (air.y <= fl && air.vy < 0) { air.on = false; P.me.y = fl; if (sound) sound.step(0.25); } else P.me.y = air.y; } P.look(dt, camera, false); if (sound) { sound.frame(cv ? 0 : out ? 0.5 : 0.15, 0); if (out && (drip -= dt) < 0) { drip = 1.5 + Math.random() * 5; sound.drip(); } } };
   draw(); return P;
 }

@@ -4,7 +4,7 @@
 // Metres; the elevator's doors at x = 0, the container along +x, its hatch at x = LEN.
 import * as THREE from "three";
 import { sheet, box, turned, tube, ball } from "./shapes.js";
-import { elevator } from "./fittings.js";
+import { elevator, cabinet } from "./fittings.js";
 import { makeKit } from "./kit.js";
 const PI = Math.PI;
 export const ALBEDO = { cwall: [0.2, 0.19, 0.18], sheet: [0.17, 0.175, 0.185], planks: [0.2, 0.16, 0.12], tread: [0.06, 0.055, 0.045], lift: [0.3, 0.3, 0.29], steel: [0.16, 0.165, 0.175], metal: [0.5, 0.5, 0.5], paint: [1, 1, 1], glow: [0, 0, 0], glass: [0, 0, 0] };
@@ -12,6 +12,13 @@ export const LEN = 12, W = 1.17, H = 2.45, HATCH = { x: LEN, z0: -0.45, z1: 0.45
 // the ramp (stage 2, the owner, 2026-12-09: "a long, dark ramp, lit with occasional dark track lights. At the bottom ... another hatch, with a lock / unlock thing"):
 // through the hatch a short landing, then 80 m down a rock passage, 14 m lower, a landing and the second hatch
 export const RAMP = { x0: LEN + 2, x1: LEN + 82, drop: 14 }, BOT = -RAMP.drop, H2 = { x: RAMP.x1 + 3.2, y: BOT, z0: -0.45, z1: 0.45, y0: 0.14, y1: 1.92 }, LEVER2 = { x: RAMP.x1 + 1.6, y: BOT + 1.32, z: -1.08 };
+// the grotto (the owner, 2026-12-09: past the river, a cave entrance, a short corridor down, "a much smaller, darker cavern ... cozy ... with a Booze Elroy machine
+// against one side"): its floor's middle; the cavern (cavern.js) makes the rock round it, this kit the machine, so its light is baked with the rest
+export const GROTTO = { x: 306.5, z: 15, y: BOT - 10.2 }, CAB = { x: GROTTO.x + 1.0, z: GROTTO.z - 3.5, yaw: Math.PI / 2 }; // (the machine's back against the north wall, facing in)
+// the owner's hideout (2026-12-09: the machine "to one side", "on the opposite side ... a lit glass neon bar ... No bartender, nobody here", "a glass table at the far end"):
+// what you can't walk through, as [x0, z0, x1, z1] (cavern.js free())
+const G_ = GROTTO; export const FURN = [[CAB.x - 0.42, CAB.z - 0.2, CAB.x + 0.42, CAB.z + 0.95], [G_.x - 2.35, G_.z + 2.15, G_.x + 1.95, G_.z + 2.95], [G_.x - 2.2, G_.z + 3.45, G_.x + 1.8, G_.z + 4.6],
+  ...[-1.4, -0.2, 1.0].map((dx) => [G_.x + dx - 0.25, G_.z + 1.6, G_.x + dx + 0.25, G_.z + 2.1]), [G_.x + 4.4, G_.z - 0.62, G_.x + 5.6, G_.z + 0.62], [G_.x + 4.7, G_.z - 1.55, G_.x + 5.3, G_.z - 0.85], [G_.x + 4.7, G_.z + 0.85, G_.x + 5.3, G_.z + 1.55]];
 export const floorY = (x) => (x < RAMP.x0 ? 0 : x > RAMP.x1 ? BOT : -RAMP.drop * (x - RAMP.x0) / (RAMP.x1 - RAMP.x0));
 const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
 const noise = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k), L = (a, b, t) => a + (b - a) * t;
@@ -63,6 +70,31 @@ export function build() {
       add(new THREE.CircleGeometry(0.04, 14).rotateX(PI / 2), "glow", { at: [x, y - 0.342, 0], tint: dead ? [0.02, 0.018, 0.015] : [1.6, 1.15, 0.6], ghost: true }); if (!dead) bulb(x, y - 0.38, 0, [0.42, 0.3, 0.16], 0.04); } }
   { const { x } = H2, Y = BOT, e = (a, b, c, d) => add(sheet([x, Y + c, a], [0, 0, b - a], [0, d - c, 0], 0.12), "steel", { tint: [0.22, 0.21, 0.19], off: 0 }); e(-1.6, H2.z0, -0.2, 3.1); e(H2.z1, 1.6, -0.2, 3.1); e(H2.z0, H2.z1, -0.2, H2.y0); e(H2.z0, H2.z1, H2.y1, 3.1); for (const z of [-1.0, 1.0]) add(box(0.12, 3.0, 0.16, 0.01, 0.3), "steel", { at: [x - 0.06, Y + 1.5, z], tint: [0.18, 0.17, 0.15] }); }
   hatch(H2, "hatch2", 2); add(box(0.5, 0.8, 0.2, 0.01, 0.2), "steel", { at: [LEVER2.x, LEVER2.y, LEVER2.z - 0.24], tint: [0.15, 0.15, 0.14] }); lever(LEVER2, "lever2");
+  K.room = "grotto"; { const { x, z, y } = GROTTO, { add } = K;
+    // the machine, turned to face into the room: built as the others are (facing -x), then turned about its back
+    { const i0 = K.parts.length, l0 = K.lights.length, sc = cabinet(K, CAB.x, y, CAB.z, 0), M = new THREE.Matrix4().makeTranslation(CAB.x, 0, CAB.z).multiply(new THREE.Matrix4().makeRotationY(CAB.yaw)).multiply(new THREE.Matrix4().makeTranslation(-CAB.x, 0, -CAB.z)), V = new THREE.Vector3();
+      for (const p of K.parts.slice(i0)) p.g.applyMatrix4(M); const pt = (a) => V.set(...a).applyMatrix4(M).toArray(), dir = (a) => V.set(...a).transformDirection(M).multiplyScalar(Math.hypot(...a)).toArray();
+      for (const L of K.lights.slice(l0)) { if (L.at) L.at = pt(L.at); else { L.o = pt(L.o); L.u = dir(L.u); L.v = dir(L.v); } } sc.at = pt(sc.at); sc.yaw = CAB.yaw; K.grottoScreen = sc; }
+    // the bar: a counter with a lit glass front and a glass top, neon along it, a back shelf of glowing bottles, a neon martini over them, three stools
+    const B0 = x - 2.2, B1 = x + 1.8, bm = (B0 + B1) / 2, bw = B1 - B0, FZ = z + 2.3, PINK = [3.2, 0.5, 2.3], CYAN = [0.5, 2.6, 3.0];
+    add(box(bw, 0.98, 0.5, 0.01), "paint", { at: [bm, y + 0.49, FZ + 0.27], tint: [0.015, 0.014, 0.02] });
+    add(box(bw - 0.1, 0.82, 0.01, 0.002), "glow", { at: [bm, y + 0.5, FZ + 0.03], tint: [0.32, 0.06, 0.42] }); add(box(bw + 0.02, 0.92, 0.015, 0.003), "glass", { at: [bm, y + 0.5, FZ] });
+    add(box(bw + 0.25, 0.035, 0.68, 0.006), "glass", { at: [bm, y + 1.0, FZ + 0.26] }); add(box(bw + 0.2, 0.012, 0.012, 0.002), "glow", { at: [bm, y + 0.975, FZ - 0.06], tint: CYAN });
+    add(box(bw, 0.02, 0.02, 0.004), "glow", { at: [bm, y + 0.93, FZ - 0.015], tint: PINK }); add(box(bw, 0.02, 0.02, 0.004), "glow", { at: [bm, y + 0.07, FZ - 0.015], tint: CYAN });
+    const SZ = z + 3.72; for (const h of [1.05, 1.45]) add(box(bw - 0.4, 0.03, 0.28, 0.006), "metal", { at: [bm, y + h, SZ], tint: [0.4, 0.4, 0.45] }); add(box(bw - 0.4, 1.3, 0.02, 0.004), "glow", { at: [bm, y + 1.25, SZ + 0.15], tint: [0.12, 0.02, 0.16] });
+    add(box(bw - 0.4, 0.8, 0.3, 0.01), "paint", { at: [bm, y + 0.4, SZ], tint: [0.015, 0.014, 0.02] }); add(box(bw - 0.4, 0.015, 0.015, 0.003), "glow", { at: [bm, y + 0.8, SZ - 0.155], tint: PINK });
+    { let q = 3; const rq = () => (q = q * 16807 % 2147483647) / 2147483647, BOT_C = [[1.6, 0.6, 0.1], [0.3, 1.4, 0.4], [1.4, 1.1, 0.2], [0.4, 0.6, 1.6], [1.5, 0.3, 0.6], [1.2, 1.2, 1.1], [0.8, 0.2, 1.4]];
+      for (const h of [1.065, 1.465]) for (let bx = B0 + 0.4; bx < B1 - 0.35; bx += 0.17 + 0.1 * rq()) { const t = 0.22 + 0.14 * rq(), w = 0.035 + 0.015 * rq(); add(turned([[0, 0], [w, 0], [w, t * 0.62], [w * 0.4, t * 0.78], [w * 0.32, t], [0, t]], 12), "glow", { at: [bx, y + h, SZ - 0.02 + 0.06 * (rq() - 0.5)], tint: BOT_C[Math.floor(rq() * BOT_C.length)].map((c) => c * 0.6) }); } }
+    { const mx = bm, my = y + 2.15, mz = SZ + 0.1, ln = (x0, y0, x1, y1, c) => add(box(Math.hypot(x1 - x0, y1 - y0), 0.022, 0.022, 0.005), "glow", { at: [mx + (x0 + x1) / 2, my + (y0 + y1) / 2, mz], turn: [0, 0, Math.atan2(y1 - y0, x1 - x0)], tint: c });
+      ln(-0.3, 0.3, 0.3, 0.3, CYAN); ln(-0.3, 0.3, 0, 0, CYAN); ln(0.3, 0.3, 0, 0, CYAN); ln(0, 0, 0, -0.3, CYAN); ln(-0.14, -0.3, 0.14, -0.3, CYAN); ln(0.06, 0.12, 0.2, 0.42, PINK); add(ball(0.045, 12, 8), "glow", { at: [mx + 0.06, my + 0.12, mz], tint: [0.6, 2.4, 0.4] }); }
+    for (const dx of [-1.4, -0.2, 1.0]) { add(turned([[0.16, 0], [0.16, 0.02], [0.03, 0.04], [0.025, 0.72], [0.0, 0.72]], 16), "metal", { at: [x + dx, y, z + 1.85], tint: [0.5, 0.5, 0.55] }); add(turned([[0, 0], [0.19, 0], [0.2, 0.04], [0.18, 0.07], [0, 0.08]], 20), "paint", { at: [x + dx, y + 0.71, z + 1.85], tint: [0.08, 0.02, 0.06] }); }
+    // the glass table at the far end, two chairs, a little glowing orb on it
+    { const tx = x + 5.0; add(turned([[0.22, 0], [0.22, 0.02], [0.04, 0.05], [0.035, 0.72], [0, 0.72]], 20), "metal", { at: [tx, y, z], tint: [0.5, 0.5, 0.55] }); add(turned([[0, 0], [0.56, 0], [0.56, 0.025], [0, 0.025]], 40), "glass", { at: [tx, y + 0.72, z] });
+      add(turned([[0.55, 0], [0.565, 0], [0.565, 0.012], [0.55, 0.012]], 40), "glow", { at: [tx, y + 0.715, z], tint: [0.3, 1.6, 1.9] }); add(ball(0.07, 16, 12), "glow", { at: [tx, y + 0.82, z], tint: [2.2, 1.4, 0.6] });
+      for (const s of [-1, 1]) { const cz = z + s * 1.2; add(box(0.45, 0.05, 0.45, 0.01), "paint", { at: [tx, y + 0.45, cz], tint: [0.05, 0.02, 0.06] }); add(box(0.45, 0.5, 0.04, 0.01), "paint", { at: [tx, y + 0.72, cz + s * 0.22], tint: [0.05, 0.02, 0.06] }); for (const a of [-1, 1]) for (const b of [-1, 1]) add(box(0.025, 0.45, 0.025, 0.004), "metal", { at: [tx + a * 0.19, y + 0.22, cz + b * 0.19], tint: [0.4, 0.4, 0.45] }); } }
+    // the light they throw (baked): the bar's neon, the sign, the orb, the plants round the walls, the machine
+    bulb(bm, y + 0.5, FZ - 0.4, [0.13, 0.03, 0.13], 0.3); bulb(bm, y + 2.1, SZ - 0.3, [0.035, 0.1, 0.12], 0.3); bulb(x + 5.0, y + 0.85, z, [0.13, 0.09, 0.04], 0.07);
+    for (const [dx, dz, c] of [[-4, -3, [0.05, 0.16, 0.12]], [-3, 3, [0.14, 0.04, 0.16]], [3.2, -3.2, [0.04, 0.08, 0.18]], [3.5, 3.0, [0.16, 0.1, 0.03]], [6, 0, [0.1, 0.05, 0.16]]]) bulb(x + dx, y + 0.5, z + dz, c.map((v) => v * 0.2), 0.3); bulb(CAB.x, y + 2.3, CAB.z + 1.6, [0.02, 0.016, 0.024], 0.5); }
   K.room = "lab";
   // ---- the lights: three fluorescent fittings, the middle one failing (group 1: lab.js flickers it)
   for (const [x, g] of [[2.6, 0], [6.1, 1], [9.6, 0]]) { add(box(1.3, 0.07, 0.2, 0.01, 0.3), "paint", { at: [x, H - 0.07, 0], tint: [0.3, 0.3, 0.28] }); for (const z of [-0.045, 0.045]) add(new THREE.CylinderGeometry(0.014, 0.014, 1.18, 10).rotateZ(PI / 2), "glow", { at: [x, H - 0.115, z], tint: [2.2, 2.4, 2.05], ghost: true, ...(g ? { who: "tube" } : {}) });
@@ -97,5 +129,5 @@ export function build() {
   chair(2.3, -0.4, -PI / 2 + 0.3); chair(8.6, -0.6, -PI / 2 - 0.4); chair(4.2, 0.58, PI / 2 + 0.6); // (pushed in at their desks: the aisle stays clear to the hatch) crate(11.0, 0, W - 0.42, 0.62, 0.5, 0.62, [0.22, 0.2, 0.1], 0.3);
   for (const pts of [[[0.4, 0.015, -W + 0.1], [1.4, 0.015, -0.4], [3.6, 0.015, 0.05], [5.9, 0.015, 0.7], [6.2, 0.015, W - 0.1]], [[3.5, 0.015, W - 0.1], [4.6, 0.015, 0.2], [7.4, 0.015, -0.2], [9.8, 0.015, -0.6], [10.8, 0.015, -W + 0.1]]]) add(tube(pts, 0.012, 80, false, 6), "paint", { tint: [0.03, 0.03, 0.03] });
   for (const [x, z] of [[1.9, 0.2], [3.1, -0.1], [5.0, 0.25], [7.9, 0.1], [9.9, -0.2], [10.6, 0.3]]) paper(x, 0.003, z, 1 + Math.floor(r() * 2));
-  void ball; return { ...K, lift, screens, board, start: [1.4, 0] };
+  void ball; return { ...K, lift, screens, board, screen: K.grottoScreen, cab: CAB, furn: FURN, start: [1.4, 0] };
 }

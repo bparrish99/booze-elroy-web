@@ -18,7 +18,7 @@ export function machineGlass(sc, game) {
       float band = exp(-pow((s.x * 0.8 + s.y * 0.6 - 0.95) * 3.2, 2.0)), above = smoothstep(-0.3, 0.9, r.y);
       c += vec3(1.0, 0.9, 0.78) * (0.0007 + 0.008 * band + 0.0025 * above) * e.x * e.y;
       gl_FragColor = vec4(c, 1.0); }` }));
-  shot.position.set(sc.at[0] - 0.008, sc.at[1], sc.at[2]); shot.rotation.set(-sc.lean, -PI / 2, 0, "YXZ"); shot.updateMatrixWorld(); const out = new THREE.Vector3(0, 0, 1).transformDirection(shot.matrixWorld);
+  const yw = sc.yaw || 0; shot.position.set(sc.at[0] - 0.008 * Math.cos(yw), sc.at[1], sc.at[2] + 0.008 * Math.sin(yw)); shot.rotation.set(-sc.lean, -PI / 2 + yw, 0, "YXZ"); /* (yaw: a machine turned from facing -x) */ shot.updateMatrixWorld(); const out = new THREE.Vector3(0, 0, 1).transformDirection(shot.matrixWorld);
   return { shot, out };
 }
 export function glassAt(sc, w, h) { const k = h / (2 * Math.max(0.5, 0.5 * 0.86 / Math.max(0.2, w / h)) * Math.tan(31 * PI / 180)), a = sc.w * k, b = sc.h * k; return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b }; }

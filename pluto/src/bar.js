@@ -188,6 +188,6 @@ tin: () => [surf("tin")], paint: () => [{ roughness: 0.5 }], metal: () => [{ rou
     },
     glassAt: (w, h) => glassAt(sc, w, h), // (and once you've stepped up to it)
     glass(camera, w, h) { const p = [[-1, 1], [1, -1]].map(([a, b]) => { const v = new THREE.Vector3(a * sc.w / 2, b * sc.h / 2, 0).applyMatrix4(shot.matrixWorld).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }); return { x: p[0][0], y: p[0][1], w: p[1][0] - p[0][0], h: p[1][1] - p[0][1] }; }, // (where the machine's glass is on your screen)
-    setGame(tx) { shot.material.uniforms.uArt.value = tx; shot.material.uniforms.uOn.value = tx ? 1 : 0; }, flames,
+    shot, setGame(tx) { shot.material.uniforms.uArt.value = tx; shot.material.uniforms.uOn.value = tx ? 1 : 0; }, flames,
   };
 }

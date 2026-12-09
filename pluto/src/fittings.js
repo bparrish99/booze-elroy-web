@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { sheet, box, turned, cut } from "./shapes.js";
 const PI = Math.PI;
 // the machine, its back to a wall at x = X, facing -x. Its side view, then its width along z
-export function cabinet({ add, panel }, X, Y, CZ) {
+export function cabinet({ add, panel }, X, Y, CZ, group = 3) { // (group: which of the place's live light groups its glow is on; 0: baked as it is)
   const W = 0.62, SIDE = [[0, 0], [0.74, 0], [0.74, 0.1], [0.72, 0.76], [0.8, 0.86], [0.78, 0.94], [0.56, 1.03], [0.4, 1.56], [0.6, 1.64], [0.6, 1.86], [0.08, 1.86], [0, 1.7]];
   const px = (d) => X - d; for (const s of [-1, 1]) add(cut(SIDE, 0.022, 0.004), "cab", { at: [px(0), Y + 0.02, CZ + s * (W / 2 + 0.011) - (s > 0 ? -0.011 : 0.011)], turn: [0, PI, 0], uv: [0, 0, 1, 1] });
   const face = (d0, y0, d1, y1, mat, o = {}) => { const g = sheet([px(d0), Y + y0 + 0.02, CZ - W / 2], [0, 0, W], [px(d1) - px(d0), y1 - y0, 0], o.step || 0.06); return add(g, mat, o); }; // (a panel across its front, from one point of the side view up to the next)
@@ -11,7 +11,7 @@ export function cabinet({ add, panel }, X, Y, CZ) {
   face(0.37, 1.565, 0.585, 1.645, "paint", { tint: [0.016, 0.016, 0.02] }); face(0.585, 1.645, 0.585, 1.855, "marquee", { uv: [0, 0, 1, 1], uvAxes: ["z", "y"] }); add(sheet([px(0.585), Y + 1.878, CZ - W / 2], [0, 0, W], [0.5, 0, 0], 0.1), "paint", { tint: [0.016, 0.016, 0.02] });
   add(box(0.02, 0.36, 0.3, 0.006), "metal", { at: [px(0.705), Y + 0.36, CZ], tint: [0.16, 0.16, 0.17] }); for (const z of [-0.06, 0.06]) { add(box(0.02, 0.07, 0.045, 0.006), "metal", { at: [px(0.72), Y + 0.44, CZ + z], tint: [0.4, 0.4, 0.42] }); add(box(0.006, 0.03, 0.02, 0.002), "glow", { at: [px(0.732), Y + 0.445, CZ + z], tint: [2.2, 0.25, 0.08], ghost: true }); }
   { const d = 0.655, y = Y + 0.995, t = Math.atan2(0.09, 0.225); add(turned([[0, 0], [0.03, 0], [0.03, 0.004], [0.006, 0.008], [0.006, 0.055], [0.012, 0.058], [0.02, 0.068], [0.02, 0.08], [0.012, 0.092], [0, 0.094]], 20), "paint", { at: [px(d), y - 0.005, CZ], turn: [0, 0, t], tint: [0.6, 0.02, 0.015] }); for (const z of [-0.2]) add(turned([[0, 0], [0.016, 0], [0.016, 0.006], [0.012, 0.01], [0, 0.011]], 16), "paint", { at: [px(d), y - 0.005, CZ + z], turn: [0, 0, t], tint: [0.75, 0.72, 0.65] }); }
-  const sl = Math.atan2(0.17, 0.55), sc = { at: [px(0.463), Y + 1.318, CZ], lean: sl, w: 0.4, h: 0.514 }; panel([px(0.56), Y + 1.1, CZ - 0.2], [0, 0, 0.4], [0.16, 0.5, 0], [2.6, 2.6, 2.6], 3); panel([px(0.6), Y + 1.68, CZ - 0.29], [0, 0, 0.58], [0, 0.17, 0], [7, 7, 7], 3);
+  const sl = Math.atan2(0.17, 0.55), sc = { at: [px(0.463), Y + 1.318, CZ], lean: sl, w: 0.4, h: 0.514 }; panel([px(0.56), Y + 1.1, CZ - 0.2], [0, 0, 0.4], [0.16, 0.5, 0], [2.6, 2.6, 2.6], group); panel([px(0.6), Y + 1.68, CZ - 0.29], [0, 0, 0.58], [0, 0.17, 0], [7, 7, 7], group);
   return sc;
 }
 // the elevator: an old steel car, its doorway at x = X looking along +x, three buttons (liftButtons, below). The doors (who: "liftL", "liftR") slide apart
