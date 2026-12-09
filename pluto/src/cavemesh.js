@@ -49,6 +49,8 @@ void main() {
     vec3 h = normalize(l / d - normalize(vRel)); float sp = pow(max(dot(n, h), 0.0), 46.0), c = pow(max(dot(-l / d, normalize(uLampD)), 0.0), 3.0);
     col += (vec3(1.0, 0.9, 0.72) * sp * 0.2 * c * smoothstep(0.25, 0.7, dot(n0, l / d)) + alb * vec3(0.8, 0.85, 0.9) * (0.09 + 0.4 * c)) * gLamp * uLampP.w * 9.0 / (10.0 + d * d * 0.12);
   }
+  float back = 0.35 + 0.65 * smoothstep(-0.9, 0.9, n.y * 0.5 + dot(n, normalize(-vRel + vec3(0.0, 0.6, 0.0)))); // (light going round and round in the ice: no shadow is quite black; the owner, 2026-12-08)
+  col += alb * back * (I.y * 0.5 + 0.75) * (vec3(0.62, 0.8, 1.0) * (uLampP.w * 0.062 / (1.0 + d * d * 0.006) + uHat.w * 0.045 / (1.0 + dot(vRel, vRel) * 0.01)) + vec3(0.5, 0.75, 1.0) * 0.004);
   vec3 q = uBar - vP; float far = length(q); if (far < 16.0) col += alb * vec3(1.0, 0.46, 0.16) * ray(vP + n0 * 0.3, q / far, far - 0.3, 5.0) * (0.25 + 0.75 * max(dot(n, q / far), 0.0)) * 0.75 * smoothstep(16.0, 5.0, far) / (0.5 + far * far * 0.35); // (the bar's window, warm on the ice)
   gl_FragColor = vec4(col, 1.0);
 }` })); m.frustumCulled = false; void MOUTH; return m;
