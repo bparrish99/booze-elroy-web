@@ -22,8 +22,8 @@ void air(vec3 d) { // from the ship: black overhead, the haze a thin blue line r
     col += vec3(1.0, 0.97, 0.9) * (26.0 * smoothstep(0.0034, 0.0020, sa) + 0.016 / (sa * 22.0 + 0.03) * exp(-sa * 9.0));
     vec3 q = uChar.xyz; float cb = dot(q, D), cq = cb * cb - dot(q, q) + uChar.w * uChar.w; if (cb > 0.0 && cq > 0.0) { vec3 n = normalize(D * (cb - sqrt(cq)) - q); col += charon(n); }
     { vec3 p = uEye - D * min(b, 0.0); float h = length(p) - 1.0; col += exp(-max(b, 0.0) * 5.0) * hz * up * (exp(-h * 130.0) + 0.35 * exp(-h * 38.0)) * smoothstep(-0.25, 0.35, dot(normalize(p), SUN)) * (1.0 + 2.5 * pow(max(s, 0.0), 6.0)); }
-  } else {
-    vec3 n = normalize(uEye + D * t), rel = d * t * ${RS.toFixed(1)}; float rim = 1.0 - abs(dot(n, D)); col = hazed(farGround(n, rel), rel) + hz * up * 0.5 * pow(clamp(rim, 0.0, 1.0), 5.0) * smoothstep(-0.2, 0.4, dot(n, SUN));
+  } else { // (thin: the air is only so deep, however far off you are: without that, Pluto was a shiny blue ball from space)
+    vec3 n = normalize(uEye + D * t), rel = d * t * ${RS.toFixed(1)}; float rim = 1.0 - abs(dot(n, D)); vec3 thin = rel * min(1.0, mix(170000.0, 9000.0, smoothstep(75000.0, 260000.0, uHigh)) / length(rel)); col = hazed(farGround(n, rel), thin) + hz * up * 0.5 * pow(clamp(rim, 0.0, 1.0), mix(5.0, 9.0, smoothstep(75000.0, 260000.0, uHigh))) * smoothstep(-0.2, 0.4, dot(n, SUN));
   }
   gl_FragColor = vec4(col, 1.0);
 }
