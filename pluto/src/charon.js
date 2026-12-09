@@ -1,14 +1,14 @@
 // Charon, as numbers (the owner, 2026-12-09: fly there with the jump drive and fly around it). Its shape: how high the ground is in any direction from its middle, what color, what's in shadow.
 // Made up, but after the real one: a dark red north, rough highlands, a canyon round its waist deep enough to fly in, smoother plains to the south with a mountain standing in a moat.
 // Its own directions: +z its north pole, +x the side toward the sun. Used by the worker (the shapes) and the ship (not flying into it).
-export const CR = 76440, LEVELS = 8, GRID = 48;
+export const CR = 76440, LEVELS = 11, GRID = 48; // (11: 1.5 m between points at the finest, near you; it was 8, 12 m, and the ground looked painted on: the owner, 2026-12-09)
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x, y, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647 - 1274126177) ^ Math.imul(s, 1103515245); h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 16), 2246822519); return (h ^ (h >>> 15)) >>> 0; };
 const U = 1 / 4294967296;
 function noise(x, y, z, s) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let u = x - i, v = y - j, w = z - k; u = u * u * u * (u * (u * 6 - 15) + 10); v = v * v * v * (v * (v * 6 - 15) + 10); w = w * w * w * (w * (w * 6 - 15) + 10); const c = (a, b, d) => hash(i + a, j + b, k + d, s) * U, l = (a, b, t) => a + (b - a) * t; return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w) * 2 - 1; }
 const fbm = (x, y, z, n, s) => { let a = 1, t = 0; for (let i = 0; i < n; i++) { t += a * noise(x, y, z, s + i); x = x * 2.03 + 3.1; y = y * 2.03 + 7.7; z = z * 2.03 + 1.3; a *= 0.5; } return t; };
 // craters, by size: cells this many meters across, one in each or none
-const SIZES = [42000, 19000, 8600, 3900, 1750, 800, 360], SHARE = [0.5, 0.55, 0.5, 0.5, 0.5, 0.5, 0.45];
+export const SIZES = [42000, 19000, 8600, 3900, 1750, 800, 360], SHARE = [0.5, 0.55, 0.5, 0.5, 0.5, 0.5, 0.45];
 let bright = 0;
 function craters(x, y, z, n, south, CR_ = CR, SZ = SIZES) { // x y z: on the ball, meters
   let h = 0; bright = 0;
@@ -39,7 +39,13 @@ function ground(nx, ny, nz, oct = 7, fine = 5) {
 // PL / SUN: Pluto and the sun in Charon's own directions, from globe.js CHARON / SUNV (charonview.js checks they still agree)
 export const PL = [-0.771, -0.547, -0.325], SUN = [0.851, 0, 0.526];
 export const SITE = (() => { const n = PL.map((v, i) => v + 0.9 * SUN[i]), l = Math.hypot(...n); return { n: n.map((v) => v / l), r0: 400, r1: 1200 }; })(); SITE.h = ground(...SITE.n);
-export function height(nx, ny, nz, oct = 7, fine = 5) { const h = ground(nx, ny, nz, oct, fine), d = 1 - (nx * SITE.n[0] + ny * SITE.n[1] + nz * SITE.n[2]); if (d > 2.6e-4) return h; const m = Math.sqrt(2 * Math.max(0, d)) * CR; return m >= SITE.r1 ? h : SITE.h + (h - SITE.h) * smooth(SITE.r0, SITE.r1, m); } // (2.6e-4: a little past r1)
+export function height(nx, ny, nz, oct = 7, fine = 5) { const h = ground(nx, ny, nz, oct, fine), d = 1 - (nx * SITE.n[0] + ny * SITE.n[1] + nz * SITE.n[2]); if (d > 2.6e-4) return h + grit(nx, ny, nz, fine, 1); const m = Math.sqrt(2 * Math.max(0, d)) * CR; return (m >= SITE.r1 ? h : SITE.h + (h - SITE.h) * smooth(SITE.r0, SITE.r1, m)) + grit(nx, ny, nz, fine, smooth(70, 160, m)); } // (2.6e-4: a little past r1)
+// the last few meters, only in the finest squares (fine 7 and up), so you see it close and the rover feels it (the owner, 2026-12-09: the ground round the landing area looked "painted on"):
+// bumps down to half a meter, little craters; round the base (wild 0) only the gentlest bumps, so nothing comes up through its floors
+function grit(nx, ny, nz, fine, wild) { if (fine < 7) return 0; const x = nx * CR, y = ny * CR, z = nz * CR, keep = bright; let h = fbm(x / 14, y / 14, z / 14, fine - 4, 71) * (0.07 + 0.3 * wild) + fbm(x / 3.1, y / 3.1, z / 3.1, 2, 77) * (0.025 + 0.05 * wild);
+  if (wild > 0) h += craters(x, y, z, fine - 5, 0, CR, GRIT) * 0.45 * wild; bright = keep; return h; }
+const GRIT = [150, 64, 28, 12];
+export const detailFor = (gap) => ({ oct: SIZES.filter((c) => c * 0.35 > gap).length, fine: Math.max(1, Math.min(9, Math.round(Math.log2(CR / 130 / gap)) + 2)) }); // (how much of the shape a square of this spacing carries)
 // ---- the four small moons (the owner, 2026-12-09): lumps of bright ice, an eighth of their real size like everything here, true to the real ones' shapes as far as anyone knows: Nix with its big reddish crater, Kerberos two lumps stuck together
 // R: its size, meters (the ball its heights are counted from); axes: how long, wide and tall for that; turn: seconds to go round once; tint
 const rock = (name, R, axes, seed, turn, tint, o = {}) => ({ name, R, axes, seed, turn, tint, levels: o.levels || 5, sizes: [1.15, 0.62, 0.3, 0.14, 0.066, 0.031, 0.0145].map((k) => k * R), ...o });
@@ -59,7 +65,7 @@ function sunAt(nx, ny, nz, S) { const up = nx * S[0] + ny * S[1] + nz * S[2]; if
 export const FACES = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, 1]], [[0, 1, 0], [-1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [0, 1, 0], [-1, 0, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]]];
 export function dirAt(f, u, v) { const [A, B, C] = FACES[f], x = A[0] + B[0] * u + C[0] * v, y = A[1] + B[1] * u + C[1] * v, z = A[2] + B[2] * u + C[2] * v, l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }
 export function patch(f, lv, i, j, S, rockN = -1) { // (rockN: one of the small moons, which turn, so no shadows worked out beforehand)
-  const B = ROCKS[rockN], R = B ? B.R : CR, SZ = B ? B.sizes : SIZES, height_ = B ? (x, y, z, a, b) => rockHeight(B, x, y, z, a, b) : height, G = GRID, W = G + 3, s = 2 / 2 ** lv, u0 = -1 + i * s, v0 = -1 + j * s, gap = R * s / G, oct = SZ.filter((c) => c * 0.35 > gap).length, fine = Math.max(1, Math.min(6, Math.round(Math.log2(R / (B ? 9 : 130) / gap)) + 2)), mid = dirAt(f, u0 + s / 2, v0 + s / 2), hm = height_(...mid, oct, fine), c = mid.map((q) => q * (R + hm));
+  const B = ROCKS[rockN], R = B ? B.R : CR, SZ = B ? B.sizes : SIZES, height_ = B ? (x, y, z, a, b) => rockHeight(B, x, y, z, a, b) : height, G = GRID, W = G + 3, s = 2 / 2 ** lv, u0 = -1 + i * s, v0 = -1 + j * s, gap = R * s / G, oct = B ? SZ.filter((c) => c * 0.35 > gap).length : detailFor(gap).oct, fine = B ? Math.max(1, Math.min(6, Math.round(Math.log2(R / 9 / gap)) + 2)) : detailFor(gap).fine, mid = dirAt(f, u0 + s / 2, v0 + s / 2), hm = height_(...mid, oct, fine), c = mid.map((q) => q * (R + hm));
   const P = new Float64Array(W * W * 3), D = [], col = new Float32Array((G + 1) ** 2 * 4), nor = new Float32Array((G + 1) ** 2 * 3); // (a row more all round, so the normals match across the joins)
   for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) { const n = dirAt(f, u0 + s * (a - 1) / G, v0 + s * (b - 1) / G), h = height_(...n, oct, fine), o = (b * W + a) * 3; for (let k = 0; k < 3; k++) P[o + k] = n[k] * (R + h) - c[k]; if (a && b && a < W - 1 && b < W - 1) { const q = (b - 1) * (G + 1) + a - 1; D[q] = n; if (B) rockColor(B, ...n, col, q * 4); else color(...n, h, col, q * 4); } }
   const L = (a, b) => D[b * (G + 1) + a], sh = new Float32Array((G / 2 + 1) ** 2); for (let b = 0; b <= G / 2; b++) for (let a = 0; a <= G / 2; a++) sh[b * (G / 2 + 1) + a] = B ? 1 : sunAt(...L(a * 2, b * 2), S);

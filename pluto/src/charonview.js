@@ -28,8 +28,8 @@ export function makeCharon(shared) {
     vec3 tri(sampler2D s, vec3 p, vec3 b, out vec3 g) { vec3 a = texture(s, p.yz).xyz * b.x, c = texture(s, p.zx).xyz * b.y, d = texture(s, p.xy).xyz * b.z; g = vec3(c.z + d.y, a.y + d.z, a.z + c.y); return vec3(a.x + c.x + d.x); }
     void main() { if (hash(gl_FragCoord.xy) > uFade) discard; vec3 n = normalize(vN), b = n * n; b /= b.x + b.y + b.z; float d = length(vR); vec3 v = -vR / d, g, h; vec3 alb = vC.rgb;
       float k = exp(-d / 26000.0), k1 = exp(-d / 4200.0), k2 = exp(-d / 260.0); float t = 0.0; vec3 q = vec3(0.0);
-      t += k * 0.3 * tri(uD1, vQ / 2048.0, b, g).x; q += g * k * 0.5; t += k1 * 0.26 * tri(uD1, vQ / 256.0, b, h).x; q += h * k1 * 0.5; if (k2 > 0.01) { t += k2 * 0.24 * tri(uD2, vQ / 8.0, b, h).x; q += h * k2 * 0.4; }
-      n = normalize(n - (q - n * dot(q, n))); alb *= clamp(1.0 + t, 0.5, 1.6); float nl = max(dot(n, uSunV), 0.0), nv = max(dot(n, v), 0.0);
+      t += k * 0.3 * tri(uD1, vQ / 2048.0, b, g).x; q += g * k * 0.5; t += k1 * 0.26 * tri(uD1, vQ / 256.0, b, h).x; q += h * k1 * 0.5; if (k2 > 0.01) { t += k2 * 0.24 * tri(uD2, vQ / 8.0, b, h).x; q += h * k2 * 0.4; float k3 = exp(-d / 45.0); if (k3 > 0.01) { t += k3 * 0.2 * tri(uD2, vQ / 1.7, b, h).x; q += h * k3 * 0.22; t += k3 * 0.1 * tri(uD1, vQ / 0.45, b, h).x; q += h * k3 * 0.1; } } // (k3: grit and pebbles up close, for the rover)
+      n = normalize(n - (q - n * dot(q, n))); alb *= clamp(1.0 + t, 0.5, 1.6); float nl = mix(max(dot(normalize(vN), uSunV), 0.0), clamp((dot(n, uSunV) + 0.08) / 1.08, 0.0, 1.0), 0.5) /* (the texture's grain only shades the light the ground itself gets: with the sun so low, every grain tilted away went black, "painted on") */, nv = max(dot(n, v), 0.0);
       vec3 c = alb * SUNC * vC.a * mix(nl, 2.0 * nl / max(nl + nv, 0.05), 0.35); // (airless dust: its edge is as bright as its middle)
       c += alb * vec3(0.05, 0.047, 0.042) * (0.12 + max(dot(n, uPl), 0.0)); // (a little light off Pluto)
       c += alb * SUNC * 0.02 * smoothstep(-0.15, 0.3, dot(normalize(vN), uSunV)); gl_FragColor = vec4(c, 1.0); }` });

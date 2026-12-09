@@ -17,6 +17,19 @@ export const AIR = { x0: -4, x1: 0, w: 1.4, h: 2.8 }, SPINE = { x0: 0, w: 1.4, w
 export const DOMES = [{ n: "lab", x: 12, z: -16, R: 6 }, { n: "garden", x: 12, z: 16, R: 6 }, { n: "bed", x: 30, z: -15, R: 5.2 }, { n: "lounge", x: 44, z: 0, R: 7.5 }]; // (spread out: the owner, 2026-12-09, "the corridors should be longer, each module considerably more spaced out")
 export const RING = 3.0, SILL = 1.05; // (the domes: walls RING high, the counters' tops at SILL, the windows over them)
 export const CAB = { x: 44, z: -6.55, yaw: PI / 2 }; // (in the lounge, its back to the wall, facing in)
+// the rover garage (the owner, 2026-12-09: "a new corridor that leads to... a rover garage! Where I can get on a rover and then go drivin' around Charon"): across the spine
+// from the bedroom, a corridor from the spine's second vestibule; its big door (dx0..dx1, dh high) at the far end, the ramp down to the ground outside; park: where the rover waits
+export const GARAGE = { x0: 23.5, x1: 36.5, z0: 12, z1: 26, H: 4.6, dx0: 27, dx1: 33, dh: 3.4, ramp: 2.5, park: [30, 18.6, PI / 2] };
+// what the rover can't drive through, outside and in the garage: boxes [x0, z0, x1, z1] and circles [x, z, r] (the garage's furniture is added by build())
+export function rovSolids() { const B = [], C = [], SW = SPINE.w, cos = Math.cos(PI / 12), G = GARAGE, LG = DOMES[3];
+  B.push([AIR.x0 - 0.3, -AIR.w - 0.3, 0.1, AIR.w + 0.3], [0, -SW - 0.15, LG.x - LG.R * cos + 0.2, SW + 0.15]);
+  for (const d of DOMES) { C.push([d.x, d.z, d.R + 0.2]); if (d.n !== "lounge") { const s = Math.sign(d.z), e = d.z - s * d.R * cos; B.push([d.x - 1.15, Math.min(s * SW, e), d.x + 1.15, Math.max(s * SW, e)]); } }
+  B.push([G.park[0] - 1.15, SW, G.park[0] + 1.15, G.z0], [G.x0 - 0.2, G.z0 - 0.2, G.x1 + 0.2, G.z0 + 0.12], [G.x0 - 0.2, G.z0, G.x0 + 0.12, G.z1], [G.x1 - 0.12, G.z0, G.x1 + 0.2, G.z1], [G.x0 - 0.2, G.z1 - 0.12, G.dx0, G.z1 + 0.2], [G.dx1, G.z1 - 0.12, G.x1 + 0.2, G.z1 + 0.2]);
+  C.push([PADL.x, PADL.z, 4.6], [-7, -11, 0.4], [-11, -16, 2.0]); B.push([-14.3, 6.8, -11.7, 15.2]);
+  for (const [cx, cz, r] of [[-5, 17, 0.2], [-5, 19.6, 0.1], [-9.5, 21, 0.9]]) { const c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r)), hx = 3 * c + 1.2 * sn, hz = 3 * sn + 1.2 * c; B.push([cx - hx, cz - hz, cx + hx, cz + hz]); }
+  for (const z of [-34, -39, -44]) for (let x = -2; x <= 26; x += 4.2) B.push([x - 0.95, z - 1.85, x + 0.95, z + 1.85]);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * 2 * PI; C.push([APRON.x + Math.cos(a) * 52, Math.sin(a) * 52, 0.25]); }
+  return { B, C }; }
 // ---- round the base, outside (the owner, 2026-12-09: "the base appears to be sitting on a perfectly smooth black disk. Be nice to jazz up the landing environment"):
 // a field of solar panels turned to the low sun, a radio mast and a dish, fuel tanks on cradles, stacked cargo containers, a cable to the spine, beacons round the edge.
 // put(geometry, color, glowing): basegeo.js bakes it with the rest (seen through the windows), baseout.js draws the same from the ship
@@ -46,6 +59,7 @@ export function build() {
   // the sun and Pluto's light, from far off (the glass lets them in)
   { const S = SUNL, P = PLL, c = [APRON.x, 0, 0], far = 70, sq = 26, frame = (d) => { const u = norm([-d[2], 0, d[0]]), v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]; return [u, v]; };
     for (const [d, col] of [[S, [5.5, 5.2, 4.6]], [P, [0.5, 0.44, 0.38]]]) { const [u, v] = frame(d), o = c.map((q, i) => q + d[i] * far - (u[i] + v[i]) * sq / 2); panel(o, u.map((q) => q * sq), v.map((q) => q * sq), col); } }
+  { const r = 70; panel([APRON.x - r, -0.27, -r], [0, 0, 2 * r], [2 * r, 0, 0], [0.05, 0.048, 0.045]); } // (the sunlit ground's glow on the walls outside: they were black beside it)
   // ---- the airlock: the outer hatch at x = AIR.x0, round, like the station's
   { const { x0, x1, w, h } = AIR; floor(x0, -w, x1, w, "tread"); walk(x0, -w, x1 + 0.4, w); wall(x0, -w, x1, -w, 0, h, 0.2, "steel"); wall(x1, w, x0, w, 0, h, 0.2, "steel"); wall(x0, w, x0, -w, 0, h, 0.2, "steel"); add(sheet([x0, h, -w], [x1 - x0, 0, 0], [0, 0, 2 * w], 0.2), "white");
     add(box(x1 - x0, 0.2, 2 * w + 0.44, 0.02, 0.3), "steel", { at: [(x0 + x1) / 2, h + 0.12, 0] }); for (const s of [-1, 1]) add(box(x1 - x0, h + 0.2, 0.2, 0.02, 0.3), "steel", { at: [(x0 + x1) / 2, (h + 0.2) / 2 - 0.25, s * (w + 0.12)] }); add(box(0.2, h + 0.45, 2 * w + 0.44, 0.02, 0.3), "steel", { at: [x0 - 0.12, (h + 0.45) / 2 - 0.25, 0] });
@@ -95,7 +109,7 @@ export function build() {
     quad([u0, SH, -SW], [u1, SH, -SW], [u1, SH, SW], [u0, SH, SW], [0, -1, 0]); quad([u0, SH + 0.12, -SW - 0.12], [u1, SH + 0.12, -SW - 0.12], [u1, SH + 0.12, SW + 0.12], [u0, SH + 0.12, SW + 0.12], [0, 1, 0]);
     const m = (u0 + u1) / 2; add(box(0.9, 0.03, 0.9, 0.01, 0.3), "glow", { at: [m, SH - 0.015, 0], tint: [1.4, 1.36, 1.3], ghost: true }); bulb(m, SH - 0.25, 0, [1, 0.95, 0.88].map((v) => v * 0.3), 0.15); };
   quad([S0, 0, -SW], [LG.x - LG.R * cos, 0, -SW], [LG.x - LG.R * cos, 0, SW], [S0, 0, SW], [0, 1, 0], "paint", { tint: FLOOR }); walk(S0 - 0.4, -SW, S1 + 1.4, SW); // (the spine's floor, from the airlock to the lounge's floor)
-  { const [A, , B] = DOMES, AH = AIR.h; hall("x", 0, SW, S0, A.x - 1.3, [{ h: AH, ho: AH + 0.22 }, {}]); vest(A.x - 1.3, A.x + 1.3, { [-1]: [A.x], [1]: [A.x] }); hall("x", 0, SW, A.x + 1.3, B.x - 1.3, [{}, {}]); vest(B.x - 1.3, B.x + 1.3, { [-1]: [B.x] }); hall("x", 0, SW, B.x + 1.3, S1, [{}, { q: LG.x - (LG.R + 0.14) * cos }]); }
+  { const [A, , B] = DOMES, AH = AIR.h; hall("x", 0, SW, S0, A.x - 1.3, [{ h: AH, ho: AH + 0.22 }, {}]); vest(A.x - 1.3, A.x + 1.3, { [-1]: [A.x], [1]: [A.x] }); hall("x", 0, SW, A.x + 1.3, B.x - 1.3, [{}, {}]); vest(B.x - 1.3, B.x + 1.3, { [-1]: [B.x], [1]: [GARAGE.park[0]] }); hall("x", 0, SW, B.x + 1.3, S1, [{}, { q: LG.x - (LG.R + 0.14) * cos }]); }
   // ---- the domes (the owner, 2026-12-09: Planetbase's bases, "not dark and desolate, brightly lit rooms, very livable"; then, with a picture of a white sci-fi room:
   // "it still needs to feel MORE inside ... more walls / ceilings and just an array of windows around the rooms"; and "polygonal windows, angles ... they shouldn't look like
   // snow globes"): a 12-sided room, white walls with an 8-sided window in each side over a counter (stools at it, "as if you could sit at a bar stool around the edges
@@ -130,6 +144,46 @@ export function build() {
   for (const d of DOMES.filter((q) => q.n !== "lounge")) { K.room = d.n; const s = Math.sign(d.z), pin = d.z - s * (d.R * cos - 0.02), pout = d.z - s * ((d.R + 0.14) * cos), fl = d.z - s * d.R * cos;
     walk(d.x - DW + 0.05, Math.min(s * SW, pin) - 2.0, d.x + DW - 0.05, Math.max(s * SW, pin) + 2.0);
     if (s < 0) hall("z", d.x, DW, pin, -SW, [{ q: pout }, {}], { f0: fl, f1: -SW }); else hall("z", d.x, DW, SW, pin, [{}, { q: pout }], { f0: SW, f1: fl }); }
+  // ---- the rover garage: a plain white box of a building, its floor grey with the bay marked in yellow, a big door at the far end, lights in strips; a bench and
+  // tools, spare wheels, a charging post, suit lockers by the door in, a hoist on a beam (the rover itself is base.js's, live)
+  const rov = rovSolids(); { const G = GARAGE, { x0, x1, z0, z1, H, dx0, dx1, dh } = G, cx = G.park[0], YEL = [0.8, 0.6, 0.05], BLK = [0.06, 0.06, 0.07], GREY = [0.42, 0.43, 0.45]; K.room = "garage";
+    const gb = (a, b, c, d) => { block(a, b, c, d); rov.B.push([a, b, c, d]); };
+    walk(x0 + 0.25, z0 + 0.25, x1 - 0.25, z1 - 0.4); walk(cx - DW + 0.05, SW - 2.0, cx + DW - 0.05, z0 + 2.0);
+    hall("z", cx, DW, SW, z0, [{}, { q: z0 - 0.16 }], { f0: SW, f1: z0 });
+    quad([x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [0, 1, 0], "paint", { tint: GREY }, 0.5);
+    for (const [a, b, c, d] of [[cx - 2.6, 13.6, cx - 2.5, 24.2], [cx + 2.5, 13.6, cx + 2.6, 24.2], [cx - 2.6, 13.6, cx + 2.6, 13.7]]) add(box(c - a, 0.006, d - b, 0.002), "paint", { at: [(a + c) / 2, 0.003, (b + d) / 2], tint: YEL }); // (the bay's lines)
+    for (let x = dx0, i = 0; x < dx1 - 0.01; x += 0.5, i++) add(box(0.5, 0.006, 0.5, 0.002), "paint", { at: [x + 0.25, 0.003, z1 - 0.45], tint: i % 2 ? BLK : YEL }); // (hazard stripes at the door)
+    const wins = (L) => [0.25, 0.5, 0.75].map((t) => ({ c: L * t, w: 1.6, y0: 1.5, y1: 2.5, ch: 0.22 }));
+    // the walls: the way in (a door like the domes'), the long sides with windows, the end with the big door
+    { const a = cx - DW, b = cx + DW; wallRun([x0, z0], [a, z0], [x0 - 0.16, z0 - 0.16], [a - 0.12, z0 - 0.16], [0, 1], H + 0.02); wallRun([b, z0], [x1, z0], [b + 0.12, z0 - 0.16], [x1 + 0.16, z0 - 0.16], [0, 1], H + 0.02);
+      quad([a, SH, z0], [b, SH, z0], [b, H, z0], [a, H, z0], [0, 0, 1]); quad([a - 0.12, SH + 0.12, z0 - 0.16], [b + 0.12, SH + 0.12, z0 - 0.16], [b + 0.12, H + 0.02, z0 - 0.16], [a - 0.12, H + 0.02, z0 - 0.16], [0, 0, -1]); }
+    wallRun([x0, z1], [x0, z0], [x0 - 0.16, z1 + 0.16], [x0 - 0.16, z0 - 0.16], [1, 0], H + 0.02, wins(z1 - z0)); wallRun([x1, z0], [x1, z1], [x1 + 0.16, z0 - 0.16], [x1 + 0.16, z1 + 0.16], [-1, 0], H + 0.02, wins(z1 - z0));
+    wallRun([dx0, z1], [x0, z1], [dx0, z1 + 0.16], [x0 - 0.16, z1 + 0.16], [0, -1], H + 0.02); wallRun([x1, z1], [dx1, z1], [x1 + 0.16, z1 + 0.16], [dx1, z1 + 0.16], [0, -1], H + 0.02);
+    quad([dx0, dh, z1], [dx1, dh, z1], [dx1, H, z1], [dx0, H, z1], [0, 0, -1]); quad([dx0, dh, z1 + 0.16], [dx1, dh, z1 + 0.16], [dx1, H + 0.02, z1 + 0.16], [dx0, H + 0.02, z1 + 0.16], [0, 0, 1]);
+    quad([dx0, dh, z1], [dx1, dh, z1], [dx1, dh, z1 + 0.16], [dx0, dh, z1 + 0.16], [0, -1, 0], "white", {}, 0.12); for (const [x, s] of [[dx0, 1], [dx1, -1]]) { quad([x, -0.25, z1], [x, -0.25, z1 + 0.16], [x, dh, z1 + 0.16], [x, dh, z1], [s, 0, 0], "white", {}, 0.12); for (let y = 0, i = 0; y < dh - 0.01; y += 0.4, i++) add(box(0.02, 0.4, 0.14, 0.002), "paint", { at: [x + s * 0.012, y + 0.2, z1 - 0.07], tint: i % 2 ? BLK : YEL }); }
+    // the ceiling, its light strips, the roof over it all; corner posts outside
+    quad([x0, H, z0], [x1, H, z0], [x1, H, z1], [x0, H, z1], [0, -1, 0], "white", {}, 0.5); add(box(x1 - x0 + 0.5, 0.18, z1 - z0 + 0.5, 0.02, 0.5), "white", { at: [(x0 + x1) / 2, H + 0.11, (z0 + z1) / 2] });
+    for (const x of [cx - 4, cx, cx + 4]) { add(box(0.18, 0.03, z1 - z0 - 2, 0.01, 0.4), "glow", { at: [x, H - 0.015, (z0 + z1) / 2], tint: [1.4, 1.38, 1.32], ghost: true }); for (let z = z0 + 2.5; z < z1 - 1; z += 3.5) bulb(x, H - 0.3, z, [1, 0.97, 0.92].map((v) => v * 0.22), 0.15); }
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) add(box(0.34, H + 0.45, 0.34, 0.02, 0.3), "white", { at: [x + Math.sign(x - cx) * 0.08, (H + 0.2) / 2 - 0.25 + 0.02, z + Math.sign(z - (z0 + z1) / 2) * 0.08] });
+    { const y = H + 6; panel([cx - 3, y, (z0 + z1) / 2 - 3], [6, 0, 0], [0, 0, 6], [0.2, 0.19, 0.18]); }
+    // the workbench along the west wall: a wood top, a pegboard of tools over it, a red tool chest beside it
+    { const bx = x0 + 0.45; add(box(0.8, 0.06, 3.2, 0.01, 0.3), "paint", { at: [bx, 0.92, 16.4], tint: WOOD }); for (const z of [14.9, 17.9]) for (const dx of [-0.33, 0.33]) add(box(0.06, 0.89, 0.06, 0.01), "paint", { at: [bx + dx, 0.445, z], tint: [0.3, 0.31, 0.33] }); add(box(0.7, 0.04, 3.0, 0.01), "paint", { at: [bx, 0.3, 16.4], tint: [0.3, 0.31, 0.33] });
+      add(box(0.03, 1.1, 3.0, 0.005, 0.3), "paint", { at: [x0 + 0.03, 1.65, 16.4], tint: [0.22, 0.24, 0.27] }); for (let k = 0; k < 14; k++) { const z = 15.1 + (k % 7) * 0.4, y = 1.35 + Math.floor(k / 7) * 0.5, l = 0.18 + (k * 7 % 5) * 0.05; add(box(0.03, l, 0.05, 0.005), "metal", { at: [x0 + 0.06, y, z], tint: [[0.7, 0.7, 0.72], [0.75, 0.15, 0.1], [0.15, 0.3, 0.7], [0.75, 0.6, 0.1]][k % 4] }); }
+      add(box(0.3, 0.12, 0.2, 0.01), "paint", { at: [bx + 0.1, 1.01, 15.6], tint: [0.15, 0.3, 0.7] }); add(tube([[bx - 0.1, 0.96, 17.0], [bx + 0.2, 0.96, 17.3]], 0.02, 1, false, 6), "metal", { tint: [0.6, 0.6, 0.62] }); add(turned([[0, 0], [0.09, 0], [0.09, 0.12], [0, 0.12]], 12), "paint", { at: [bx - 0.15, 0.95, 16.1], tint: [0.8, 0.8, 0.78] });
+      add(box(0.6, 1.0, 0.9, 0.01, 0.3), "paint", { at: [x0 + 0.4, 0.5, 18.7], tint: [0.65, 0.08, 0.06] }); for (let k = 0; k < 5; k++) add(box(0.01, 0.012, 0.6, 0.002), "metal", { at: [x0 + 0.705, 0.18 + k * 0.17, 18.7], tint: [0.7, 0.7, 0.72] }); gb(x0, 14.7, x0 + 0.9, 19.2); }
+    // spare wheels on a rack, the same as the rover's
+    { const rz = 22.6; add(box(0.06, 1.5, 2.6, 0.01), "paint", { at: [x0 + 0.15, 0.75, rz], tint: [0.3, 0.31, 0.33] }); add(box(0.06, 1.5, 2.6, 0.01), "paint", { at: [x0 + 0.75, 0.75, rz], tint: [0.3, 0.31, 0.33] }); for (const y of [0.3, 1.0]) add(box(0.66, 0.04, 2.6, 0.01), "paint", { at: [x0 + 0.45, y, rz], tint: [0.3, 0.31, 0.33] });
+      for (const y of [0.66, 1.36]) for (let k = 0; k < 3; k++) { add(turned([[0, -0.14], [0.34, -0.14], [0.34, 0.14], [0, 0.14]], 20).rotateZ(PI / 2).translate(x0 + 0.45, y, rz - 0.8 + k * 0.8), "metal", { tint: [0.33, 0.34, 0.37] }); add(turned([[0, -0.15], [0.15, -0.15], [0.15, 0.15], [0, 0.15]], 10).rotateZ(PI / 2).translate(x0 + 0.45, y, rz - 0.8 + k * 0.8), "metal", { tint: [0.85, 0.63, 0.15] }); } gb(x0, 21.2, x0 + 0.95, 24); }
+    // the charging post on the east side of the bay, its cable coiled on a hook; battery packs; shelves of crates
+    { const px = cx + 3.3, pz = 17.2; add(box(0.35, 1.5, 0.35, 0.02, 0.3), "white", { at: [px, 0.75, pz] }); add(box(0.02, 0.3, 0.22, 0.005), "glow", { at: [px - 0.18, 1.2, pz], tint: [0.2, 1.4, 0.5], ghost: true }); add(tube(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * 2 * PI; return [px - 0.2, 0.9 + Math.sin(a) * 0.18, pz + 0.05 + Math.cos(a) * 0.18]; }), 0.02, 40, true, 6), "paint", { tint: BLK }); add(tube([[px - 0.18, 0.75, pz + 0.2], [px - 0.6, 0.02, pz + 0.6], [px - 1.2, 0.02, pz + 0.9]], 0.02, 20, false, 6), "paint", { tint: BLK }); gb(px - 0.3, pz - 0.3, px + 0.3, pz + 0.3);
+      for (let k = 0; k < 3; k++) add(box(0.6, 0.45, 0.45, 0.02, 0.2), "paint", { at: [x1 - 0.45, 0.225 + (k === 2 ? 0.45 : 0), 15.0 + (k === 2 ? 0 : k * 0.5)], tint: [0.2, 0.22, 0.25] }); gb(x1 - 0.8, 14.7, x1, 15.8);
+      { const sz = 21.5; for (const y of [0.05, 0.75, 1.45, 2.15]) add(box(0.55, 0.04, 3.0, 0.01), "paint", { at: [x1 - 0.32, y, sz], tint: [0.3, 0.31, 0.33] }); for (const z of [sz - 1.48, sz + 1.48]) for (const dx of [-0.25, 0.25]) add(box(0.04, 2.2, 0.04, 0.005), "paint", { at: [x1 - 0.32 + dx, 1.1, z], tint: [0.3, 0.31, 0.33] });
+        for (let k = 0; k < 9; k++) { const y = 0.07 + Math.floor(k / 3) * 0.7, z = sz - 1.0 + (k % 3) * 1.0, h = 0.3 + (k * 5 % 3) * 0.08; add(box(0.45, h, 0.6 + (k % 2) * 0.2, 0.01, 0.2), "paint", { at: [x1 - 0.32, y + h / 2, z], tint: [[0.7, 0.55, 0.3], [0.25, 0.4, 0.3], [0.8, 0.8, 0.78]][k % 3] }); } gb(x1 - 0.7, sz - 1.6, x1, sz + 1.6); } }
+    // suit lockers beside the way in; a fire extinguisher
+    { for (let k = 0; k < 3; k++) { const lx = cx - 2.0 - k * 0.62; add(box(0.6, 1.95, 0.5, 0.01, 0.2), "white", { at: [lx, 0.975, z0 + 0.27] }); add(box(0.56, 1.88, 0.01, 0.003), "paint", { at: [lx, 0.98, z0 + 0.525], tint: [0.88, 0.88, 0.87] }); add(box(0.02, 0.18, 0.02, 0.003), "metal", { at: [lx + 0.2, 1.05, z0 + 0.54], tint: [0.4, 0.4, 0.42] }); for (let j = 0; j < 4; j++) add(box(0.3, 0.012, 0.005, 0.001), "paint", { at: [lx, 1.6 + j * 0.04, z0 + 0.53], tint: [0.4, 0.4, 0.42] }); add(box(0.56, 0.06, 0.01, 0.002), "paint", { at: [lx, 1.85, z0 + 0.53], tint: [0.85, 0.35, 0.05] }); } gb(cx - 3.6, z0, cx - 1.65, z0 + 0.6);
+      add(turned([[0, 0], [0.08, 0], [0.08, 0.45], [0.04, 0.52], [0, 0.52]], 14), "paint", { at: [cx + 3.4, 0.6, z0 + 0.15], tint: [0.75, 0.06, 0.04] }); add(box(0.22, 0.04, 0.1, 0.005), "metal", { at: [cx + 3.4, 0.58, z0 + 0.12], tint: [0.4, 0.4, 0.42] }); }
+    // a beam across the bay with a hoist hanging from it
+    { const y = H - 0.45; add(box(x1 - x0, 0.3, 0.16, 0.01, 0.3), "paint", { at: [(x0 + x1) / 2, y, 21.2], tint: YEL }); add(box(0.4, 0.3, 0.3, 0.02, 0.2), "paint", { at: [cx - 1.5, y - 0.3, 21.2], tint: [0.3, 0.31, 0.33] }); add(tube([[cx - 1.5, y - 0.45, 21.2], [cx - 1.5, 2.6, 21.2]], 0.012, 1, false, 4), "metal", { tint: [0.5, 0.5, 0.52] }); add(turned([[0.0, 0], [0.06, 0.02], [0.08, 0.12], [0.05, 0.2], [0, 0.2]], 10), "metal", { at: [cx - 1.5, 2.45, 21.2], tint: [0.8, 0.6, 0.1] }); } }
   // ---- the lab: benches of screens round the wall, samples, a microscope, a telescope aimed at Pluto
   { const d = DOMES[0], { x, z } = d; K.room = "lab";
     // a bench against the wall: its top, legs, a drawer unit; on it monitors facing into the room (bezel, screen, neck, foot), keyboards, a mug, papers; a chair at each
@@ -279,5 +333,5 @@ export function build() {
   // the stools round the counters, placed last so they keep clear of everything else
   for (const d of DOMES.filter((q) => q.n === "lounge" || q.n === "lab")) { K.room = d.n; const door = d.n === "lounge" ? PI : PI / 2, ra = d.R * Math.cos(OFF) - 0.02 - 0.68;
     for (let k = 0; k < NS; k++) { const am = (k + 0.5) / NS * 2 * PI + OFF; if (Math.abs(Math.atan2(Math.sin(am - door), Math.cos(am - door))) < 0.05) continue; for (const t of [-0.5, 0.5]) { const sx = d.x + Math.cos(am) * ra - Math.sin(am) * t, sz = d.z + Math.sin(am) * ra + Math.cos(am) * t; if (K.solid.some(([p, q, u, v]) => sx > p - 0.45 && sx < u + 0.45 && sz > q - 0.45 && sz < v + 0.45)) continue; stool(sx, sz, 0.76, [0.75, 0.75, 0.74]); seats.push([sx - Math.cos(am) * 0.06, sz - Math.sin(am) * 0.06, am, 1.42, 0]); } } }
-  return { ...K, cab: CAB, seats, start: [AIR.x0 + 1.2, 0] };
+  return { ...K, cab: CAB, seats, rov, start: [AIR.x0 + 1.2, 0] };
 }

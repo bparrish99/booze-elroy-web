@@ -5,11 +5,12 @@ import { MOUTH } from "./cave.js";
 import ELROY from "./elroy.png?inline";
 const WX = [1.1, 0, -1.1], WZ = 0.86, WR = 0.34;
 export class Rover {
-  constructor(ground, padH, cave) { this.g = ground; this.padH = padH; this.cave = cave; this.reset(START.x, START.z, START.yaw); this.mesh = this.build(); }
+  constructor(ground, padH, cave, o = {}) { this.g = ground; this.padH = padH; this.cave = cave; this.plain = !!o.plain; // (plain: Charon's, from the base's garage: no cave, no butte, no world wrapping round)
+    this.reset(START.x, START.z, START.yaw); this.mesh = this.build(); }
   reset(x, z, yaw, y) { Object.assign(this, { ok: null, x, z, yaw, under: y !== undefined, y: (y === undefined ? this.g.height(x, z) : y) + 0.3, vx: 0, vy: 0, vz: 0, yawV: 0, steer: 0, nx: 0, ny: 1, nz: 0, air: 0, jets: 1, thrust: 0, slip: 0, hit: 0, grounded: false, spin: 0, speed: 0, hopped: false }); }
   ground(x, z) { return this.under ? this.cave.floor(x, this.y, z) : this.g.height(x, z); }
   step(dt, k) { // k: go (-1..1), turn (-1..1), boost, jet
-    const mx = mod(this.x - MOUTH.x + L / 2, L) - L / 2, rock = this.cave.sd(this.x, this.y + 0.8, this.z); this.under = mx < 1 && (rock < 0 || (this.under && mx < -20));
+    const mx = this.plain ? 99 : mod(this.x - MOUTH.x + L / 2, L) - L / 2, rock = this.plain ? 1 : this.cave.sd(this.x, this.y + 0.8, this.z); this.under = mx < 1 && (rock < 0 || (this.under && mx < -20));
     if (!this.under) this.ok = null; else if (rock < -0.4) this.ok = [this.x, this.y, this.z]; else if (rock > -0.08 && this.ok) { [this.x, this.y, this.z] = this.ok; this.vx = this.vy = this.vz = 0; } // (leant on a wall until it's in the rock: back where it last had room. It used to come out on the surface)
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), H = [], at = (f, r) => this.ground(this.x + c * f - s * r, this.z + s * f + c * r);
     H.push(at(1.1, -0.86), at(1.1, 0.86), at(-1.1, -0.86), at(-1.1, 0.86));
@@ -47,7 +48,7 @@ export class Rover {
     if (this.under) for (const up of [1.2, 1.8]) { const d = this.cave.sd(this.x, this.y + up, this.z) + (up > 1.5 ? 0.4 : 0.85); if (d > 0) { const n = this.cave.grad(this.x, this.y + up, this.z); if (n[1] < -0.6) continue; const into = this.vx * n[0] + this.vy * Math.max(0, n[1]) + this.vz * n[2], m = Math.min(d, 0.3); this.x -= n[0] * m; this.z -= n[2] * m; this.y -= Math.max(0, n[1]) * m; if (into > 0) { this.vx -= n[0] * into * 1.2; this.vy -= Math.max(0, n[1]) * into * 1.2; this.vz -= n[2] * into * 1.2; if (into > 1.5) this.hit = Math.min(1, into / 10); } } }
     { const q = this.under && this.door && this.door.ahead(this); const m = q && this.door.at.deep + 2.5; if (q && q[0] < m && q[0] > -1.5 && Math.abs(q[1]) < 2.2) this.door.out(this, Math.min(0.03, m - q[0])); } // (the bar's recess: not in here, you don't)
     // the butte is solid
-    const b = toButte(this.x, this.z), d = butteDist(b.u, b.v) - 4.5, din = b.v + BUTTE.depth;
+    const b = toButte(this.x, this.z), d = this.plain ? 1 : butteDist(b.u, b.v) - 4.5, din = this.plain ? -99 : b.v + BUTTE.depth;
     if (din > -5 && din < 14 && Math.abs(b.u) < 2.7 && this.y < this.padH + 10) { // (but for the little cave at its back: straight in, and no wider)
       const bc = Math.cos(BUTTE.ang), bs = Math.sin(BUTTE.ang), side = din > -1.5 ? Math.sign(b.u) * Math.max(0, Math.abs(b.u) - 1.7) : 0, deep = Math.max(0, din - 12); this.x += bs * side - bc * deep; this.z -= bc * side + bs * deep;
       if (side) { const vu = -this.vx * bs + this.vz * bc; if (vu * side > 0) { this.vx += bs * vu; this.vz -= bc * vu; } } if (deep) this.vx = this.vz = 0;
@@ -55,10 +56,10 @@ export class Rover {
       const e = 0.2, nu = (butteDist(b.u + e, b.v) - butteDist(b.u - e, b.v)) / (2 * e), nv = (butteDist(b.u, b.v + e) - butteDist(b.u, b.v - e)) / (2 * e), bc = Math.cos(BUTTE.ang), bs = Math.sin(BUTTE.ang);
       const ox = -bs * nu + bc * nv, oz = bc * nu + bs * nv, into = -(this.vx * ox + this.vz * oz); this.x -= ox * d; this.z -= oz * d;
       if (into > 0) { this.vx += ox * into * 1.3; this.vz += oz * into * 1.3; if (into > 1.5) this.hit = Math.min(1, into / 10); }
-    } else if (butteDist(b.u, b.v) < 0 && this.y < this.padH + butteTop(b.u, b.v) + 1.5) { this.y = this.padH + butteTop(b.u, b.v) + 1.5; this.vy = Math.max(0, this.vy); this.grounded = true; this.jets = Math.min(1, this.jets + dt * 0.5); } // (landed on top of it: well done)
+    } else if (!this.plain && butteDist(b.u, b.v) < 0 && this.y < this.padH + butteTop(b.u, b.v) + 1.5) { this.y = this.padH + butteTop(b.u, b.v) + 1.5; this.vy = Math.max(0, this.vy); this.grounded = true; this.jets = Math.min(1, this.jets + dt * 0.5); } // (landed on top of it: well done)
     const q = this.grounded ? 9 : 0.5, tx = -gx * il, ty = il, tz = -gz * il; this.nx += (tx - this.nx) * Math.min(1, dt * q); this.ny += (ty - this.ny) * Math.min(1, dt * q); this.nz += (tz - this.nz) * Math.min(1, dt * q);
     this.speed = vf; this.spin += (this.grounded ? vf : k.go * 8) / WR * dt;
-    const wx = mod(this.x, L), wz = mod(this.z, L), jump = [wx - this.x, wz - this.z]; this.x = wx; this.z = wz; return jump; // (round the world)
+    if (this.plain) return [0, 0]; const wx = mod(this.x, L), wz = mod(this.z, L), jump = [wx - this.x, wz - this.z]; this.x = wx; this.z = wz; return jump; // (round the world)
   }
   basis(out = new THREE.Matrix4()) { // forward +x, up +y, right +z
     const up = new THREE.Vector3(this.nx, this.ny, this.nz).normalize(), f = new THREE.Vector3(Math.cos(this.yaw), 0, Math.sin(this.yaw)); f.addScaledVector(up, -f.dot(up)).normalize();
