@@ -7,7 +7,7 @@ export function makeDeepSound(ctx) {
   const loop = (f, ...c) => { const n = ctx.createBufferSource(), g = node("Gain", { gain: 0 }); n.buffer = noise; n.loop = true; n.start(0, rnd(0, 4)); chain(n, ...f, g, all); for (const q of c) g.connect(q); return g; }, F = (type, frequency, Q = 0.6) => node("BiquadFilter", { type, frequency, Q });
   const air = loop([F("bandpass", 420, 0.3), F("lowpass", 900)]), vent = loop([F("bandpass", 1500, 0.35), F("lowpass", 2600)]), ef = F("lowpass", 300, 0.4), ef2 = F("lowpass", 110, 0.5), grit = node("WaveShaper", { curve: Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 3) / 1.2) }), engine = loop([F("highpass", 32), ef, ef2, node("Gain", { gain: 4 }), grit, F("lowpass", 260, 0.4)]), car = loop([F("bandpass", 240, 0.8)]), motor = loop([F("bandpass", 170, 0.9)], hall);
   const puff = (t, f, q, len, loud, type = "bandpass") => { const n = ctx.createBufferSource(), g = node("Gain", { gain: 0 }); n.buffer = noise; g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0003, t + len); chain(n, F(type, f, q), g, all); g.connect(hall); n.start(t, rnd(0, 4)); n.stop(t + len + 0.02); }, tone = (t, f0, f1, len, loud, type = "sine", a = 0.01) => { const o = node("Oscillator", { type }), g = node("Gain", { gain: 0 }); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + a); g.gain.exponentialRampToValueAtTime(0.0004, t + len); chain(o, F("lowpass", 2600), g, all); g.connect(hall); o.start(t); o.stop(t + len + 0.02); };
-  const to = (g, v, s = 0.15) => g.gain.setTargetAtTime(v, now(), s); let knock = 4, blip = 3, rattle = 0, horn = 0;
+  const to = (g, v, s = 0.15) => g.gain.setTargetAtTime(v, now(), s); let since = 0, knock = 4, blip = 3, rattle = 0, horn = 0;
   const S = {
     step(big) { const t = now(); to(wet, 0.5 * big, 0.05); puff(t, 240, 0.8, 0.09, 0.22); puff(t, 1700, 0.9, 0.03, 0.035); },
     // big: how large the room is (the hangar's echo); station: its air
@@ -18,7 +18,9 @@ export function makeDeepSound(ctx) {
     clunk(k = 1) { const t = now(); puff(t, 130, 0.9, 0.5, 0.7 * k); puff(t, 480, 3, 0.3, 0.16 * k); tone(t, 95, 40, 0.35, 0.28 * k); },
     pad(v, alarm) { to(motor, 0.28 * v, 0.2); to(air, 0.03); to(wet, 0.5); if (alarm && (horn -= 1 / 60) < 0) { horn = 1.26; const t = now(); tone(t, 520, 500, 0.5, 0.035, "triangle", 0.04); tone(t + 0.02, 392, 380, 0.5, 0.03, "triangle", 0.04); } },
     // push: the engine; thin: 1 out in space, where only what comes through the hull is heard
-    fly(push, thin) { to(air, 0); to(vent, 0.002); to(motor, 0); to(car, 0); to(wet, 0.05); const n = now(), roll = 1 + 0.12 * Math.sin(n * 5.3) + 0.1 * Math.sin(n * 8.9 + 1) + 0.08 * Math.sin(n * 2.1), c = 55 + 50 * push * (1 - 0.35 * thin); to(engine, (0.2 + 0.2 * push) * roll * (1 - 0.25 * thin), 0.06); ef.frequency.setTargetAtTime(c, n, 0.25); ef2.frequency.setTargetAtTime(c * 1.25, n, 0.25); // (a deep rumble, felt through the seat; no wind in it: the owner)
+    jet(on) { const t = now(); if (on) { tone(t, 34, 62, 9, 0.2, "sine", 6); puff(t + 0.1, 90, 0.7, 1.6, 0.5); } else { tone(t, 60, 30, 6, 0.16, "sine", 0.4); } },
+    fly(push, thin, jet = 0) { since = jet > 0.95 ? since + 1 / 60 : 0; const calm = 1 - 0.4 * Math.min(1, since / 50); push *= 1 - 0.25 * jet; // (on a long trip it settles)
+      to(air, 0); to(vent, 0.002); to(motor, 0); to(car, 0); to(wet, 0.05); const n = now(), roll = 1 + 0.12 * Math.sin(n * 5.3) + 0.1 * Math.sin(n * 8.9 + 1) + 0.08 * Math.sin(n * 2.1), c = 55 + 50 * push * (1 - 0.35 * thin); to(engine, (0.2 + 0.2 * push) * (1 + 0.5 * jet) * calm * roll * (1 - 0.25 * thin), 0.06); ef.frequency.setTargetAtTime(c, n, 0.25); ef2.frequency.setTargetAtTime(c * 1.25, n, 0.25); // (a deep rumble, felt through the seat; no wind in it: the owner)
     }, ping() { tone(now(), 1250, 1240, 0.22, 0.012); },
   }; return S;
 }
