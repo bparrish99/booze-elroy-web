@@ -1,5 +1,5 @@
 // The lab deep in Pluto (labgeo.js: its shapes), brought to life: its screens and whiteboard (someone was studying what lies below), the failing tube,
-// the lever that lets the hatch go and the hatch itself, its lamp red until the lever is down.
+// the levers that let the hatches go and the hatches themselves, their lamps red until the lever is down; the ramp down from the first to the second.
 import * as THREE from "three";
 import { makePlace } from "./place.js";
 import * as LG from "./labgeo.js";
@@ -8,7 +8,7 @@ import LBAKE from "./deep/lab-bake.bin?url";
 const PI = Math.PI, FONT = "ui-monospace,Menlo,Consolas,monospace", canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; }, tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HAND = "'Segoe Print','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive";
 export async function makeLab(renderer) {
-  const P = await makePlace(renderer, { build: LG.build, bake: LBAKE, probes: { lab: [6, 1.5, 0] }, boxes: { lab: [[0, 0, -LG.W], [LG.LEN, LG.H, LG.W]] }, haze: [0.005, 0.0055, 0.0045], thick: 0.03 }), g = P.geo; let t = 0, next = 0, fl = 1, flT = 0, burst = 0;
+  const P = await makePlace(renderer, { build: LG.build, bake: LBAKE, probes: { lab: [6, 1.5, 0], ramp: [LG.RAMP.x0 + 40, -5.5, 0] }, boxes: { lab: [[0, 0, -LG.W], [LG.LEN, LG.H, LG.W]] }, haze: [0.005, 0.0055, 0.0045], thick: 0.03 }), g = P.geo; let t = 0, next = 0, fl = 1, flT = 0, burst = 0;
   const plane = (w, h, c, k = 0.8) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(k, k, k) }));
   // the screens: what the lab was for (analyzing the alien landscape below), never quite explained
   const CS = g.screens.map((s) => { const [c, x] = canvas(256, 168), m = plane(s.w, s.h, c, 0.7); m.position.set(...s.at); m.rotation.y = s.yaw; P.scene.add(m); return { ...s, c, x, m }; });
@@ -31,26 +31,27 @@ export async function makeLab(renderer) {
     ink("#1d2a5c", `20px ${HAND}`); x.fillText("sample 18 moved overnight", 400, 60); x.fillText("(check the jar)", 430, 90); const m = plane(g.board.w, g.board.h, c, 0.3); m.position.set(...g.board.at); m.rotation.y = g.board.yaw; P.scene.add(m); }
   // a sign on the hatch, a label on the lever's box
   { const [c, x] = canvas(256, 200); x.fillStyle = "#c9a227"; x.fillRect(0, 0, 256, 200); x.fillStyle = "#151208"; for (let i = -8; i < 20; i++) { x.beginPath(); x.moveTo(i * 24, 0); x.lineTo(i * 24 + 12, 0); x.lineTo(i * 24 - 28, 34); x.lineTo(i * 24 - 40, 34); x.fill(); x.beginPath(); x.moveTo(i * 24, 166); x.lineTo(i * 24 + 12, 166); x.lineTo(i * 24 - 28, 200); x.lineTo(i * 24 - 40, 200); x.fill(); } x.font = `800 30px ${FONT}`; x.textAlign = "center"; x.fillText("RESTRICTED", 128, 80); x.font = `700 17px ${FONT}`; x.fillText("AUTHORIZED", 128, 112); x.fillText("PERSONNEL ONLY", 128, 136);
-    const m = plane(0.42, 0.33, c, 0.6); m.position.set(LG.LEN - 0.046, 1.42, 0); m.rotation.y = -PI / 2; P.who.hatch.add(m); }
-  { const [c, x] = canvas(256, 96); x.fillStyle = "#1a1708"; x.fillRect(0, 0, 256, 96); x.fillStyle = "#e3d9b0"; x.font = `800 30px ${FONT}`; x.textAlign = "center"; x.fillText("HATCH", 128, 42); x.font = `700 22px ${FONT}`; x.fillText("RELEASE", 128, 76); const m = plane(0.26, 0.1, c, 0.6); m.position.set(LG.LEVER.x, LG.LEVER.y - 0.21, -LG.W + 0.142); P.scene.add(m); }
-  // the lamp over the hatch: red, then green
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 10), new THREE.MeshBasicMaterial({ color: 0xff0000 })); lamp.position.set(LG.LEN - 0.07, LG.HATCH.y1 + 0.27, 0); P.scene.add(lamp);
+    for (const [x, y, who] of [[LG.LEN, 0, "hatch"], [LG.H2.x, LG.BOT, "hatch2"]]) { const m = plane(0.42, 0.33, c, 0.6); m.position.set(x - 0.046, y + 1.42, 0); m.rotation.y = -PI / 2; P.who[who].add(m); } }
+  { const [c, x] = canvas(256, 96); x.fillStyle = "#1a1708"; x.fillRect(0, 0, 256, 96); x.fillStyle = "#e3d9b0"; x.font = `800 30px ${FONT}`; x.textAlign = "center"; x.fillText("HATCH", 128, 42); x.font = `700 22px ${FONT}`; x.fillText("RELEASE", 128, 76); for (const L of [LG.LEVER, LG.LEVER2]) { const m = plane(0.26, 0.1, c, 0.6); m.position.set(L.x, L.y - 0.21, L.z - 0.028); P.scene.add(m); } }
   P.reflect();
-  // ---- the lever, the hatch, the elevator
-  const LV = new THREE.Vector3(LG.LEVER.x, LG.LEVER.y, LG.LEVER.z), HG = new THREE.Vector3(LG.LEN, 0, LG.HATCH.z0 - 0.02), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
-  P.lever = { down: false, a: 0 }; P.hatch = { open: false, a: 0 }; P.lift = { ...g.lift, open: true, a: 0.96 };
-  P.shut = (x) => (P.lift.a < 0.85 && x < 0.2 && x > P.lift.x1 - 0.2); P.inCar = () => P.me.x < P.lift.x1 - 0.1;
-  P.atLever = () => P.me.x > 9.6 && P.facing(LG.LEVER.x, LG.LEVER.z, 1.4, 0.55); P.atHatch = () => P.facing(LG.LEN, 0, 1.7, 0.6);
-  P.pull = (sound) => { P.lever.down = !P.lever.down; if (!P.lever.down) P.hatch.open = false; if (sound) sound.clunk(0.45); };
-  P.door = (sound) => { if (!P.lever.down) { if (sound) sound.rattle(); return false; } P.hatch.open = !P.hatch.open; if (sound) sound.hatch(P.hatch.open); return true; };
+  // ---- the two locks (the container's hatch, the one at the foot of the ramp): a lever, a hatch, a lamp over it, red until the lever is down, then green
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), lamp = (x, y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 10), new THREE.MeshBasicMaterial({ color: 0xff0000 })); m.position.set(x - 0.07, y, 0); P.scene.add(m); return m; };
+  const locks = P.locks = [[LG.LEVER, LG.HATCH, 0, "lever", "hatch", P.U.uG3], [LG.LEVER2, LG.H2, LG.BOT, "lever2", "hatch2", P.U.uG2]].map(([lv, h, y, wl, wh, U]) => ({ lv, x: h.x, down: false, a: 0, open: false, b: 0, wl, wh, U, lamp: lamp(h.x, y + h.y1 + 0.27), LV: new THREE.Vector3(lv.x, lv.y, lv.z), HG: new THREE.Vector3(h.x, 0, h.z0 - 0.02) }));
+  P.lift = { ...g.lift, open: true, a: 0.96 }; P.floor = (x) => LG.floorY(x);
+  P.shut = (x) => (P.lift.a < 0.85 && x < 0.2 && x > P.lift.x1 - 0.2) || (x > LG.LEN - 0.3 && locks[0].b < 0.8) || (x > LG.H2.x - 0.3 && locks[1].b < 0.8); P.inCar = () => P.me.x < P.lift.x1 - 0.1;
+  P.atLever = () => locks.findIndex((L) => Math.abs(P.me.x - L.lv.x) < 1.4 && P.facing(L.lv.x, L.lv.z, 1.4, 0.55)); P.atHatch = () => locks.findIndex((L) => P.me.x < L.x && P.facing(L.x, 0, 1.7, 0.6));
+  P.pull = (i, sound) => { const L = locks[i]; L.down = !L.down; if (!L.down) L.open = false; if (sound) sound.clunk(0.45); };
+  P.door = (i, sound) => { const L = locks[i]; if (!L.down) { if (sound) sound.rattle(); return false; } L.open = !L.open; if (sound) sound.hatch(L.open); return true; };
+  P.openUp = (i) => Object.assign(locks[i], { down: true, a: 1, open: true, b: 1 }); // (?ramp: the first hatch already open)
+  let drip = 3;
   P.frame = (dt, k, camera, playing, sound) => { t += dt;
     // the failing tube: mostly on, now and then a stutter
     if ((flT -= dt) < 0) { if (burst > 0) { burst--; fl = Math.random() < 0.5 ? 0.15 + Math.random() * 0.3 : 1; flT = 0.03 + Math.random() * 0.09; if (sound && fl < 0.5) sound.tick(0.5); } else { fl = 1; flT = 1.5 + Math.random() * 5; burst = 3 + Math.floor(Math.random() * 8); } }
-    P.U.uA.value.setScalar(1); P.U.uG1.value.set(0.9, 1, 0.85).multiplyScalar(fl); P.U.uG2.value.set(0.5, 1, 0.75).multiplyScalar(0.12 + 0.02 * Math.sin(t * 3)); P.who.tube.children[0].material.color.setScalar(0.08 + 0.92 * fl);
-    const L = P.lever, Hh = P.hatch; L.a = clamp(L.a + (L.down ? dt : -dt) / 0.35, 0, 1); Hh.a += ((Hh.open ? 1 : 0) - Hh.a) * Math.min(1, dt * 1.6);
-    { const o = P.who.lever; o.rotation.x = 2.4 * smooth(0, 1, L.a); o.position.copy(LV).sub(LV.clone().applyAxisAngle(X, o.rotation.x)); } { const o = P.who.hatch; o.rotation.y = 1.75 * Hh.a; o.position.copy(HG).sub(HG.clone().applyAxisAngle(Y, o.rotation.y)); }
-    const on = L.a > 0.95, glow = 0.75 + 0.25 * Math.sin(t * (on ? 2 : 6)); lamp.material.color.setRGB(on ? 0.15 : 3 * glow, on ? 2.6 * glow : 0.1, on ? 0.5 : 0.05); P.U.uG3.value.set(on ? 0.1 : 1, on ? 1 : 0.06, on ? 0.25 : 0.03).multiplyScalar((on ? 0.3 : 0.6) * glow);
+    P.U.uA.value.setScalar(1); P.U.uG1.value.set(0.9, 1, 0.85).multiplyScalar(fl); P.who.tube.children[0].material.color.setScalar(0.08 + 0.92 * fl);
+    for (const L of locks) { L.a = clamp(L.a + (L.down ? dt : -dt) / 0.35, 0, 1); L.b += ((L.open ? 1 : 0) - L.b) * Math.min(1, dt * 1.6);
+      { const o = P.who[L.wl]; o.rotation.x = 2.4 * smooth(0, 1, L.a); o.position.copy(L.LV).sub(L.LV.clone().applyAxisAngle(X, o.rotation.x)); } { const o = P.who[L.wh]; o.rotation.y = 1.75 * L.b; o.position.copy(L.HG).sub(L.HG.clone().applyAxisAngle(Y, o.rotation.y)); }
+      const on = L.a > 0.95, glow = 0.75 + 0.25 * Math.sin(t * (on ? 2 : 6)); L.lamp.material.color.setRGB(on ? 0.15 : 3 * glow, on ? 2.6 * glow : 0.1, on ? 0.5 : 0.05); L.U.value.set(on ? 0.1 : 1, on ? 1 : 0.06, on ? 0.25 : 0.03).multiplyScalar((on ? 0.3 : 0.6) * glow); }
     P.lift.a = clamp(P.lift.a + (P.lift.open ? dt : -dt) / 1.5, 0, 1); for (const [n, q] of [["liftL", -1], ["liftR", 1]]) P.who[n].position.z = q * P.lift.D * 0.94 * smooth(0, 1, P.lift.a);
-    if ((next -= dt) < 0) { next = 0.12; draw(); } P.move(dt, k, () => sound && sound.step(0.3)); P.look(dt, camera, false); if (sound) sound.frame(0.15, 0); };
+    if ((next -= dt) < 0) { next = 0.12; draw(); } const out = P.me.x > LG.LEN; P.move(dt, k, () => sound && sound.step(out ? 0.9 : 0.3)); P.look(dt, camera, false); if (sound) { sound.frame(out ? 0.5 : 0.15, 0); if (out && (drip -= dt) < 0) { drip = 1.5 + Math.random() * 5; sound.drip(); } } };
   draw(); return P;
 }

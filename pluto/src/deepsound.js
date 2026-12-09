@@ -24,6 +24,7 @@ export function makeDeepSound(ctx) {
     ride(v) { to(air, 0); to(vent, 0); to(car, 0.16 * v, 0.25); to(wet, 0.1); rattle -= 1 / 60; if (v > 0.5 && rattle < 0) { rattle = rnd(0.25, 0.9); puff(now(), rnd(250, 900), 3, 0.1, rnd(0.04, 0.13)); } },
     // the lab (2026-12-09): a failing tube's tick, a locked hatch rattled, the hatch swung open or shut
     tick(k = 1) { puff(now(), 2600, 1.5, 0.025, 0.05 * k); },
+    drip() { const t = now(), f = rnd(1300, 2600); tone(t, f, f * 0.55, 0.14, rnd(0.008, 0.02), "sine", 0.002); if (Math.random() < 0.4) tone(t + rnd(0.08, 0.2), f * 1.1, f * 0.6, 0.1, 0.006, "sine", 0.002); }, // (water somewhere down the passage)
     rattle() { const t = now(); for (let i = 0; i < 3; i++) puff(t + i * 0.085 + rnd(0, 0.02), rnd(600, 800), 4, 0.08, 0.13); tone(t, 170, 150, 0.12, 0.05); },
     hatch(open) { const t = now(); puff(t, 120, 0.9, 0.7, 0.55); tone(t, 90, 45, 0.4, 0.25); tone(t + 0.12, open ? 150 : 120, open ? 92 : 80, 1.3, 0.035, "sawtooth", 0.2); puff(t + (open ? 1.2 : 1.0), 140, 0.9, 0.3, open ? 0.2 : 0.6); },
     clunk(k = 1) { const t = now(); puff(t, 130, 0.9, 0.5, 0.7 * k); puff(t, 480, 3, 0.3, 0.16 * k); tone(t, 95, 40, 0.35, 0.28 * k); },
