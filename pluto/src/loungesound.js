@@ -35,6 +35,6 @@ export function makeLoungeMusic(ctx, LX = 44, DOOR = 36.8) { // (LX: the lounge'
     // me: where you are in the base (x, z, yaw); quiet: true while you play the machine
     frame(me, quiet) { const t = ctx.currentTime, d = Math.hypot(me.x - LX - 4, me.z), inLounge = me.x > DOOR, k = inLounge ? 1 / (1 + (d / 6) ** 2) * 0.9 + 0.1 : 0.06 / (1 + Math.max(0, DOOR - me.x) / 6);
       seen = performance.now() / 1000; if (!on) { on = true; step = Math.floor(rnd(0, 4)) * 16; clearInterval(timer); timer = setInterval(tick, 100); }
-      all.gain.setTargetAtTime(2.2 * k * (quiet ? 0.35 : 1), t, 0.3); muff.frequency.setTargetAtTime(inLounge ? 9000 : 900, t, 0.3); pan.pan.setTargetAtTime(Math.sin(Math.atan2(-me.z, LX + 4 - me.x) - me.yaw) * 0.5, t, 0.2); },
+      all.gain.setTargetAtTime(0.75 * k /* (2.2 was too loud: the owner) */ * (quiet ? 0.35 : 1), t, 0.3); muff.frequency.setTargetAtTime(inLounge ? 9000 : 900, t, 0.3); pan.pan.setTargetAtTime(Math.sin(Math.atan2(-me.z, LX + 4 - me.x) - me.yaw) * 0.5, t, 0.2); },
   };
 }
