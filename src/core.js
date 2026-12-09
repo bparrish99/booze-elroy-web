@@ -101,7 +101,7 @@
     const rng = env.rng || Math.random;
     // web edition: leaderboard replays (src/replay.js) re-run a game from its seed and inputs; bump this whenever gameplay
     // changes (anything the golden replay would catch, or a fix to a mode it doesn't cover), so older replays are marked
-    const REPLAY_VERSION = 10; // 2: style picks off the game's RNG (2026-11-18); 3: the intermission's bubbles too (2026-11-19);
+    const REPLAY_VERSION = 11; // 11: NEAT Jetpack's walls by the arcade's tiles (2026-12-09); 2: style picks off the game's RNG (2026-11-18); 3: the intermission's bubbles too (2026-11-19);
     // 4: a death on the step that clears the board goes straight to the board done (2026-11-20); 5: a new game's first maze
     // picked fresh, not "anything but the last one on screen" (2026-11-21); 6: level 1's last scatter / chase switch at 5040,
     // not 4200 (2026-11-22); 7: NEAT, Pac-Man off his speed pattern (a Boost, the other movement modes): his walls by the
@@ -1109,7 +1109,8 @@
         // into a wall by this game's: stuck there till the Boost ran out (the author, 2026-11-22)
         // (and Faster / Fastest, never on a pattern, did the same at every corner cut: the author, 2026-12-01)
         const exactWalls = isPac && exact() && (g.config.movement === 0 ? exactPac || !(env.oldNeatBoost && env.oldNeatBoost())
-          : (g.config.movement === 1 || g.config.movement === 2) && !(env.oldNeatSpeed && env.oldNeatSpeed()));
+          : (g.config.movement === 1 || g.config.movement === 2) ? !(env.oldNeatSpeed && env.oldNeatSpeed())
+          : g.config.movement === 3 && !(env.oldNeatJet && env.oldNeatJet())); // (and Jetpack, the same bug: the author, 2026-12-09)
         const ex = exactWalls ? cm.occ(c) : null, ecx = ex && ex[0] * TILE + CENTER, ecy = ex && ex[2] * TILE + CENTER;
         if (exactWalls ? (!cm.isWall(ex[0] + DELTAS[c.dir].x, ex[2] + DELTAS[c.dir].y) || (c.dir === 2 && c.x > ecx) || (c.dir === 3 && c.y > ecy) ||
           (c.dir === 0 && c.x < ecx) || (c.dir === 1 && c.y < ecy)) :
@@ -1264,7 +1265,7 @@
       } else if (T(c.iDir)) {
         // EXACT: the arcade takes the stick's way, reversing too, only if the tile that way from his own (its tiles) is open:
         // heading out of a dead end, he can't turn back into it until he's left its tile
-        const exactBlocked = () => { if (!(exact() && isPac && (g.config.movement === 0 || ((g.config.movement === 1 || g.config.movement === 2) && !(env.oldNeatSpeed && env.oldNeatSpeed()))))) return false; const [ox, , oy] = cm.occ(c); return cm.isWall(ox + DELTAS[c.iDir].x, oy + DELTAS[c.iDir].y); };
+        const exactBlocked = () => { if (!(exact() && isPac && (g.config.movement === 0 || ((g.config.movement === 1 || g.config.movement === 2) && !(env.oldNeatSpeed && env.oldNeatSpeed())) || (g.config.movement === 3 && !(env.oldNeatJet && env.oldNeatJet()))))) return false; const [ox, , oy] = cm.occ(c); return cm.isWall(ox + DELTAS[c.iDir].x, oy + DELTAS[c.iDir].y); };
         if (Math.abs(c.dir - c.iDir) === 2 && !exactBlocked()) {
           c.facing = c.iDir;
           if (isPac && g.config.movement === 3) {
@@ -2000,6 +2001,7 @@
         // (but his dot pause is in ticks, as the arcade's: off his pattern too (a Boost, the other movement modes) it counts down on
         // this tick as well, or each dot cost him two frames: the author, 2026-11-22)
         if (char === g.chars.pac && char.skipCounter > 0 && !(env.oldNeatBoost && env.oldNeatBoost())) char.skipCounter -= 1;
+        char.moved = false; // (not moved on this tick: it used to keep the last frame's, so once he'd moved Faster / Fastest, he chomped on against a wall forever: the author, 2026-12-09; looks only)
         return;
       }
       if (exact() && (char.housing || char.leaving) && !g.exactHousePass) return; // (the house: its own pass after both ticks, below)

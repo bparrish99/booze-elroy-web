@@ -106,7 +106,8 @@ test("NEAT: blue ghosts turn at the ROMs' exact odds (Pac-Man Plus's its own)", 
 
 // NEAT, Faster / Fastest (2026-12-01): the same as Boost's: never on a pattern, he turned by the arcade's tiles but met
 // walls by this game's, so a corner cut 4-5 px before the corner stuck him there for good
-for (const movement of [1, 2]) test("NEAT: a corner cut at " + ["", "Faster", "Fastest"][movement] + " goes round the corner", () => {
+// (and Jetpack, the same bug, 2026-12-09: stuck 4 px before the corner)
+for (const movement of [1, 2, 3]) test("NEAT: a corner cut at " + ["", "Faster", "Fastest", "Jetpack"][movement] + " goes round the corner", () => {
   let tried = 0;
   for (const k of [1, 2, 3, 4, 5, 6, 7]) {
     const keys = { held: "left" };
@@ -119,13 +120,14 @@ for (const movement of [1, 2]) test("NEAT: a corner cut at " + ["", "Faster", "F
     for (let f = 0; f < 600 && !found; f++) {
       core.update();
       const tx = Math.floor(p.x / 8), ty = Math.floor(p.y / 8);
-      found = tx > 2 && open(tx - 1, ty - 1) && p.x - ((tx - 1) * 8 + 4) === k;
+      found = tx > 2 && open(tx - 1, ty - 1) && Math.round(p.x - ((tx - 1) * 8 + 4)) === k;
     }
     if (!found) continue; // (at his speed he may step over that pixel)
     tried++; keys.held = "up";
     const y0 = p.y;
-    for (let f = 0; f < 20; f++) core.update();
-    assert.ok(y0 - p.y >= 16, k + " px before the corner: went up " + (y0 - p.y) + " px in 20 frames");
+    const n = movement === 3 ? 60 : 20; // (Jetpack builds speed slowly)
+    for (let f = 0; f < n; f++) core.update();
+    assert.ok(y0 - p.y >= 16, k + " px before the corner: went up " + (y0 - p.y) + " px in " + n + " frames");
   }
   assert.ok(tried > 0);
 });
@@ -147,4 +149,17 @@ test("NEAT: a blue ghost 256 px away on a big maze isn't eaten", () => {
     assert.equal(!!ink.dead, old, old ? "an older replay keeps the wrap" : "eaten from " + (ink.x - p.x) + " px away");
     if (!old) assert.equal(g.score, s0);
   }
+});
+
+// NEAT, Faster / Fastest (2026-12-09): stopped against a wall he kept chomping (the first tick kept the last frame's "moved")
+for (const movement of [1, 2]) test("NEAT: at " + ["", "Faster", "Fastest"][movement] + ", stopped against a wall he stops chomping", () => {
+  const core = create(DATA, { rng: Math.random, isDown: (q) => q === "left", noAutoplay: true, exact: () => true });
+  core.init(); Object.assign(core.g.config, { movement, ghostCount: 0 });
+  core.g.autoplay = false; core.g.attract = false; core.setScene("game");
+  for (let f = 0; core.g.mode !== "normal" && f < 2000; f++) core.update();
+  const p = core.g.chars.pac;
+  for (let f = 0; f < 300; f++) core.update();
+  const x = p.x, fr = new Set();
+  for (let f = 0; f < 60; f++) { core.update(); fr.add(p.frame); }
+  assert.equal(p.x, x); assert.equal(fr.size, 1);
 });
