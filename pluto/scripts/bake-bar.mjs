@@ -2,14 +2,15 @@
 // the lamps (soft-edged: they have a size), then what bounces round the room, three times. Six numbers a point: the lamps' red, green and
 // blue, then how much of the fire, the televisions and the machine it sees (they flicker, so bar.js turns those up and down).
 import { Worker, isMainThread, workerData, parentPort } from "node:worker_threads";
-import { writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { buildBar, groups, ALBEDO } from "../src/bargeo.js";
-const FAST = process.argv.includes("fast") || (workerData && workerData.fast), bar = buildBar(), list = [...groups(bar).values()].flat(), CH = 6;
-let NV = 0, NT = 0; for (const p of list) { p.v0 = NV; p.bake = !/^(glow|glass|gin|beer|shade)$/.test(p.mat); NV += p.g.attributes.position.count; if (p.bake) NT += p.g.index.count / 3; }
+import { buildBar, groups, ALBEDO, readModels, air } from "../src/bargeo.js";
+const FAST = process.argv.includes("fast") || (workerData && workerData.fast), file = readFileSync(new URL("../src/bar/models.bin", import.meta.url)), bar = buildBar(readModels(file.buffer.slice(file.byteOffset, file.byteOffset + file.length))), list = [...groups(bar).values()].flat(), CH = 6;
+let NV = 0, NT = 0; for (const p of list) { p.v0 = NV; p.bake = !/^(glow|glass|gin|beer|shade|votive)$/.test(p.mat); NV += p.g.attributes.position.count; if (p.bake) NT += p.g.index.count / 3; } const AIR = air(), A0 = NV; NV += AIR.p.length / 3;
 const thin = new Uint8Array(NT), pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), alb = new Float32Array(NV * 4), use = new Uint8Array(NV), tri = new Uint32Array(NT * 3), at = new Float32Array(NV * 3); let t = 0;
 for (const p of list) { const P = p.g.attributes.position, n = P.count, a = ALBEDO[p.mat] || [1, 1, 1]; pos.set(P.array, p.v0 * 3); nor.set(p.g.attributes.normal.array, p.v0 * 3); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) alb[(p.v0 + i) * 4 + k] = Math.min(0.9, a[k] * p.tint[k]); alb[(p.v0 + i) * 4 + 3] = (alb[(p.v0 + i) * 4] + alb[(p.v0 + i) * 4 + 1] + alb[(p.v0 + i) * 4 + 2]) / 3; use[p.v0 + i] = p.bake ? 1 : 0; }
   if (p.bake) { if (p.ghost) thin.fill(1, t / 3, t / 3 + p.g.index.count / 3); for (const i of p.g.index.array) tri[t++] = p.v0 + i; } } // (thin: lit, but casts no shadow: bottles, dots)
+pos.set(AIR.p, A0 * 3); nor.set(AIR.n, A0 * 3); use.fill(1, A0); // (and the points in the air)
 { // each point is looked at from a little inside its own surface, not right on the edge, where half of what it sees is inside the wall
   const c = new Float32Array(NV); for (let i = 0; i < tri.length; i += 3) { const v = [tri[i], tri[i + 1], tri[i + 2]]; for (const a of v) { c[a]++; for (let k = 0; k < 3; k++) at[a * 3 + k] += (pos[v[0] * 3 + k] + pos[v[1] * 3 + k] + pos[v[2] * 3 + k]) / 3; } }
   for (let i = 0; i < NV; i++) for (let k = 0; k < 3; k++) at[i * 3 + k] = c[i] ? pos[i * 3 + k] * 0.75 + at[i * 3 + k] / c[i] * 0.25 + nor[i * 3 + k] * 0.004 : pos[i * 3 + k]; }

@@ -1,6 +1,6 @@
 // The rover: how it drives (Pluto's real gravity once it leaves the ground, kinder grip than ice would give while it's on it) and looks.
 import * as THREE from "three";
-import { G, L, mod, smooth, toButte, butteDist, BUTTE, START, butteTop } from "./world.js";
+import { G, L, mod, near, smooth, toButte, butteDist, BUTTE, START, butteTop } from "./world.js";
 import { MOUTH } from "./cave.js";
 import ELROY from "./elroy.png?inline";
 const WX = [1.1, 0, -1.1], WZ = 0.86, WR = 0.34;
@@ -45,6 +45,7 @@ export class Rover {
     this.yaw += this.yawV * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt;
     // the cave's walls and roof
     if (this.under) for (const up of [1.2, 1.8]) { const d = this.cave.sd(this.x, this.y + up, this.z) + (up > 1.5 ? 0.4 : 0.85); if (d > 0) { const n = this.cave.grad(this.x, this.y + up, this.z); if (n[1] < -0.6) continue; const into = this.vx * n[0] + this.vy * Math.max(0, n[1]) + this.vz * n[2], m = Math.min(d, 0.3); this.x -= n[0] * m; this.z -= n[2] * m; this.y -= Math.max(0, n[1]) * m; if (into > 0) { this.vx -= n[0] * into * 1.2; this.vy -= Math.max(0, n[1]) * into * 1.2; this.vz -= n[2] * into * 1.2; if (into > 1.5) this.hit = Math.min(1, into / 10); } } }
+    { const q = this.under && this.door && this.door.ahead(this); const m = q && this.door.at.deep + 2.5; if (q && q[0] < m && q[0] > -1.5 && Math.abs(q[1]) < 2.2) this.door.out(this, Math.min(0.03, m - q[0])); } // (the bar's recess: not in here, you don't)
     // the butte is solid
     const b = toButte(this.x, this.z), d = butteDist(b.u, b.v) - 4.5, din = b.v + BUTTE.depth;
     if (din > -5 && din < 14 && Math.abs(b.u) < 2.7 && this.y < this.padH + 10) { // (but for the little cave at its back: straight in, and no wider)
@@ -87,7 +88,7 @@ export class Rover {
     return g;
   }
   pose(cam) { // drawn round the camera; each wheel on the ground under it
-    this.basis(this.mesh.matrix); this.mesh.matrix.setPosition(this.x - cam.x, this.y - cam.y, this.z - cam.z); this.mesh.matrixAutoUpdate = false;
+    this.basis(this.mesh.matrix); this.mesh.matrix.setPosition(near(this.x - cam.x), this.y - cam.y, near(this.z - cam.z)); this.mesh.matrixAutoUpdate = false;
     const e = this.mesh.matrix.elements;
     this.wheels.forEach((w, i) => { const x = WX[i >> 1], z = i & 1 ? -WZ : WZ, wx = this.x + e[0] * x + e[8] * z, wz = this.z + e[2] * x + e[10] * z, wy = this.y + e[1] * x + e[9] * z; const t = Math.max(-0.16, Math.min(0.2, this.ground(wx, wz) - wy)); w.position.y += (WR + (this.grounded ? t : -0.14) - w.position.y) * 0.4; w.rotation.z = -this.spin; if (i < 2) w.rotation.y = -this.steer * 0.4; w.rotation.order = "YXZ"; });
     this.mesh.updateMatrixWorld(true);

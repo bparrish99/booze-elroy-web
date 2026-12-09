@@ -1,6 +1,7 @@
 // Makes the ground once, when the page opens (a second or three), off the main thread.
 import { L, N, CELL, P1, N1, P2, N2, SUN_TAN, BUTTE, toButte, butteDist, butteTop, smooth, near, mod } from "./world.js";
 import { MOUTH, carve, skin } from "./cave.js";
+import { digDoor } from "./doorspot.js";
 let seed = 1930; // (the year it was found)
 const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const GX = new Float32Array(256), GY = new Float32Array(256), PM = new Uint8Array(512);
@@ -93,6 +94,6 @@ for (let k = 0; k < 900; k++) { // pebbles and chips, sharp-edged
   for (let jj = -R; jj <= R; jj++) for (let ii = -R; ii <= R; ii++) { const an = Math.atan2(jj, ii), q = Math.hypot(ii, jj) * c2 / (r * (1 + 0.25 * Math.cos(an * 2 + p) + 0.12 * Math.cos(an * 5 - p))); if (q < 1) b[mod(iz + jj, N2) * N2 + mod(ix + ii, N2)] += H * Math.min(1, (1 - q) * 4) * (1 + (tx * ii + tz * jj) / R); }
 }
 gradients(b, N2, c2, (o, gx, gz) => { d2[o * 4] = b[o]; d2[o * 4 + 1] = gx; d2[o * 4 + 2] = gz; d2[o * 4 + 3] = gx * gx + gz * gz; });
-onmessage = (e) => { const cave = carve(e.data), walls = skin(cave.f); // (the page says which cave)
+onmessage = (e) => { const cave = carve(e.data); cave.door = digDoor(cave, e.data); const walls = skin(cave.f); // (the page says which cave)
 postMessage({ done: { my, cave, walls, h, m, d1, s1, d2, padH: padH.v } }, [h.buffer, m.buffer, d1.buffer, s1.buffer, d2.buffer, cave.f.buffer, walls.pos.buffer, walls.nor.buffer, walls.idx.buffer]); };
 void near;
