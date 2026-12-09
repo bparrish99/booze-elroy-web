@@ -1266,10 +1266,13 @@
         // EXACT: the arcade takes the stick's way, reversing too, only if the tile that way from his own (its tiles) is open:
         // heading out of a dead end, he can't turn back into it until he's left its tile
         const exactBlocked = () => { if (!(exact() && isPac && (g.config.movement === 0 || ((g.config.movement === 1 || g.config.movement === 2) && !(env.oldNeatSpeed && env.oldNeatSpeed())) || (g.config.movement === 3 && !(env.oldNeatJet && env.oldNeatJet()))))) return false; const [ox, , oy] = cm.occ(c); return cm.isWall(ox + DELTAS[c.iDir].x, oy + DELTAS[c.iDir].y); };
+        // EXACT: Jetpack's thrust once a frame, as in the original: this runs on both of the frame's ticks, so it thrust twice
+        // as hard (the author, 2026-12-09: back to the original's; it moves him only once a frame anyway)
+        const jetTick = !(exact() && isPac && g.exactTick === 0) || (env.oldNeatJet && env.oldNeatJet());
         if (Math.abs(c.dir - c.iDir) === 2 && !exactBlocked()) {
           c.facing = c.iDir;
           if (isPac && g.config.movement === 3) {
-            if (g.playerInput) {
+            if (g.playerInput && jetTick) {
               g.chars.pac.speed = g.chars.pac.speed - thrust();
               if (g.chars.pac.speed < 0) { g.chars.pac.speed = Math.abs(g.chars.pac.speed); c.dir = c.iDir; }
             }
@@ -1277,7 +1280,7 @@
             c.dir = c.iDir;
           }
         }
-        if (isPac && g.config.movement === 3 && c.iDir === c.dir && g.playerInput) {
+        if (isPac && g.config.movement === 3 && c.iDir === c.dir && g.playerInput && jetTick) {
           g.chars.pac.speed = g.chars.pac.speed + thrust(); // no max!
         }
         if (mod(c.dir - c.iDir, 2) === 1 && yTile > 0 && yTile < cm.h && xTile > 0 && xTile < cm.w) {

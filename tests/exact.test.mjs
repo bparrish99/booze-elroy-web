@@ -163,3 +163,14 @@ for (const movement of [1, 2]) test("NEAT: at " + ["", "Faster", "Fastest"][move
   for (let f = 0; f < 60; f++) { core.update(); fr.add(p.frame); }
   assert.equal(p.x, x); assert.equal(fr.size, 1);
 });
+
+// NEAT Jetpack (2026-12-09): its thrust ran on both of the frame's ticks, so he sped up twice as fast as in the original
+test("NEAT: Jetpack speeds up as the original does", () => {
+  const run = (exact) => { const core = create(DATA, { rng: () => 0.5, isDown: (q) => q === "left", noAutoplay: true, exact: () => exact });
+    core.init(); Object.assign(core.g.config, { movement: 3, ghostCount: 0 }); core.g.autoplay = false; core.g.attract = false; core.setScene("game");
+    for (let f = 0; core.g.mode !== "normal" && f < 2000; f++) core.update();
+    const s = []; for (let f = 0; f < 90; f++) { core.update(); s.push(core.g.chars.pac.speed.toFixed(4)); } return s; };
+  const a = run(true), b = run(false);
+  assert.deepEqual(a.slice(0, 35), b.slice(0, 35)); // (to the first dot exactly; after it NEAT's own dot pause shifts it a frame now and then)
+  a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= 0.0161, "frame " + i + ": " + v + " vs " + b[i]));
+});
