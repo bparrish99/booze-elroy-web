@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { RS, PAD, smooth, toButte, butteDist, butteTop, BUTTE, L } from "./world.js";
 import { toFlat, fromFlat, tilt, CHARON } from "./globe.js";
 import { FOOT } from "./shipgeo.js";
-import { over, WORLDS, spin } from "./charonview.js";
+import { over, WORLDS, spin, BASE } from "./charonview.js";
+import { PADL } from "./basegeo.js";
 // How big space is. Near Pluto and near Charon everything is the size it looks; out between them every meter counts for up to FAR, so the trip is as long as the real one (some 18,000 km) while both look right from anywhere. Speeds and distances on the screens are the real ones.
 // JUMP: the jump drive's top speed (the owner, 2026-12-09: "just a very fast engine", but the trip "a commitment ... not just zipping": five minutes to Charon was too long once flown: six times faster, the same night)
 export const FAR = 21, JUMP = 490000, CRUISE = 8000; const gap = (P) => { let d = P.length() - RS; for (const b of WORLDS) d = Math.min(d, P.distanceTo(b.at) - b.r); return Math.max(0, d); };
@@ -19,6 +20,11 @@ export class Ship {
   park() { this.P.copy(this.onPad); this.q.identity(); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.aim = { x: 0, y: 0 }; this.thr = 0; this.mode = "parked"; this.t = 0; this.hit = 0; this.push = 0; this.gear = 1; toFlat(this.P, this.flat); }
   port(out = 8.4) { return a.copy(STATION.port).setX(STATION.port.x + out).applyQuaternion(STATION.q).add(STATION.at).clone(); }
   docked() { this.P.copy(this.port()); this.dockQ(this.q); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.thr = 0; this.aim.x = this.aim.y = 0; this.mode = "docked"; toFlat(this.P, this.flat); }
+  // the base on Charon (the owner, 2026-12-09): its pad, the way the ship sits on it (nose toward the base), parked there
+  baseSpot(up = 0) { return BASE.at(PADL.x, FOOT - 0.1 + up, PADL.z); }
+  baseQ(q) { return facing(BASE.X, BASE.Y, q); }
+  based() { this.P.copy(this.baseSpot()); this.baseQ(this.q); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.thr = 0; this.aim.x = this.aim.y = 0; this.mode = "based"; this.look(); toFlat(this.P, this.flat); }
+  canBase() { const d = this.baseSpot().distanceTo(this.P), h = V().copy(this.P).sub(BASE.P0).dot(BASE.Y); return this.mode === "free" && d < 520 && h < 300 && this.speed < 170; }
   dockQ(q) { return facing(V().set(-1, 0, 0).applyQuaternion(STATION.q), STATION.up, q); }
   go(mode) { this.mode = mode; this.jet = false; this.burn = 0; this.t = 0; this.from = { P: this.P.clone(), q: this.q.clone(), v: this.v.length() }; this.thr = 0; this.aim.x = this.aim.y = 0; }
   nose(o = V()) { return o.set(1, 0, 0).applyQuaternion(this.q); }
@@ -36,9 +42,14 @@ export class Ship {
   way(to, r = 0) { const d = this.P.distanceTo(to) - r, N = 40, p = V(); let far = 0, t = 0; if (d < 2000) return { far: Math.max(0, d), t: 0 }; for (let i = 0; i < N; i++) { const s = (i + 0.5) / N; p.copy(this.P).lerp(to, s * d / (d + r)); const k = wide(p) * d / N; far += k; t += k / this.jumpTop(p, p.length() - RS, near(p)); } return { far, t }; }
   step(dt, k) { // k: go (throttle, -1..1), roll
     this.t += dt; spin(dt); this.gear += ((this.mode === "free" ? 0 : 1) - this.gear) * Math.min(1, dt * 1.6);
-    if (this.mode === "parked" || this.mode === "docked") { this.push = 0; return; }
+    if (this.mode === "parked" || this.mode === "docked" || this.mode === "based") { this.push = 0; return; }
+    if (this.mode === "unbase") { const T = 4, s = smooth(0, T, this.t); this.P.copy(this.baseSpot(30 * s)); this.push = 0.5; if (this.t >= T) { this.mode = "free"; this.thr = 0.3; } this.look(); toFlat(this.P, this.flat); return; }
     if (this.mode === "lift") { const T = 3.2, s = smooth(0, T, this.t); this.P.copy(fromFlat(PAD.x, this.padY + FOOT + 0.1 + 24 * s, PAD.z, a)); this.push = 0.55; if (this.t >= T) { this.mode = "free"; this.thr = 0.35; } toFlat(this.P, this.flat); return; }
     if (this.mode === "undock") { const T = 5, s = smooth(0, T, this.t); this.P.copy(this.port(8.4 + 70 * s)); this.push = 0.1; if (this.t >= T) this.mode = "free"; toFlat(this.P, this.flat); return; }
+    if (this.mode === "base") { // down onto the base's pad, like landing at home
+      const over = this.baseSpot(30), end = this.baseSpot(), d = this.from.P.distanceTo(over), T1 = clamp(d / 32, 2.5, 9), T2 = 5, q = this.baseQ(new THREE.Quaternion()), s = smooth(0, T1, this.t), r = smooth(T1, T1 + T2, this.t), h = this.from.P.clone().addScaledVector(V().set(1, 0, 0).applyQuaternion(this.from.q), Math.min(d * 0.3, this.from.v * T1 * 0.33));
+      a.copy(this.from.P).lerp(h, s); b.copy(h).lerp(over, s); this.P.copy(a).lerp(b, s).lerp(end, r); this.q.copy(this.from.q).slerp(q, smooth(0, T1 * 0.95, this.t)); this.v.set(0, 0, 0); this.push = 0.4 * (1 - r) + 0.12; this.look(); toFlat(this.P, this.flat);
+      if (this.t >= T1 + T2) { this.hit = 0.5; this.based(); this.reached = true; } return; }
     if (this.mode === "land" || this.mode === "dock") { // the last bit by itself: to a place over the pad (or in front of the port), then gently in
       const land = this.mode === "land", over = land ? fromFlat(PAD.x, this.padY + FOOT + 30, PAD.z, V()) : this.port(38), end = land ? this.onPad : this.port(), d = this.from.P.distanceTo(over), T1 = clamp(d / 32, 2.5, 9), T2 = land ? 5 : 6, q = land ? new THREE.Quaternion() : this.dockQ(new THREE.Quaternion()), s = smooth(0, T1, this.t), r = smooth(T1, T1 + T2, this.t);
       const h = this.from.P.clone().addScaledVector(V().set(1, 0, 0).applyQuaternion(this.from.q), Math.min(d * 0.3, this.from.v * T1 * 0.33)); a.copy(this.from.P).lerp(h, s); b.copy(h).lerp(over, s); this.P.copy(a).lerp(b, s).lerp(end, r); this.q.copy(this.from.q).slerp(q, smooth(0, T1 * 0.95, this.t)); this.v.set(0, 0, 0); this.push = land ? 0.4 * (1 - r) + 0.12 : 0.12; toFlat(this.P, this.flat);

@@ -4,7 +4,8 @@ import { COMMON } from "./glsl.js";
 import { CHARON, SUNV } from "./globe.js";
 import { moonsAt } from "./moons.js";
 import { RS } from "./world.js";
-import { CR, LEVELS, height, faces, ROCKS, rockHeight } from "./charon.js";
+import { CR, LEVELS, height, faces, ROCKS, rockHeight, SITE, PL, SUN } from "./charon.js";
+import { AXES } from "./basegeo.js";
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0.36, 0.87, 0.34).normalize(), X = SUNV.clone().addScaledVector(Z, -SUNV.dot(Z)).normalize(), Y = Z.clone().cross(X), w = V(), n = V(), P_ = 8192;
 // q: its own directions -> the pad's; big: how far out everything is its own size (flight.js `wide`)
 const luna = { name: "CHARON", k: -1, at: CHARON.at, R: CR, r: CR, levels: LEVELS, big: RS, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)), h: height, top: 1.06 };
@@ -14,6 +15,10 @@ export const WORLDS = [luna, ...SMALL]; for (const b of WORLDS) b.qi = b.q.clone
 export function settle() { moonsAt(Date.now()).forEach((m, i) => { SMALL[i].at.copy(m.d).multiplyScalar(RS * (2.4 + m.km / 3150)); }); } settle();
 const dq = new THREE.Quaternion(); export function spin(dt) { for (const b of SMALL) { b.a = (b.a || 0) + dt * 2 * Math.PI / b.turn; b.q.copy(b.q0).premultiply(dq.setFromAxisAngle(b.axis, b.a)); b.qi.copy(b.q).invert(); } } spin(0);
 export const toBody = (P, o, b = luna) => o.copy(P).sub(b.at).applyQuaternion(b.qi), fromBody = (p, o, b = luna) => o.copy(p).applyQuaternion(b.q).add(b.at);
+// the base (basegeo.js): its own directions in the pad's, where its middle is, a point of it -> the pad's
+export const BASE = (() => { const v = (a) => V(...a).applyQuaternion(luna.q), X = v(AXES.x), Y = v(AXES.y), Z = v(AXES.z), P0 = fromBody(V(...SITE.n).multiplyScalar(CR + SITE.h + 0.25), V()), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  const pl = CHARON.at.clone().negate().normalize().applyQuaternion(luna.qi), su = SUNV.clone().applyQuaternion(luna.qi); if (pl.distanceTo(V(...PL)) > 0.01 || su.distanceTo(V(...SUN)) > 0.01) console.error("charon.js PL / SUN no longer match globe.js", pl.toArray(), su.toArray());
+  return { X, Y, Z, P0, q, qi: q.clone().invert(), at: (x, y, z, o = V()) => o.copy(P0).addScaledVector(X, x).addScaledVector(Y, y).addScaledVector(Z, z) }; })();
 export function over(P, b = luna) { toBody(P, w, b); const r = w.length(); if (r > b.R * 3) return r - b.R; n.copy(w).divideScalar(r || 1); return r - b.R - b.h(n.x, n.y, n.z); } // (how high above its ground)
 export function makeCharon(shared) {
   const g = new THREE.Group(), U = { uFade: { value: 1 }, uOff: { value: V() }, uSunV: { value: V() }, uPl: { value: V() } }; g.visible = false; let workers = null, t = 0, fade = 0;

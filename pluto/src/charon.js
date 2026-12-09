@@ -25,7 +25,7 @@ const waist = (lon, z) => Math.asin(Math.max(-1, Math.min(1, z))) - (0.085 * Mat
 export const canyonAt = (lon) => 0.085 * Math.sin(lon * 2 + 0.6) + 0.045 * Math.sin(lon * 5 + 2) + 0.016 * Math.sin(lon * 13); // (the latitude of its middle)
 const MONS = (() => { const a = -0.42, b = -0.35; return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)]; })();
 // how high the ground is, n a unit direction; oct: how many sizes of crater; fine: how much small roughness
-export function height(nx, ny, nz, oct = 7, fine = 5) {
+function ground(nx, ny, nz, oct = 7, fine = 5) {
   const x = nx * CR, y = ny * CR, z = nz * CR, lon = Math.atan2(ny, nx), w = 0.008 * noise(nx * 34, ny * 34, nz * 34, 5) + 0.004 * noise(nx * 90, ny * 90, nz * 90, 6), la = waist(lon, nz) + w, south = smooth(0.0, -0.16, la);
   const rough = fbm(nx * 7, ny * 7, nz * 7, Math.min(4, fine + 1), 11); let h = rough * (760 - 560 * south) + 500 * (1 - south); if (fine > 2) h += fbm(nx * 130, ny * 130, nz * 130, fine, 21) * (95 - 45 * south);
   const cr = noise(nx * 5 + 9, ny * 5, nz * 5, 31), tr = Math.abs(cr); if (tr < 0.06 && south < 1) h -= 620 * smooth(0.06, 0.018, tr) * (1 - south) * smooth(0.0, 0.2, la); // (old cracks across the north)
@@ -34,6 +34,12 @@ export function height(nx, ny, nz, oct = 7, fine = 5) {
   const m = Math.hypot(nx - MONS[0], ny - MONS[1], nz - MONS[2]) * CR; if (m < 12000) h += 2500 * Math.exp(-((m / 2300) ** 2)) * (1 + 0.22 * fbm(nx * 55, ny * 55, nz * 55, Math.min(4, fine), 8)) - 800 * Math.exp(-(((m - 5200) / 1500) ** 2));
   return h;
 }
+// the base (the owner, 2026-12-09: "a place to land on Charon, and a modular moonbase there"): where Pluto stands 27 degrees up, nearly full (the sun is
+// behind you, 7 degrees up: from Charon the two are 146 degrees apart, so one is always low). The ground is levelled 400 m round it, eased back over the next 800.
+// PL / SUN: Pluto and the sun in Charon's own directions, from globe.js CHARON / SUNV (charonview.js checks they still agree)
+export const PL = [-0.771, -0.547, -0.325], SUN = [0.851, 0, 0.526];
+export const SITE = (() => { const n = PL.map((v, i) => v + 0.9 * SUN[i]), l = Math.hypot(...n); return { n: n.map((v) => v / l), r0: 400, r1: 1200 }; })(); SITE.h = ground(...SITE.n);
+export function height(nx, ny, nz, oct = 7, fine = 5) { const h = ground(nx, ny, nz, oct, fine), d = 1 - (nx * SITE.n[0] + ny * SITE.n[1] + nz * SITE.n[2]); if (d > 2.6e-4) return h; const m = Math.sqrt(2 * Math.max(0, d)) * CR; return m >= SITE.r1 ? h : SITE.h + (h - SITE.h) * smooth(SITE.r0, SITE.r1, m); } // (2.6e-4: a little past r1)
 // ---- the four small moons (the owner, 2026-12-09): lumps of bright ice, an eighth of their real size like everything here, true to the real ones' shapes as far as anyone knows: Nix with its big reddish crater, Kerberos two lumps stuck together
 // R: its size, meters (the ball its heights are counted from); axes: how long, wide and tall for that; turn: seconds to go round once; tint
 const rock = (name, R, axes, seed, turn, tint, o = {}) => ({ name, R, axes, seed, turn, tint, levels: o.levels || 5, sizes: [1.15, 0.62, 0.3, 0.14, 0.066, 0.031, 0.0145].map((k) => k * R), ...o });
