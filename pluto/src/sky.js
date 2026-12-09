@@ -17,7 +17,7 @@ float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 vec3 charon(vec3 n) { float t = vn(n * 3.0) * 0.5 + vn(n * 7.0) * 0.3 + vn(n * 17.0) * 0.2 + vn(n * 38.0) * 0.12 + (uAir > 0.5 ? 0.3 * (vn(n * 90.0) - 0.5) + 0.2 * (vn(n * 210.0) - 0.5) : 0.0), l = dot(n, SUN); return vec3(0.60, 0.62, 0.64) * (0.35 + 0.95 * smoothstep(0.3, 0.75, t)) * pow(clamp(l * 1.1 + 0.02 * (t - 0.5), 0.0, 1.0), 0.75) * 0.95; }
 void air(vec3 d) { // from the ship: black overhead, the haze a thin blue line round the globe, the globe under it all
   vec3 D = normalize(uL2P * d); float a = uHigh / ${RS.toFixed(1)}, up = smoothstep(800.0, 16000.0, uHigh), b = dot(uEye, D), dip = sqrt(a * (2.0 + a)) / (1.0 + a), t = ballT(D);
-  vec3 col = skyCol(normalize(vec3(d.x, d.y + dip, d.z) + 1e-5)) * (1.0 - up), hz = vec3(0.10, 0.19, 0.40); float s = dot(D, SUN), sa = acos(min(s, 1.0));
+  vec3 col = skyCol(normalize(vec3(d.x, d.y + dip, d.z) + 1e-5)) * (1.0 - up), hz = vec3(0.10, 0.19, 0.40); float s = dot(D, SUN), sa = acos(clamp(s, -1.0, 1.0));
   if (t < 0.0) {
     col += vec3(1.0, 0.97, 0.9) * (26.0 * smoothstep(0.0034, 0.0020, sa) + 0.016 / (sa * 22.0 + 0.03) * exp(-sa * 9.0));
     vec3 q = uChar.xyz; float cb = dot(q, D), cq = cb * cb - dot(q, q) + uChar.w * uChar.w; if (cb > 0.0 && cq > 0.0) { vec3 n = normalize(D * (cb - sqrt(cq)) - q); col += charon(n); }
@@ -30,7 +30,7 @@ void air(vec3 d) { // from the ship: black overhead, the haze a thin blue line r
 void main() {
   if (uAir > 0.5) { air(normalize(vD)); return; }
   vec3 d = normalize(vD), col = skyCol(d);
-  float c = dot(d, SUN), a = acos(min(c, 1.0));
+  float c = dot(d, SUN), a = acos(clamp(c, -1.0, 1.0));
   col += vec3(1.0, 0.97, 0.9) * (26.0 * smoothstep(0.0034, 0.0020, a) + 0.016 / (a * 22.0 + 0.03) * exp(-a * 9.0));
   const vec3 CH = normalize(vec3(0.80, 0.165, -0.56)); const float R = 0.052;   // Charon: it never moves from this spot
   float b = dot(d, CH), q = 1.0 - b * b, disc = R * R - q;

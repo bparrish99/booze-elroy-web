@@ -17,9 +17,10 @@ h1{font-weight:200;font-size:clamp(20px,3.6vw,54px);letter-spacing:.42em;margin:
 #arc{position:fixed;left:0;top:0;image-rendering:pixelated;pointer-events:none;mix-blend-mode:screen;display:none}#arc.on{display:block}
 #port{position:fixed;inset:0;background:radial-gradient(circle,#7fc4ff,#2a6fd0 30%,#24107a 75%,#0c0430);opacity:0;pointer-events:none}
 #warp{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+kbd{font:inherit;color:#e8edf2;border:1px solid #58626e;border-radius:4px;padding:1px 7px;margin:0 2px}
+#controls,#hint{font-size:17px;color:#ffc97a}#controls kbd,#hint kbd{color:#ffe9c4;border-color:#c98f3e;background:rgba(40,22,0,.45)}
 #controls{position:fixed;left:0;right:0;bottom:8vh;text-align:center;line-height:2.3;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 0 6px #000,0 0 2px #000}#controls.on{opacity:.9}
 #controls .pad,#controls.gp .keys{display:none}#controls.gp .pad{display:block}
-kbd{font:inherit;color:#e8edf2;border:1px solid #58626e;border-radius:4px;padding:1px 7px;margin:0 2px}
 #hint{position:fixed;left:0;right:0;bottom:28px;text-align:center;opacity:0;transition:opacity .8s;pointer-events:none;text-shadow:0 0 6px #000,0 0 2px #000}#hint.on{opacity:.9}
 </style></head><body>
 <iframe id="game" src="%BASE_URL%game/index.html" tabindex="-1" title="Booze Elroy"></iframe>

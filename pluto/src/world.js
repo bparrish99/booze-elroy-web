@@ -11,7 +11,7 @@ export const BUTTE = { x: 4700, z: 4096, ang: Math.PI - 0.42, halfW: 44, depth: 
 // the starship's launch pad: far from the rock and the cave, so neither can be seen from it; and how big the globe is that the ship flies round (globe.js)
 // how far a step goes at a speed: running, longer steps rather than more of them (the owner, 2026-12-08). beat: steps a second, before the speed adds its share
 export const stepLength = (v, beat = 1.17) => Math.max(0.6, v / (beat + 0.35 * v));
-export const PAD = { x: 700, z: 7900, r: 13 }, RS = 150000;
+export const PAD = { x: 700, z: 7900, r: 10 }, RS = 150000;
 export const START = { x: 3440, z: 3360, yaw: 0.12 };
 export const mod = (a, n) => ((a % n) + n) % n;
 export const near = (d) => mod(d + L / 2, L) - L / 2; // the short way round
