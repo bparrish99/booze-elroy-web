@@ -10,6 +10,9 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 import ROCK_T from "./cavern/rock.webp?url";
 import SOIL_T from "./cavern/soil.webp?url";
 import ROOTS_T from "./cavern/roots.webp?url";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import PLANT_M from "./cavern/models/cydrakoniss.glb?url";
+import SHROOM_M from "./cavern/models/glowshroom.glb?url";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
 const noise = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k), L = mix;
@@ -443,5 +446,21 @@ float tw = 0.5 + 0.5 * sin(uT * (0.7 + 2.2 * fract(aPh * 3.71)) + aPh * 5.0); vC
       f.m.position.set(x, WATER - 0.35 - 0.15 * Math.sin(T.value * 0.3 + f.ph), f.z); f.m.rotation.set(0, -Math.atan2(Math.sign(sp) * 0.5, dx) + PI / 2 + 0.15 * Math.sin(T.value * 6 + f.ph), 0); f.m.material.opacity = 0.5 + 0.35 * Math.sin(T.value * 0.7 + f.ph); }
   }
   const riverNear = (x, z) => { let best = 1e9, bz = z; for (let dz = -30; dz <= 30; dz += 2) { const zz = z + dz, d = Math.hypot(x - riverX(zz), dz); if (d < best) { best = d; bz = zz; } } return { d: Math.max(0, best - riverW(bz)), x: riverX(bz), z: bz }; };
+  // models (the owner's picks, 2026-12-09, a test): from Sketchfab, CC-BY, credited on the game's credits: "Alien Plant (Cydrakoniss)" by Blake_Stahlbaum and
+  // "Glowing Mushroom" by Meleagors. Loaded after the cavern is made; each part one instanced mesh, lit by the cavern's own light where it stands (instance colour),
+  // its glow map added on top, swaying with everything else, in the same mist and haze. Their own random numbers, so nothing else in the cavern moves.
+  { let q = 7; const qr = () => (q = q * 16807 % 2147483647) / 2147483647, qq = (a, b) => a + qr() * (b - a), gl = new GLTFLoader();
+    const spots = (n, ok) => { const out = []; for (let i = 0; i < n * 40 && out.length < n; i++) { const a = qr() * 2 * PI, d = Math.sqrt(qr()) * 0.9, x = C.x + Math.cos(a) * RX * d, z = C.z + Math.sin(a) * RZ * d; if (x < MOUTH + 6 || ell(x, z) > 0.8) continue; const y = place(x, z); if (y === null || Math.hypot(x - M.x, z - M.z) < 10 || Math.abs(x - riverX(z)) < riverW(z) + 1.5 || !ok(x, z)) continue; out.push([x, y, z]); } return out; };
+    const kit = (url, o) => gl.load(url, (g) => { g.scene.updateMatrixWorld(true); const parts = [], box = new THREE.Box3(), b = new THREE.Box3();
+      g.scene.traverse((m) => { if (!m.isMesh) return; b.setFromObject(m); const sz = b.getSize(new THREE.Vector3()); if (o.skip && o.skip(sz)) return; parts.push(m); box.union(b); });
+      const sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3()), N = new THREE.Matrix4().makeScale(1 / sz.y, 1 / sz.y, 1 / sz.y).multiply(new THREE.Matrix4().makeTranslation(-ctr.x, -box.min.y, -ctr.z));
+      const at = []; for (const [x, y, z] of o.where) { const h = qq(o.h[0], o.h[1]), yaw = qr() * 2 * PI, L = lightAt(x, y + h * 0.5, z, 0, 1, 0, [0, 0, 0]); E.set(qq(-0.06, 0.06), yaw, qq(-0.06, 0.06)); Q.setFromEuler(E); at.push([new THREE.Matrix4().compose(V.set(x, y - 0.05, z), Q, new THREE.Vector3(h, h, h)), L.map((v) => Math.min(v * o.lit, 2.5) + 0.03)]); }
+      for (const m of parts) { const src = m.material, tr = src.transparent || src.alphaMode === "BLEND", em = src.emissiveMap;
+        const mm = mat({ vertexColors: false, map: src.map, side: THREE.DoubleSide, transparent: tr, depthWrite: !tr }, 0.0045, 0, "inst"), ck = mm.customProgramCacheKey, ob = mm.onBeforeCompile; mm.customProgramCacheKey = () => ck() + "model" + !!em + tr;
+        if (em) mm.onBeforeCompile = (sh, rd) => { ob(sh, rd); sh.uniforms.uEm = { value: em }; sh.uniforms.uEmK = { value: o.glow }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uEm; uniform float uEmK;").replace("gl_FragColor.rgb = airMarch(", "gl_FragColor.rgb += texture2D(uEm, vMapUv).rgb * uEmK;\ngl_FragColor.rgb = airMarch("); };
+        const geo = m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(N, m.matrixWorld)), im = new THREE.InstancedMesh(geo, mm, at.length);
+        at.forEach(([M4, c], i) => { im.setMatrixAt(i, M4); im.setColorAt(i, new THREE.Color(...c)); }); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); grounded(im); if (tr) im.renderOrder = 1; group.add(im); } });
+    kit(PLANT_M, { where: spots(140, () => true), h: [0.9, 1.8], lit: 0.9, glow: 3.0, skip: (sz) => sz.x > sz.y * 2.5 && sz.z > sz.y * 2.5 /* (its display base: a disc of blue stones) */ });
+    kit(SHROOM_M, { where: spots(90, () => true), h: [1.4, 3.2], lit: 0.9, glow: 3.0 }); }
   return { group, free, floor, frame, water, MOUTH, lights: lights.length, riverNear, inside: (x) => x > H2x + 0.2, C, M, WATER };
 }
