@@ -65,33 +65,57 @@ export class Rover {
     const up = new THREE.Vector3(this.nx, this.ny, this.nz).normalize(), f = new THREE.Vector3(Math.cos(this.yaw), 0, Math.sin(this.yaw)); f.addScaledVector(up, -f.dot(up)).normalize();
     return out.makeBasis(f, up, new THREE.Vector3().crossVectors(f, up));
   }
-  build() {
+  build() { // (rebuilt 2026-12-09, the owner: "spruce that baby up": the dish stands clear of the deck, a finned power unit, a real suspension with shocks, the patch on a plate of its own)
     const g = new THREE.Group(), M = (color, metalness, roughness, emissive = 0) => new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive });
-    const foil = M(0xd9a227, 0.75, 0.38), white = M(0xc9ccd0, 0.1, 0.6), dark = M(0x1c1e22, 0.4, 0.6), tyre = M(0x55585e, 0.7, 0.5);
+    const foil = M(0xd9a227, 0.75, 0.38), white = M(0xd3d6da, 0.1, 0.55), dark = M(0x1c1e22, 0.4, 0.6), tyre = M(0x3a3c40, 0.2, 0.85), steel = M(0x9aa0a8, 0.8, 0.35), cell = M(0x101828, 0.6, 0.25), black = M(0x08090b, 0.3, 0.4);
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, to = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); to.add(m); return m; }, box = (x, y, z) => new THREE.BoxGeometry(x, y, z), cyl = (r, h, n = 16, r2 = r) => new THREE.CylinderGeometry(r, r2, h, n);
-    add(box(1.95, 0.4, 1.1), foil, 0, 0.82, 0); add(box(2.06, 0.06, 1.24), white, 0, 1.06, 0); add(box(0.5, 0.2, 0.5), white, -0.2, 1.17, -0.25); add(box(1.0, 0.02, 0.5), dark, 0.2, 1.1, 0.3);
-    add(cyl(0.16, 0.62, 10), dark, -1.22, 1.05, 0, 0, 0, 0.5); for (let i = 0; i < 6; i++) add(box(0.5, 0.5, 0.02), dark, -1.22, 1.05, 0, 0, i * Math.PI / 6, 0.5);
-    add(cyl(0.045, 0.85, 8), white, 0.76, 1.5, 0); add(box(0.17, 0.2, 0.46), white, 0.78, 2.0, 0); for (const z of [-0.14, 0.14]) add(cyl(0.06, 0.06, 12), dark, 0.88, 2.0, z, 0, 0, Math.PI / 2);
-    const dish = add(new THREE.SphereGeometry(0.42, 20, 8, 0, 6.283, 0, 0.9), white, -0.65, 1.42, 0.28, 0.5, 0, 2.6); dish.material = M(0xc9ccd0, 0.1, 0.5); dish.material.side = THREE.DoubleSide; add(cyl(0.025, 0.4, 6), dark, -0.65, 1.28, 0.28);
-    this.lampMat = new THREE.MeshBasicMaterial({ color: 0x000000 }); for (const z of [-0.36, 0.36]) add(new THREE.SphereGeometry(0.075, 12, 8), this.lampMat, 1.0, 0.84, z);
-    const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.03, 0.02) }); for (const z of [-0.45, 0.45]) add(box(0.03, 0.06, 0.14), tailMat, -0.99, 0.92, z);
-    // on its back, over the generator: a round plate with Booze Elroy on it, like a mission patch (the owner, 2026-12-06)
+    const rod = (a, b, r, mat) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = add(cyl(r, A.distanceTo(B), 8), mat, 0, 0, 0); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); return m; };
+    // the body: gold foil, a white deck with a lip, seams down its sides
+    add(box(1.95, 0.4, 1.1), foil, 0, 0.82, 0); add(box(2.06, 0.06, 1.24), white, 0, 1.06, 0); add(box(2.08, 0.03, 1.26), steel, 0, 1.025, 0);
+    for (const x of [-0.5, 0.15, 0.7]) for (const z of [-0.552, 0.552]) add(box(0.012, 0.36, 0.006), dark, x, 0.82, z);
+    add(box(1.5, 0.05, 0.9), dark, 0, 0.6, 0); // (the belly pan)
+    // the front: a dark face with the lamps in round bezels, a bumper bar
+    add(box(0.03, 0.26, 1.0), black, 0.985, 0.84, 0); this.lampMat = new THREE.MeshBasicMaterial({ color: 0x000000 }); for (const z of [-0.36, 0.36]) { add(cyl(0.1, 0.05, 20), steel, 1.0, 0.84, z, 0, 0, Math.PI / 2); add(new THREE.SphereGeometry(0.075, 14, 8), this.lampMat, 1.0, 0.84, z); }
+    add(box(0.06, 0.06, 1.18), steel, 1.04, 0.66, 0); for (const z of [-0.45, 0.45]) add(box(0.08, 0.1, 0.05), steel, 1.0, 0.7, z);
+    // the mast: a collar, the pole, a head with two eyes and a smaller one
+    add(cyl(0.09, 0.06, 16), steel, 0.76, 1.12, 0); add(cyl(0.045, 0.85, 10), white, 0.76, 1.5, 0); add(cyl(0.06, 0.05, 12), steel, 0.76, 1.9, 0);
+    add(box(0.17, 0.2, 0.46), white, 0.78, 2.0, 0); add(box(0.2, 0.025, 0.48), steel, 0.78, 2.11, 0); for (const z of [-0.14, 0.14]) { add(cyl(0.065, 0.05, 16), steel, 0.87, 2.0, z, 0, 0, Math.PI / 2); add(cyl(0.045, 0.052, 16), black, 0.875, 2.0, z, 0, 0, Math.PI / 2); } add(cyl(0.025, 0.04, 10), black, 0.87, 2.06, 0, 0, 0, Math.PI / 2);
+    // solar cells on the deck, a grid of dark panes
+    add(box(0.64, 0.02, 0.58), steel, 0.2, 1.1, -0.28); for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) add(box(0.145, 0.012, 0.17), cell, 0.2 - 0.24 + i * 0.158 - 0.0, 1.115, -0.28 - 0.18 + k * 0.18);
+    // the dish: on a post, well clear of the deck, a feed in its middle; a whip antenna beside it
+    { const dg = new THREE.Group(); dg.position.set(-0.42, 1.52, 0.3); dg.rotation.set(0.35, 0, 0.55); g.add(dg); add(cyl(0.03, 0.42, 8), steel, -0.42, 1.3, 0.3); add(cyl(0.07, 0.04, 12), steel, -0.42, 1.1, 0.3); add(new THREE.SphereGeometry(0.06, 12, 8), steel, -0.42, 1.5, 0.3);
+      const bowl = add(new THREE.SphereGeometry(0.42, 28, 8, 0, 2 * Math.PI, 0, 0.78), M(0xdfe2e6, 0.15, 0.45), 0, 0.42, 0, Math.PI, 0, 0, dg); bowl.material.side = THREE.DoubleSide; bowl.position.y = 0.42 + 0.02;
+      for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * Math.PI, r = 0.27; const st = add(cyl(0.008, 0.26, 5), steel, 0, 0, 0, 0, 0, 0, dg); const A = new THREE.Vector3(Math.cos(a) * r, 0.17, Math.sin(a) * r), B = new THREE.Vector3(0, 0.3, 0); st.position.copy(A).add(B).multiplyScalar(0.5); st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); }
+      add(cyl(0.025, 0.06, 10), dark, 0, 0.31, 0, 0, 0, 0, dg); }
+    add(cyl(0.006, 0.9, 5), black, -0.05, 1.54, 0.52); add(new THREE.SphereGeometry(0.014, 6, 4), black, -0.05, 1.99, 0.52);
+    // the power unit at the back: a finned canister leaning back, on two struts
+    { const pg = new THREE.Group(); pg.position.set(-0.78, 1.3, -0.26); pg.rotation.z = 0.32; g.add(pg); add(cyl(0.11, 0.5, 18), dark, 0, 0, 0, 0, 0, 0, pg); for (const y of [-0.27, 0.27]) add(cyl(0.125, 0.04, 18), steel, 0, y, 0, 0, 0, 0, pg);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * Math.PI, f = add(box(0.1, 0.44, 0.012), dark, Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15, 0, -a, 0, pg); f.material = M(0x5a5f68, 0.6, 0.45); }
+      rod([-0.62, 1.09, -0.26], [-0.74, 1.2, -0.26], 0.03, steel); rod([-0.95, 1.09, -0.26], [-0.86, 1.2, -0.26], 0.03, steel); }
+    // the tail lights
+    const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.03, 0.02) }); for (const z of [-0.45, 0.45]) { add(box(0.02, 0.08, 0.16), black, -0.985, 0.92, z); add(box(0.03, 0.06, 0.14), tailMat, -0.99, 0.92, z); }
+    // on its back: a round plate with Booze Elroy on it, like a mission patch (the owner, 2026-12-06), now on a white panel standing at the deck's back edge
     const pc = document.createElement("canvas"), px = pc.getContext("2d"), patch = new THREE.CanvasTexture(pc), im = new Image(); pc.width = pc.height = 256; patch.colorSpace = THREE.SRGBColorSpace; patch.anisotropy = 8;
     im.onload = () => { px.fillStyle = "#05060c"; px.fillRect(0, 0, 256, 256); px.strokeStyle = "#f2c400"; px.lineWidth = 9; px.beginPath(); px.arc(128, 128, 115, 0, 7); px.stroke(); px.imageSmoothingEnabled = false; px.drawImage(im, 48, 48, 160, 160); patch.needsUpdate = true; }; im.src = ELROY;
-    add(cyl(0.262, 0.04, 40), white, -1.6, 1.06, 0, 0, 0, Math.PI / 2 - 0.22); const face = add(new THREE.CircleGeometry(0.244, 40), new THREE.MeshStandardMaterial({ map: patch, roughness: 0.6, emissive: 0xffffff, emissiveMap: patch, emissiveIntensity: 0.12 }), -1.6, 1.08, 0); face.rotation.set(0, -Math.PI / 2, 0); const lean = new THREE.Group(); lean.position.set(-1.6, 1.06, 0); lean.rotation.z = -0.22; g.add(lean); face.position.set(-0.024, 0, 0); lean.add(face);
-    this.wheels = []; const groove = box(0.03, 0.27, 0.05);
+    { const lean = new THREE.Group(); lean.position.set(-1.0, 1.09, 0); lean.rotation.z = -0.18; g.add(lean); add(box(0.04, 0.6, 0.62), white, 0, 0.3, 0, 0, 0, 0, lean); add(box(0.05, 0.03, 0.64), steel, 0, 0.6, 0, 0, 0, 0, lean);
+      add(cyl(0.262, 0.02, 40), steel, -0.026, 0.3, 0, 0, 0, Math.PI / 2, lean); const face = add(new THREE.CircleGeometry(0.244, 40), new THREE.MeshStandardMaterial({ map: patch, roughness: 0.6, emissive: 0xffffff, emissiveMap: patch, emissiveIntensity: 0.12 }), -0.037, 0.3, 0, 0, -Math.PI / 2, 0, lean); face.renderOrder = 1;
+      rod([-0.9, 1.09, -0.25], [-0.99, 1.45, -0.25], 0.015, steel); rod([-0.9, 1.09, 0.25], [-0.99, 1.45, 0.25], 0.015, steel); }
+    // the suspension: a beam each side on a pivot, a shock down to every wheel (sleeve on the beam, the rod with the wheel), the wheel on an axle
+    for (const s of [-1, 1]) { add(box(2.24, 0.07, 0.07), white, 0, 0.76, s * 0.64); add(cyl(0.09, 0.1, 16), steel, 0, 0.76, s * 0.6, Math.PI / 2, 0, 0); for (const x of WX) { add(cyl(0.04, 0.3, 10), steel, x, 0.6, s * 0.64); add(box(0.12, 0.05, 0.1), white, x, 0.75, s * 0.64); } }
+    this.wheels = []; this.spinners = []; const tread = box(0.055, 0.04, 0.29);
     for (const x of WX) for (const z of [WZ, -WZ]) {
-      const w = new THREE.Group(); w.position.set(x, WR, z); g.add(w); add(cyl(WR, 0.28, 20), tyre, 0, 0, 0, Math.PI / 2, 0, 0, w); add(cyl(0.15, 0.3, 10), foil, 0, 0, 0, Math.PI / 2, 0, 0, w);
-      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, t = add(groove, dark, Math.cos(a) * WR, Math.sin(a) * WR, 0, 0, 0, 0, w); t.rotation.set(Math.PI / 2, 0, 0); }
-      this.wheels.push(w); const s = Math.sign(z); add(box(0.07, 0.5, 0.07), white, x * 0.86, 0.6, s * 0.66, s * 0.4, 0, x * 0.18);
+      const s = Math.sign(z), w = new THREE.Group(); w.position.set(x, WR, z); g.add(w); add(cyl(0.022, 0.32, 8), M(0xc8ccd2, 0.9, 0.25), 0, 0.16, -s * 0.22, 0, 0, 0, w); add(cyl(0.03, 0.14, 8), steel, 0, 0, -s * 0.15, Math.PI / 2, 0, 0, w); add(box(0.08, 0.08, 0.06), steel, 0, 0.02, -s * 0.22, 0, 0, 0, w);
+      const sp = new THREE.Group(); w.add(sp); add(cyl(WR - 0.02, 0.28, 24), tyre, 0, 0, 0, Math.PI / 2, 0, 0, sp); add(cyl(0.2, 0.29, 20), foil, 0, 0, 0, Math.PI / 2, 0, 0, sp); add(cyl(0.07, 0.3, 12), steel, 0, 0, 0, Math.PI / 2, 0, 0, sp);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * Math.PI; add(box(0.03, 0.15, 0.02), steel, Math.cos(a) * 0.12, Math.sin(a) * 0.12, s * 0.14, 0, 0, a + Math.PI / 2, sp); }
+      for (let i = 0; i < 18; i++) { const a = i / 18 * 2 * Math.PI; add(tread, dark, Math.cos(a) * (WR - 0.01), Math.sin(a) * (WR - 0.01), 0, 0, 0, a - Math.PI / 2, sp); } // (grousers across the tyre)
+      this.wheels.push(w); this.spinners.push(sp);
     }
-    add(box(2.0, 0.07, 0.07), white, 0, 0.72, 0.62); add(box(2.0, 0.07, 0.07), white, 0, 0.72, -0.62);
     return g;
   }
   pose(cam) { // drawn round the camera; each wheel on the ground under it
     this.basis(this.mesh.matrix); this.mesh.matrix.setPosition(near(this.x - cam.x), this.y - cam.y, near(this.z - cam.z)); this.mesh.matrixAutoUpdate = false;
     const e = this.mesh.matrix.elements;
-    this.wheels.forEach((w, i) => { const x = WX[i >> 1], z = i & 1 ? -WZ : WZ, wx = this.x + e[0] * x + e[8] * z, wz = this.z + e[2] * x + e[10] * z, wy = this.y + e[1] * x + e[9] * z; const t = Math.max(-0.16, Math.min(0.2, this.ground(wx, wz) - wy)); w.position.y += (WR + (this.grounded ? t : -0.14) - w.position.y) * 0.4; w.rotation.z = -this.spin; if (i < 2) w.rotation.y = -this.steer * 0.4; w.rotation.order = "YXZ"; });
+    this.wheels.forEach((w, i) => { const x = WX[i >> 1], z = i & 1 ? -WZ : WZ, wx = this.x + e[0] * x + e[8] * z, wz = this.z + e[2] * x + e[10] * z, wy = this.y + e[1] * x + e[9] * z; const t = Math.max(-0.16, Math.min(0.2, this.ground(wx, wz) - wy)); w.position.y += (WR + (this.grounded ? t : -0.14) - w.position.y) * 0.4; this.spinners[i].rotation.z = -this.spin; if (i < 2) w.rotation.y = -this.steer * 0.4; });
     this.mesh.updateMatrixWorld(true);
   }
 }

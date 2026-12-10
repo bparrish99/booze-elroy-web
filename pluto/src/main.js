@@ -265,8 +265,8 @@ let pi = 0; function frost(dt) { // frost kicked up by the wheels and blown by t
 // the HUD: a compass along the top, the way you're looking (the sun is due east). Away while you play the rock
 const cc = $("compass"), cx = cc.getContext("2d"); let cWas = null;
 function compass() {
-  const driving = started && !playing && !(maze && maze.on) && !(bar && bar.on) && !trip.at; cc.classList.toggle("on", driving); $("brake").classList.toggle("on", driving && brake && !foot); if (!started) return;
-  const h = mod((foot ? walk.yaw : inside || !chase ? rover.yaw + look.x : chase.a) * 180 / Math.PI + 90, 360), r = devicePixelRatio || 1, k = h.toFixed(1) + r; if (k === cWas) return; cWas = k;
+  const td = trip.driving && trip.base, driving = started && !playing && !(maze && maze.on) && !(bar && bar.on) && (!trip.at || !!td); cc.classList.toggle("on", driving); $("brake").classList.toggle("on", driving && (td ? td.brake : brake && !foot)); if (!started) return; // (the rover on Charon shows the same compass and brake as Pluto's: the owner)
+  const h = mod((td ? td.rover.yaw + td.look2.x : foot ? walk.yaw : inside || !chase ? rover.yaw + look.x : chase.a) * 180 / Math.PI + 90, 360), r = devicePixelRatio || 1, k = h.toFixed(1) + r; if (k === cWas) return; cWas = k;
   if (cc.width !== Math.round(280 * r)) { cc.width = Math.round(280 * r); cc.height = Math.round(40 * r); } cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, 280, 40); cx.textAlign = "center"; cx.shadowColor = "#000"; cx.shadowBlur = 4 * r;
   for (let a = Math.ceil((h - 65) / 15) * 15; a < h + 65; a += 15) { const x = 140 + (a - h) * 2.1, d = mod(a, 360), n = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" }[d], big = d % 90 === 0; cx.globalAlpha = 1 - smooth(35, 65, Math.abs(a - h)); cx.fillStyle = big ? "#fff" : "#b9c4d0"; cx.fillRect(x - 0.5, 8, 1, n ? 8 : 5); if (n) { cx.font = `${big ? "600 13" : "11"}px ui-sans-serif,system-ui,sans-serif`; cx.fillText(n, x, 31); } }
   cx.globalAlpha = 1; cx.fillStyle = "#3dff6e"; cx.beginPath(); cx.moveTo(136, 0); cx.lineTo(144, 0); cx.lineTo(140, 6); cx.fill();
