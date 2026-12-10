@@ -9,6 +9,7 @@ export function makeKit(first) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.abs(n.getX(i)), b = Math.abs(n.getY(i)), c = Math.abs(n.getZ(i)), q = b >= a && b >= c ? [x, z] : a >= c ? [z, y] : [x, y]; uv[i * 2] = q[0] + k; uv[i * 2 + 1] = q[1] + (o.off ?? k * 0.61); col.set(t, i * 3); }
     if (o.uv) { const [u, v, w, h] = o.uv, bx = o.uvAxes || ["x", "y"], get = (i, s) => p["get" + s.toUpperCase()](i); let X = [1e9, -1e9], Y = [1e9, -1e9]; for (let i = 0; i < p.count; i++) { const a = get(i, bx[0]), b = get(i, bx[1]); X = [Math.min(X[0], a), Math.max(X[1], a)]; Y = [Math.min(Y[0], b), Math.max(Y[1], b)]; } for (let i = 0; i < p.count; i++) { const a = (get(i, bx[0]) - X[0]) / (X[1] - X[0]); uv[i * 2] = u + w * a; uv[i * 2 + 1] = v + h * (get(i, bx[1]) - Y[0]) / (Y[1] - Y[0]); } }
     if (mat === "cab") for (let i = 0; i < p.count; i++) if (Math.abs(n.getZ(i)) < 0.5) uv.set([0.03, 0.97], i * 2);
+    if (o.uvOwn && g.attributes.uv) uv.set(g.attributes.uv.array); // (a picture card brings its own)
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); K.parts.push({ g, mat, who: o.who || "", tint: t, room: o.room || K.room, ghost: !!o.ghost }); return g;
   };
   K.block = (x0, z0, x1, z1) => K.solid.push([x0, z0, x1, z1]); K.walk = (...r) => K.rooms.push(r);

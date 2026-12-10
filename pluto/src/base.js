@@ -6,6 +6,7 @@ import { machineArt, machineGlass } from "./machine.js";
 import { smooth } from "./world.js";
 import BBAKE from "./deep/base-bake.bin?url";
 import { Rover } from "./rover.js";
+import { labArt } from "./labart.js";
 import { ground as groundAt } from "./charonground.js";
 import SPR from "../../assets/sprites/spr16.png?inline";
 import BANNER from "../../assets/images/banner.png?inline";
@@ -16,7 +17,7 @@ export async function makeBase(renderer) {
   // the glass you can see is there (the owner: it felt "open-to-no-air outdoor"): a faint blue-grey tint, and the room's warm light reflected, stronger at a slant
   const pane = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: "varying vec3 vN; varying vec3 vV; varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: "varying vec3 vN; varying vec3 vV; varying vec3 vW; void main() { float c = abs(dot(normalize(vN), normalize(vV))), f = pow(1.0 - c, 2.5); float streak = 0.5 + 0.5 * sin(vW.x * 0.9 + vW.y * 2.3 + vW.z * 0.7); vec3 refl = mix(vec3(0.55, 0.5, 0.42), vec3(0.95, 0.85, 0.7), streak); gl_FragColor = vec4(mix(vec3(0.16, 0.2, 0.24), refl, f), 0.13 + 0.55 * f); }" });
-  const P = await makePlace(renderer, { build: BG.build, bake: BBAKE, maps: { marquee: tex(mc), cab: tex(cc), panel: tex(jc) }, probes: { lock: [-2, 1.4, 0], spine: [BG.DOMES[1].x + 6, 1.4, 0], out: [-14, 2, 0], garage: [BG.GARAGE.park[0], 1.6, BG.GARAGE.park[1] - 1], ...D }, thick: 0.0003, haze: [0, 0, 0], pane }), g = P.geo;
+  const P = await makePlace(renderer, { build: BG.build, bake: BBAKE, maps: { marquee: tex(mc), cab: tex(cc), panel: tex(jc), ...(() => { const t = tex(labArt()); return { panels: t, panelsLit: t, labels: t }; })() }, probes: { lock: [-2, 1.4, 0], spine: [BG.DOMES[1].x + 6, 1.4, 0], out: [-14, 2, 0], garage: [BG.GARAGE.park[0], 1.6, BG.GARAGE.park[1] - 1], ...D }, thick: 0.0003, haze: [0, 0, 0], pane }), g = P.geo;
   P.scene.background = null; P.machine = machineGlass(g.screen, null); P.scene.add(P.machine.shot); P.reflect(); P.cab = g.cab;
   const me = P.me; P.atMachine = () => !P.sit && P.facing(g.cab.x, g.cab.z + 0.55, 1.9, 0.6) && me.z > g.cab.z + 0.5; P.atHatch = () => !P.sit && P.facing(BG.AIR.x0, 0, 1.8, 0.4); P.nearCab = () => me.x > BG.CAB.x - 9;
   // where you can sit (or lie): x, z, which way you face, eye height, and how far up you look
