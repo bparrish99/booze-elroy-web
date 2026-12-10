@@ -192,6 +192,8 @@
       delete: { scenes: ["arena"], run() { openReset("arena"); } }, // admin: delete the arena on screen (asks for the password)
       xyzzy: { scenes: [...CHEAT_SCENES, "arena"], run() { toggleFps(); } }, // test mode: frame rate, tiles, ghost targets and paths; Pro Mode always
       ogelroy: { scenes: [...CHEAT_SCENES, "arena"], run() { setOg(!ogOn); toast(ogOn ? "OG ELROY on\nthe original game" : "OG ELROY off"); } },
+      // Pluto straight into its bar (the author, 2026-12-10: friends testing it shouldn't have to find the sun and drive the ice caves every time): the sun's ticket in, and a note for Pluto
+      ghostpen: { scenes: CHEAT_SCENES, run() { if (window !== window.top) return; try { sessionStorage.setItem("booze-elroy-ticket", "1"); sessionStorage.setItem("booze-elroy-inbar", "1"); } catch { /* ignore */ } location.href = "/pluto/"; } },
     };
     function setOg(on) { ogOn = !!on; core.g.ogOn = ogOn; try { localStorage.setItem("booze-elroy-og", ogOn ? "1" : "0"); } catch { /* ignore */ } }
     // the frame-rate readout: off by default, remembered; counted in the frame loop, shown twice a second
