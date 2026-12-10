@@ -364,7 +364,6 @@ vColor.rgb *= al;`); q.fragmentShader = q.fragmentShader.replace("#include <colo
     // tree ferns, 3-6 m (the wonders pass: they were flat dark cutouts): a crown of ten arching fronds, rising then drooping, leaflets down both sides, dark at the
     // heart and lighter out along them; their midribs and leaflet tips glow in the plant's colour (a second mesh, the same transforms, the same sway); a ringed trunk
     const crown = (() => { const pos = [], col = [], gpos = [], gcol = [], NF = 10; let q = 17; const rq = () => (q = q * 16807 % 2147483647) / 2147483647, kk = (v) => [v, v, v];
-      const strip = (A, B_, w, k0, k1, sd) => { const dx = B_[0] - A[0], dz = B_[2] - A[2], l = Math.hypot(dx, dz) || 1, px = -dz / l * w, pz = dx / l * w; gpos.push(A[0] - px, A[1] + 0.003, A[2] - pz, A[0] + px, A[1] + 0.003, A[2] + pz, B_[0] + px, B_[1] + 0.003, B_[2] + pz, A[0] - px, A[1] + 0.003, A[2] - pz, B_[0] + px, B_[1] + 0.003, B_[2] + pz, B_[0] - px, B_[1] + 0.003, B_[2] - pz); gcol.push(...kk(k0), ...kk(k0), ...kk(k1), ...kk(k0), ...kk(k1), ...kk(k1)); void sd; };
       for (let f = 0; f < NF; f++) { const a = f / NF * 2 * PI + rq() * 0.4, up = 0.35 + rq() * 0.35, L = 0.85 + rq() * 0.3, dir = [Math.cos(a), 0, Math.sin(a)], side = [-Math.sin(a), 0, Math.cos(a)], N = 22, P = [];
         for (let i = 0; i <= N; i++) { const t = i / N, d = L * t; P.push([dir[0] * d, up * Math.sin(PI * 0.75 * t) - 0.45 * t * t * L, dir[2] * d]); }
         for (let i = 0; i < N; i++) { const p0 = P[i], t = (i + 0.5) / N, k0 = 0.3 + 0.7 * t; 
