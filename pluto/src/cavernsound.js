@@ -4,7 +4,7 @@
 const rnd = (a, b) => a + Math.random() * (b - a);
 export function makeCavernSound(ctx) {
   const node = (t, o) => { const n = ctx["create" + t](); for (const k in o) if (n[k] instanceof AudioParam) n[k].value = o[k]; else n[k] = o[k]; return n; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n.at(-1); }, sr = ctx.sampleRate, now = () => ctx.currentTime;
-  const all = node("Gain", { gain: 0 }); all.connect(ctx.destination);
+  const all = node("Gain", { gain: 0 }), hushF = node("BiquadFilter", { type: "lowpass", frequency: 18000, Q: 0.5 }), hush = node("Gain", { gain: 1 }); chain(all, hushF, hush, ctx.destination); // (the grotto: everything out there heard through the rock, far and muffled)
   const noise = ctx.createBuffer(1, sr * 6, sr); { const d = noise.getChannelData(0); let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = 0.997 * b0 + 0.029 * w; b1 = 0.985 * b1 + 0.032 * w; b2 = 0.95 * b2 + 0.048 * w; d[i] = (b0 + b1 + b2 + w * 0.05) * 2.2; } } // (pinkish)
   // the echo: long and open, a few early reflections off the far walls, then a slow tail
   const ir = ctx.createBuffer(2, sr * 6, sr); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; l += (Math.random() * 2 - 1 - l) * 0.25; d[i] = l * Math.exp(-t * 0.95) * Math.min(1, t * 30) * 0.5; } for (const [t, a] of [[0.21, 0.5], [0.37, 0.35], [0.58, 0.3], [0.83, 0.22]]) { const k = Math.floor((t + rnd(-0.02, 0.02)) * sr); for (let j = 0; j < 600; j++) d[k + j] += (Math.random() * 2 - 1) * a * Math.exp(-j / 150) * 0.5; } }
@@ -30,12 +30,13 @@ export function makeCavernSound(ctx) {
   let mixNow = 0, dripT = 2, babT = 0, breath = rnd(0, 9);
   const to = (p, v, k = 0.4) => p.setTargetAtTime(v, now(), k);
   return {
-    // mix: how far into the cavern (0 in the passage's mouth, 1 inside); rv: the river's nearness (0..1); rp: its side (-1 left .. 1 right)
+    // mix: how far into the cavern (0 in the passage's mouth, 1 inside); rv: the river's nearness (0..1); rp: its side (-1 left .. 1 right); grotto: how far into the grotto (0 at its mouth, 1 in the room)
     frame(dt, mix, rv, rp, grotto = 0) {
       if (Math.abs(mix - mixNow) > 0.01 || mix === 0) { mixNow = mix; to(all.gain, mix * 0.9, 0.6); }
       if (mix < 0.1) wasIn = false; else if (mix > 0.6 && !wasIn) { wasIn = true; bloom = 1; }
       if (mix <= 0) return; breath += dt; bloom = Math.max(0, bloom - dt / 30);
-      to(drone.gain, mix * (0.05 + 0.07 * bloom * bloom) * (1 - 0.85 * grotto), 2.5); // (nearly gone in the grotto: the owner, 2026-12-09; eased over a couple of seconds as you go in or out)
+      to(drone.gain, mix * (0.05 + 0.07 * bloom * bloom), 1.5);
+      to(hush.gain, 1 - 0.88 * grotto, 0.8); to(hushF.frequency, 18000 * Math.pow(700 / 18000, grotto), 0.8); // (the grotto, "a hidden, quiet reprieve from the cacophony outside" (the owner, 2026-12-09): down the corridor the whole cavern, drone, river, air and its echo, fades and dulls as if through the rock, to an eighth and a muffle in the room)
       if ((chordT -= dt) < 0) { chordT = rnd(25, 45); chord = (chord + 1 + Math.floor(Math.random() * (CHORDS.length - 1))) % CHORDS.length; voices.forEach((v, i) => { const f = st(CHORDS[chord][i]), t = now() + i * rnd(0.4, 1.6); for (const o of v.oscs) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(o.frequency.value, t); o.frequency.exponentialRampToValueAtTime(f, t + rnd(5, 9)); } }); }
       for (const v of voices) { const w = 0.5 + 0.5 * Math.sin(breath * 6.283 / v.per + v.ph); to(v.g.gain, v.lvl * (0.25 + 0.75 * w * w), 1.2); }
       to(airLo.gain, 0.05 + 0.035 * Math.sin(breath * 0.13) + 0.02 * Math.sin(breath * 0.051 + 2), 1); to(airHi.gain, 0.006 + 0.004 * Math.sin(breath * 0.09 + 1), 1);
