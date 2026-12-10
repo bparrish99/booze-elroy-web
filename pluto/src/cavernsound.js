@@ -31,11 +31,11 @@ export function makeCavernSound(ctx) {
   const to = (p, v, k = 0.4) => p.setTargetAtTime(v, now(), k);
   return {
     // mix: how far into the cavern (0 in the passage's mouth, 1 inside); rv: the river's nearness (0..1); rp: its side (-1 left .. 1 right)
-    frame(dt, mix, rv, rp) {
+    frame(dt, mix, rv, rp, grotto = 0) {
       if (Math.abs(mix - mixNow) > 0.01 || mix === 0) { mixNow = mix; to(all.gain, mix * 0.9, 0.6); }
       if (mix < 0.1) wasIn = false; else if (mix > 0.6 && !wasIn) { wasIn = true; bloom = 1; }
       if (mix <= 0) return; breath += dt; bloom = Math.max(0, bloom - dt / 30);
-      to(drone.gain, mix * (0.05 + 0.07 * bloom * bloom), 1.5);
+      to(drone.gain, mix * (0.05 + 0.07 * bloom * bloom) * (1 - 0.85 * grotto), 2.5); // (nearly gone in the grotto: the owner, 2026-12-09; eased over a couple of seconds as you go in or out)
       if ((chordT -= dt) < 0) { chordT = rnd(25, 45); chord = (chord + 1 + Math.floor(Math.random() * (CHORDS.length - 1))) % CHORDS.length; voices.forEach((v, i) => { const f = st(CHORDS[chord][i]), t = now() + i * rnd(0.4, 1.6); for (const o of v.oscs) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(o.frequency.value, t); o.frequency.exponentialRampToValueAtTime(f, t + rnd(5, 9)); } }); }
       for (const v of voices) { const w = 0.5 + 0.5 * Math.sin(breath * 6.283 / v.per + v.ph); to(v.g.gain, v.lvl * (0.25 + 0.75 * w * w), 1.2); }
       to(airLo.gain, 0.05 + 0.035 * Math.sin(breath * 0.13) + 0.02 * Math.sin(breath * 0.051 + 2), 1); to(airHi.gain, 0.006 + 0.004 * Math.sin(breath * 0.09 + 1), 1);
