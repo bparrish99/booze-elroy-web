@@ -4,7 +4,7 @@
 // leaves the player's saved looks alone). Idle, its title and demo, without the login or Options; played (E), straight to the rock's list of game modes.
 // Stepped up, the picture stays the glass's own, as seen walking about (seamless: the owner); the page lies over it unseen, for the mouse
 // and its dialogs (login), shrunk by the glass's zoom so a click lands where the picture shows it.
-const LOUD = 0.3; // (no louder than a machine in a bar: the owner; its own volume still works on top)
+const LOUD = 0.4; // (no louder than a machine in a bar: the owner; its own volume still works on top; 0.3 a touch quiet, 2026-12-09)
 export function makeArcade({ full, leave, pads, playing }) {
   const el = document.createElement("iframe"), gl = document.createElement("div"), win = () => el.contentWindow, g = () => win().__core.g; let ready = false, held = false, on = false, box = "", wait = [], live = true, last = "";
   el.id = "arcade"; gl.id = "arcglass"; el.title = "Booze Elroy"; el.tabIndex = -1; el.allow = "fullscreen; gamepad; autoplay; clipboard-write"; el.src = import.meta.env.DEV ? "/play/?cabinet" : "/?cabinet"; document.getElementById("view").after(el, gl);

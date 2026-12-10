@@ -60,7 +60,7 @@ export function build() {
   // the sun and Pluto's light, from far off (the glass lets them in)
   { const S = SUNL, P = PLL, c = [APRON.x, 0, 0], far = 70, sq = 26, frame = (d) => { const u = norm([-d[2], 0, d[0]]), v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]; return [u, v]; };
     for (const [d, col] of [[S, [5.5, 5.2, 4.6]], [P, [0.5, 0.44, 0.38]]]) { const [u, v] = frame(d), o = c.map((q, i) => q + d[i] * far - (u[i] + v[i]) * sq / 2); panel(o, u.map((q) => q * sq), v.map((q) => q * sq), col); } }
-  { const r = 70; panel([APRON.x - r, -0.27, -r], [0, 0, 2 * r], [2 * r, 0, 0], [0.05, 0.048, 0.045]); } // (the sunlit ground's glow on the walls outside: they were black beside it)
+  { const r = 70; panel([APRON.x - r, -0.27, -r], [0, 0, 2 * r], [2 * r, 0, 0], [0.15, 0.144, 0.135]); } // (the sunlit ground's glow on the walls outside: they were black beside it)
   // ---- the airlock: the outer hatch at x = AIR.x0, round, like the station's
   { const { x0, x1, w, h } = AIR; floor(x0, -w, x1, w, "tread"); walk(x0, -w, x1 + 0.4, w); wall(x0, -w, x1, -w, 0, h, 0.2, "steel"); wall(x1, w, x0, w, 0, h, 0.2, "steel"); wall(x0, w, x0, -w, 0, h, 0.2, "steel"); add(sheet([x0, h, -w], [x1 - x0, 0, 0], [0, 0, 2 * w], 0.2), "white");
     add(box(x1 - x0, 0.2, 2 * w + 0.44, 0.02, 0.3), "steel", { at: [(x0 + x1) / 2, h + 0.12, 0] }); for (const s of [-1, 1]) add(box(x1 - x0, h + 0.2, 0.2, 0.02, 0.3), "steel", { at: [(x0 + x1) / 2, (h + 0.2) / 2 - 0.25, s * (w + 0.12)] }); add(box(0.2, h + 0.45, 2 * w + 0.44, 0.02, 0.3), "steel", { at: [x0 - 0.12, (h + 0.45) / 2 - 0.25, 0] });
@@ -140,7 +140,7 @@ export function build() {
     glass(flat(Array.from({ length: NS }, (_, k) => [[x, well + 0.45, z], V(k, Ro, well), V(k + 1, Ro, well)]))); d.apex = well;
     for (let k = 0; k < NS; k += 2) { const a = k / NS * 2 * PI + OFF; bulb(x + Math.cos(a) * (Ro + 0.25), top - 0.25, z + Math.sin(a) * (Ro + 0.25), (d.n === "lounge" ? [0.1, 0.26, 1].map((v) => v * 0.07) : [1, 0.95, 0.88].map((v) => v * 0.22)), 0.1); }
     for (let k = 0; k < NS; k++) { const a = (k + 0.5) / NS * 2 * PI + OFF; bulb(x + Math.cos(a) * (R - 0.7), RING - 0.15, z + Math.sin(a) * (R - 0.7), (d.n === "lounge" ? [0.1, 0.25, 1].map((v) => v * 0.035) : [1, 0.92, 0.82].map((v) => v * 0.09)), 0.08); } // (wall washers under the ceiling's edge)
-    { const y = well + 3; panel([x - Ro, y, z - Ro], [2 * Ro, 0, 0], [0, 0, 2 * Ro], d.n === "garden" ? [0.8, 0.75, 0.78] : d.n === "lounge" ? [0.05, 0.09, 0.26] : [0.8, 0.75, 0.66]); } } // (daylight down the skylight)
+    { const y = well - 0.06, rr = Ro * 0.9; /* (inside the well, so only the room below sees it: 3 m above the roof it lit the outer walls all round too, the roof edges throwing streaks across them; the owner's catch) */ panel([x - rr, y, z - rr], [2 * rr, 0, 0], [0, 0, 2 * rr], d.n === "garden" ? [0.8, 0.75, 0.78] : d.n === "lounge" ? [0.05, 0.09, 0.26] : [0.8, 0.75, 0.66]); } } // (daylight down the skylight)
   // the short halls from the spine to the side domes
   for (const d of DOMES.filter((q) => q.n !== "lounge")) { K.room = d.n; const s = Math.sign(d.z), pin = d.z - s * (d.R * cos - 0.02), pout = d.z - s * ((d.R + 0.14) * cos), fl = d.z - s * d.R * cos;
     walk(d.x - DW + 0.05, Math.min(s * SW, pin) - 2.0, d.x + DW - 0.05, Math.max(s * SW, pin) + 2.0);
@@ -166,7 +166,7 @@ export function build() {
     quad([x0, H, z0], [x1, H, z0], [x1, H, z1], [x0, H, z1], [0, -1, 0], "white", {}, 0.5); add(box(x1 - x0 + 0.5, 0.18, z1 - z0 + 0.5, 0.02, 0.5), "white", { at: [(x0 + x1) / 2, H + 0.11, (z0 + z1) / 2] });
     for (const x of [cx - 4, cx, cx + 4]) { add(box(0.18, 0.03, z1 - z0 - 2, 0.01, 0.4), "glow", { at: [x, H - 0.015, (z0 + z1) / 2], tint: [1.4, 1.38, 1.32], ghost: true }); for (let z = z0 + 2.5; z < z1 - 1; z += 3.5) bulb(x, H - 0.3, z, [1, 0.97, 0.92].map((v) => v * 0.22), 0.15); }
     for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) add(box(0.34, H + 0.45, 0.34, 0.02, 0.3), "white", { at: [x + Math.sign(x - cx) * 0.08, (H + 0.2) / 2 - 0.25 + 0.02, z + Math.sign(z - (z0 + z1) / 2) * 0.08] });
-    { const y = H + 6; panel([cx - 3, y, (z0 + z1) / 2 - 3], [6, 0, 0], [0, 0, 6], [0.2, 0.19, 0.18]); }
+    /* (a light over the garage's solid roof lit only its outer walls, in streaks: removed) */
     // the workbench along the west wall: a wood top, a pegboard of tools over it, a red tool chest beside it
     { const bx = x0 + 0.45; add(box(0.8, 0.06, 3.2, 0.01, 0.3), "paint", { at: [bx, 0.92, 16.4], tint: WOOD }); for (const z of [14.9, 17.9]) for (const dx of [-0.33, 0.33]) add(box(0.06, 0.89, 0.06, 0.01), "paint", { at: [bx + dx, 0.445, z], tint: [0.3, 0.31, 0.33] }); add(box(0.7, 0.04, 3.0, 0.01), "paint", { at: [bx, 0.3, 16.4], tint: [0.3, 0.31, 0.33] });
       add(box(0.03, 1.1, 3.0, 0.005, 0.3), "paint", { at: [x0 + 0.03, 1.65, 16.4], tint: [0.22, 0.24, 0.27] }); for (let k = 0; k < 14; k++) { const z = 15.1 + (k % 7) * 0.4, y = 1.35 + Math.floor(k / 7) * 0.5, l = 0.18 + (k * 7 % 5) * 0.05; add(box(0.03, l, 0.05, 0.005), "metal", { at: [x0 + 0.06, y, z], tint: [[0.7, 0.7, 0.72], [0.75, 0.15, 0.1], [0.15, 0.3, 0.7], [0.75, 0.6, 0.1]][k % 4] }); }
