@@ -1,7 +1,7 @@
 // The portal installation on Charon (the owner, 2026-12-10): "another installation a short drive away", seen from the lounge's windows. One large hexagonal building:
 // a rover bay you drive into (an airlock, like the base's garage), one big room, a small raised control room off to one side, and at the far end a portal machine
 // against the wall, lasers and machinery all round it (portal.js brings it to life). Hexagons everywhere: doorways, hatches, the bay itself; steely grey, neon in the
-// corners. Through the portal, for now, a holodeck switched off: black, a yellow grid (the owner: "clearly showing that it's not done yet"). VERSE PROJECT on the
+// corners. Through the portal: a beach at sunset (beach.js, its own scene). VERSE PROJECT on the
 // building (the owner's name for it, an inside joke). In the base's own frame (basegeo.js AXES), its floor level with the ground there (Charon curves away: FY).
 // Its light is its own bake: node scripts/bake-bar.mjs portal. Geometry must stay deterministic (no Math.random): the bake must match what's drawn.
 import * as THREE from "three";
@@ -17,8 +17,6 @@ export const RH = 22, AP = RH * R3 / 2, HH = 13, WT = 0.5, RHO = RH + WT / Math.
 export const TS = 5, TL = 18, TZ0 = HZ + AP + WT, TZ1 = TZ0 + TL, TW = 0.4, DS = 4.4, GT = 0.5, RAMP = 3; // the rover bay: a hexagonal tunnel (sides TS) out of the hall's +z flat, its big door (sides DS) in a gatehouse at TZ1
 export const HS = 1.5; // the hatch from the bay into the hall (sides HS)
 export const DY = 0.6, RI = 3.4, RO = 4.6, RD = 1.6, ZW = HZ - AP, ZR = ZW + 2.2, RY = DY + RI * R3 / 2; // the portal: its ring (inner sides RI, outer RO, RD deep) on a dais DY high, its front at ZR; ZW the wall behind it; RY its middle's height
-export const HOLO = { x0: HX - 8, x1: HX + 8, z0: HZ - 156, z1: HZ - 140, h: 8 }; // where the portal takes you: a place of its own, nowhere near the hall (the owner: "an entirely new scene"); drawn only while you're in it (floor at FY)
-export const BACKP = { z: HOLO.z1 - 0.02, ri: 2.0 }; // its way back: a smaller ring on its +z wall
 export const BY = 3.2, BH = 2.8; // the control room's floor and its height
 // the control room's frame: on the hall's 150-degree flat; s along the flat (toward its far corner), w in from the wall
 export const BM = [HX + AP * Math.cos(5 * PI / 6), HZ + AP * Math.sin(5 * PI / 6)], BT = [-0.5, -R3 / 2], BN = [R3 / 2, -0.5], BYAW = 2 * PI / 3;
@@ -219,25 +217,6 @@ export function build() {
       add(box(S0 - s1, BY, LW, 0.005, 0.3), "steel", { at: B3((s1 + S0) / 2, LW / 2, BY / 2), turn: [0, BYAW, 0], tint: [0.32, 0.33, 0.36] }); add(box(S0 - s1 - 0.02, 0.012, LW - 0.06, 0.003), "tread", { at: B3((s1 + S0) / 2, LW / 2, BY + 0.006), turn: [0, BYAW, 0], tint: [0.6, 0.6, 0.6] });
       const rail = [[s0 + 0.15, SW, 1.0], [s1, SW, BY + 1.0], [s1, LW, BY + 1.0], [S0, LW, BY + 1.0]], R2 = rail.map(([s, w, y]) => B3(s, w, y)); for (const [s, w, y] of [[s0 + 0.15, SW, 0], [(s0 + s1) / 2, SW, BY / 2], [s1, SW, BY], [s1, LW, BY], [S0 + 0.1, LW, BY]]) add(tube([B3(s, w, y), B3(s, w, y + 1.0)], 0.03, 1, false, 6), "metal", { tint: [0.55, 0.56, 0.6] }); add(tube(R2, 0.035, 40, false, 6), "metal", { tint: [0.55, 0.56, 0.6] }); neon(R2.map((p) => [p[0], p[1] - 0.06, p[2]]), NEON, 0.012, "neon");
       for (let i = 0; i < 4; i++) { const s = s0 + (i + 0.5) * (s1 - s0) / 4, h = BY * (s - s0) / (s1 - s0); bulb(...B3(s, SW / 2, h + 0.6), 0.04, 0.12, 1); } } }
-  // ================= where the portal takes you, for now: a holodeck switched off (who: holo, drawn only while you're in it) =================
-  K.room = "holo";
-  { const { x0, x1, z0, z1, h } = HOLO, y0 = 0, y1 = h, BLACK = [0.035, 0.035, 0.04], GRID = [0.95, 0.62, 0.07], o = { tint: BLACK, who: "holo" }, ri = BACKP.ri, rb = RY - DY - ri * R3 / 2 + 0.2;
-    quad(at3(x0, y0, z0), at3(x1, y0, z0), at3(x1, y0, z1), at3(x0, y0, z1), [0, 1, 0], "paint", o, 0.5); quad(at3(x0, y1, z0), at3(x1, y1, z0), at3(x1, y1, z1), at3(x0, y1, z1), [0, -1, 0], "paint", o, 0.5);
-    quad(at3(x0, y0, z0), at3(x1, y0, z0), at3(x1, y1, z0), at3(x0, y1, z0), [0, 0, 1], "paint", o, 0.5); quad(at3(x0, y0, z0), at3(x0, y0, z1), at3(x0, y1, z1), at3(x0, y1, z0), [1, 0, 0], "paint", o, 0.5); quad(at3(x1, y0, z0), at3(x1, y0, z1), at3(x1, y1, z1), at3(x1, y1, z0), [-1, 0, 0], "paint", o, 0.5); quad(at3(x0, y0, z1), at3(x1, y0, z1), at3(x1, y1, z1), at3(x0, y1, z1), [0, 0, -1], "paint", o, 0.5);
-    // its outside (never seen: it only stands so the bake treats it as solid)
-    const OS = { tint: GUN, who: "holo" }, e2 = 0.2; quad(at3(x0 - e2, y1 + e2, z0 - e2), at3(x1 + e2, y1 + e2, z0 - e2), at3(x1 + e2, y1 + e2, z1 + e2), at3(x0 - e2, y1 + e2, z1 + e2), [0, 1, 0], "steel", OS, 1);
-    for (const [z, s] of [[z0 - e2, -1], [z1 + e2, 1]]) quad(at3(x0 - e2, -0.8, z), at3(x1 + e2, -0.8, z), at3(x1 + e2, y1 + e2, z), at3(x0 - e2, y1 + e2, z), [0, 0, s], "steel", OS, 1);
-    for (const [x, s] of [[x0 - e2, -1], [x1 + e2, 1]]) quad(at3(x, -0.8, z0 - e2), at3(x, -0.8, z1 + e2), at3(x, y1 + e2, z1 + e2), at3(x, y1 + e2, z0 - e2), [s, 0, 0], "steel", OS, 1);
-    // the way back: a plain ring on the +z wall, on a step (portal.js puts the light in it)
-    { const Mf = (u, y) => [HX + u, FY + y, z1 - 0.35], Mb = (u, y) => [HX + u, FY + y, z1], ins = hexUY(0, 0.3, ri), outs = hexUY(0, 0.3 - 0.6 * R3 / 2, ri + 0.6), oo = { tint: [0.3, 0.31, 0.34], who: "holo" }; ring(Mf, ins, outs, [0, 0, -1], "steel", oo, 0.2); prism(Mb, Mf, outs, false, "steel", oo, 0.25); prism(Mb, Mf, ins, true, "metal", oo, 0.25); neon(ins.concat([ins[0]]).map(([u, y]) => [HX + u * 1.03, FY + y, z1 - 0.37]), [0.6, 1.6, 2.2], 0.03, "holo");
-      quad(at3(HX - 2.6, 0.3, z1 - 1.3), at3(HX + 2.6, 0.3, z1 - 1.3), at3(HX + 2.6, 0.3, z1), at3(HX - 2.6, 0.3, z1), [0, 1, 0], "paint", o, 0.3); quad(at3(HX - 2.6, 0, z1 - 1.3), at3(HX + 2.6, 0, z1 - 1.3), at3(HX + 2.6, 0.3, z1 - 1.3), at3(HX - 2.6, 0.3, z1 - 1.3), [0, 0, -1], "paint", o, 0.3); for (const s of [-1, 1]) quad(at3(HX + s * 2.6, 0, z1 - 1.3), at3(HX + s * 2.6, 0, z1), at3(HX + s * 2.6, 0.3, z1), at3(HX + s * 2.6, 0.3, z1 - 1.3), [s, 0, 0], "paint", o, 0.3);
-      neon([at3(HX - 2.58, 0.31, z1 - 1.28), at3(HX + 2.58, 0.31, z1 - 1.28)], GRID, 0.015, "holo"); bulb(HX, FY + 0.3 + ri * R3 / 2, z1 - 1.0, [0.05, 0.12, 0.16], 0.4); void rb; }
-    // the grid: glowing lines a metre apart over every surface (round the ring they stop short of it)
-    const G = (p, q) => neon([at3(...p), at3(...q)], GRID, 0.018, "holo"), e = 0.012, top = 0.3 + (ri + 0.6) * R3 + 0.2, wd = ri + 0.6 + 0.6;
-    for (let x = x0 + 1; x < x1 - 0.5; x++) { G([x, y0 + e, z0], [x, y0 + e, z1 - (Math.abs(x - HX) < 2.7 ? 1.3 : 0)]); G([x, y1 - e, z0], [x, y1 - e, z1]); G([x, y0, z0 + e], [x, y1, z0 + e]); if (Math.abs(x - HX) < wd) G([x, top, z1 - e], [x, y1, z1 - e]); else G([x, y0, z1 - e], [x, y1, z1 - e]); }
-    for (let z = z0 + 1; z < z1 - 0.5; z++) { G([x0, y0 + e, z], [x1, y0 + e, z].map((v, i) => (i === 0 && z > z1 - 1.3 ? HX - 2.6 : v))); if (z > z1 - 1.3) G([HX + 2.6, y0 + e, z], [x1, y0 + e, z]); G([x0, y1 - e, z], [x1, y1 - e, z]); G([x0 + e, y0, z], [x0 + e, y1, z]); G([x1 - e, y0, z], [x1 - e, y1, z]); }
-    for (let y = y0 + 1; y < y1 - 0.5; y++) { G([x0, y, z0 + e], [x1, y, z0 + e]); G([x0 + e, y, z0], [x0 + e, y, z1]); G([x1 - e, y, z0], [x1 - e, y, z1]); if (y > top) G([x0, y, z1 - e], [x1, y, z1 - e]); else { G([x0, y, z1 - e], [HX - wd, y, z1 - e]); G([HX + wd, y, z1 - e], [x1, y, z1 - e]); } }
-    for (const [x, z] of [[x0 + 3, z0 + 3], [x1 - 3, z0 + 3], [x0 + 3, z1 - 4], [x1 - 3, z1 - 4], [HX, (z0 + z1) / 2]]) bulb(x, FY + y1 - 0.5, z, [0.03, 0.022, 0.006], 0.2); }
   // ---- the portal's own light (group 3) into the hall; it only shines while the portal is open (portal.js)
   { const s = RI * 0.95; panel([HX - s, FY + RY - s * 0.85, ZR + 0.1], [2 * s, 0, 0], [0, 2 * s * 0.85, 0], [2.4, 2.4, 2.4], 3); }
   K.room = "hall";
