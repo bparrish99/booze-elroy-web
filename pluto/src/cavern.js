@@ -485,5 +485,5 @@ float tw = 0.5 + 0.5 * sin(uT * (0.7 + 2.2 * fract(aPh * 3.71)) + aPh * 5.0); vC
         at.forEach(([M4, c], i) => { im.setMatrixAt(i, M4); im.setColorAt(i, new THREE.Color(...c)); }); im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); grounded(im); if (tr) im.renderOrder = 1; group.add(im); } });
     kit(PLANT_M, { where: spots(10, () => true), h: [0.9, 1.8], lit: 0.9, glow: 3.0, skip: (sz) => sz.x > sz.y * 2.5 && sz.z > sz.y * 2.5 /* (its display base: a disc of blue stones) */ });
     kit(SHROOM_M, { where: spots(8, () => true), h: [1.4, 3.2], lit: 0.9, glow: 3.0 }); }
-  return { group, free, floor, frame, water, MOUTH, lights: lights.length, riverNear, inside: (x) => x > H2x + 0.2, C, M, WATER };
+  return { group, free, floor, frame, water, MOUTH, door: { x: AX - 5, z: GZ }, /* (?grotto stands here, facing the mouth) */ lights: lights.length, riverNear, inside: (x) => x > H2x + 0.2, C, M, WATER };
 }
