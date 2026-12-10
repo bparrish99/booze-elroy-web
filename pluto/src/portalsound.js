@@ -1,0 +1,31 @@
+// The portal machine's sounds (the owner, 2026-12-10): all synthesized, nothing that hums at rest (the owner dislikes a hum). Starting up: a klaxon, a whine winding
+// up, a rumble growing, each emitter firing with a crack, arcs crackling off the towers, a boom as the portal opens; open: a rushing, watery roar and the beams
+// sizzling; shutting down: everything winding down. Loud in the hall, muffled through the hatch, nothing outside or beyond the portal.
+export function makePortalSound(ctx) {
+  const sr = ctx.sampleRate, all = ctx.createGain(); all.gain.value = 0; all.connect(ctx.destination); const muff = ctx.createBiquadFilter(); muff.type = "lowpass"; muff.frequency.value = 18000; muff.connect(all);
+  const noise = ctx.createBuffer(1, sr * 4, sr); { const d = noise.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; d[i] = w; void b; } }
+  const brown = ctx.createBuffer(1, sr * 4, sr); { const d = brown.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = (b + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.5; } }
+  const now = () => ctx.currentTime, gain = (v = 0, to = muff) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, filt = (type, f, q = 1, to) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; x.connect(to); return x; };
+  const loop = (buf, to, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(); return s; };
+  // the voices that run all the time, silent until wanted
+  const rumbleG = gain(), rumbleF = filt("lowpass", 90, 0.7, rumbleG); loop(brown, rumbleF);
+  const roarG = gain(), roarF = filt("bandpass", 600, 0.6, roarG); loop(noise, roarF, 0.5); const roar2G = gain(), roar2F = filt("lowpass", 260, 0.8, roar2G); loop(brown, roar2F, 1.3);
+  const sizzG = gain(), sizzF = filt("highpass", 5200, 0.8, sizzG); loop(noise, sizzF, 1);
+  const whineG = gain(), whine = ctx.createOscillator(), whine2 = ctx.createOscillator(); whine.type = "sine"; whine2.type = "triangle"; const w2g = ctx.createGain(); w2g.gain.value = 0.25; whine.connect(whineG); whine2.connect(w2g); w2g.connect(whineG); whine.start(); whine2.start();
+  const klaxG = gain(), klaxF = filt("lowpass", 1800, 0.7, klaxG), klax = ctx.createOscillator(), klax2 = ctx.createOscillator(); klax.type = "square"; klax2.type = "sawtooth"; klax2.detune.value = 9; const k2 = ctx.createGain(); k2.gain.value = 0.5; klax.connect(klaxF); klax2.connect(k2); k2.connect(klaxF); klax.start(); klax2.start();
+  const ease = (p, v, k = 0.08) => p.setTargetAtTime(v, now(), k);
+  const burst = (t, f, q, len, v, type = "bandpass", buf = noise, rate = 1) => { const s = ctx.createBufferSource(), x = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; x.type = type; x.frequency.value = f; x.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(x); x.connect(g); g.connect(muff); s.start(t, Math.random() * 3); s.stop(t + len + 0.05); };
+  const tone = (t, f0, f1, len, v, type = "sine") => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + len); o.connect(g); g.connect(muff); o.start(t); o.stop(t + len + 0.05); };
+  return {
+    // st: near (how much of it you hear: 1 in the hall), muffled (0..1), rumble, roar, sizzle, whine (0..1) and its pitch wf, klaxon (0..1)
+    frame(st) { const t = now(); ease(all.gain, st.near * 0.9, 0.15); ease(muff.frequency, 18000 - 17200 * (st.muffled || 0), 0.15); ease(rumbleG.gain, st.rumble * 0.55); ease(rumbleF.frequency, 60 + 90 * st.rumble); ease(roarG.gain, st.roar * 0.07); ease(roarF.frequency, 380 + 300 * Math.sin(t * 0.7) * 0.5 + 200 * st.roar); ease(roar2G.gain, st.roar * 0.3); ease(sizzG.gain, st.sizzle * 0.025);
+      ease(whineG.gain, st.whine * 0.035); ease(whine.frequency, st.wf, 0.05); ease(whine2.frequency, st.wf * 1.502, 0.05); ease(klaxG.gain, st.klaxon * 0.05, 0.03); const hi = Math.floor(t / 0.55) % 2; klax.frequency.setTargetAtTime(hi ? 466 : 349, t, 0.01); klax2.frequency.setTargetAtTime(hi ? 466 : 349, t, 0.01); },
+    zap(k = 1) { const t = now(); burst(t, 2400, 0.8, 0.25, 0.5 * k, "highpass"); burst(t, 700, 2, 0.5, 0.35 * k); tone(t, 1800, 120, 0.35, 0.12 * k, "sawtooth"); tone(t, 90, 45, 0.6, 0.35 * k); }, // (an emitter firing)
+    crackle(k = 1) { const t = now(); for (let i = 0; i < 7; i++) burst(t + Math.random() * 0.18, 1500 + Math.random() * 4000, 1.5, 0.03 + Math.random() * 0.06, 0.4 * k * Math.random(), "bandpass"); }, // (an arc)
+    boom() { const t = now(); burst(t, 120, 0.7, 3.5, 1.4, "lowpass", brown); burst(t, 900, 0.5, 1.2, 0.5); tone(t, 70, 24, 2.5, 0.8); burst(t + 0.05, 3000, 0.7, 0.9, 0.25, "highpass"); }, // (the portal opening)
+    collapse() { const t = now(); tone(t, 600, 40, 1.4, 0.2, "triangle"); burst(t, 400, 1, 1.4, 0.5, "lowpass", brown, 0.7); burst(t + 1.1, 200, 0.8, 1.2, 0.9, "lowpass", brown); }, // (it closing)
+    click() { const t = now(); burst(t, 3000, 3, 0.04, 0.3); burst(t + 0.05, 1800, 3, 0.05, 0.25); }, // (the switch's cover)
+    thrown() { const t = now(); burst(t, 1200, 2, 0.08, 0.5); tone(t, 220, 110, 0.15, 0.15, "square"); burst(t + 0.02, 160, 1, 0.4, 0.7, "lowpass", brown); }, // (the switch)
+    whoosh() { const t = now(); const s = ctx.createBufferSource(), x = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; x.type = "bandpass"; x.Q.value = 1.2; x.frequency.setValueAtTime(300, t); x.frequency.exponentialRampToValueAtTime(3000, t + 0.4); x.frequency.exponentialRampToValueAtTime(200, t + 1.4); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 1.5); s.connect(x); x.connect(g); g.connect(ctx.destination); s.start(t); s.stop(t + 1.6); tone(t, 140, 900, 0.5, 0.08); tone(t + 0.4, 900, 60, 1.0, 0.06); }, // (stepping through: heard wherever you end up)
+  };
+}
