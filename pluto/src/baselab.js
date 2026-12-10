@@ -5,21 +5,27 @@
 // The screens and labels are cells of one picture (ART; labart.js draws it). Deterministic: no Math.random (the bake must match what's drawn).
 import { box, turned, tube, ball, geo } from "./shapes.js";
 const PI = Math.PI;
-// cells of the lab's picture: [column, row, width, height] in 128-pixel squares of a 2048 square; the first rows are screens (they glow), the rest printed
+// cells of the base's picture: [column, row, width, height] in 128-pixel squares of a 2048 x 4096 sheet (the lab rows 0-15, the garden 16 on); the first rows are screens (they glow), the rest printed
 export const ART = { thin: [0, 0, 4, 3], spec: [4, 0, 4, 3], data: [8, 0, 4, 3], core: [12, 0, 4, 3], strat: [0, 3, 8, 3], xrd: [8, 3, 4, 3], stereo: [12, 3, 4, 3],
   freezer: [0, 6, 2, 1], glove: [2, 6, 2, 1], hood: [4, 6, 2, 1], balance: [6, 6, 2, 1], rack: [8, 6, 2, 1], spin: [10, 6, 2, 1], plate: [12, 6, 2, 1], clock: [14, 6, 2, 1],
   sLab: [0, 7, 8, 1], sHood: [8, 7, 4, 1], sCore: [12, 7, 4, 1], sFlam: [0, 8, 4, 1], sCorr: [4, 8, 4, 1], sFreez: [8, 8, 4, 1], sGlove: [12, 8, 4, 1],
   sEye: [0, 9, 2, 2], sAid: [2, 9, 2, 2], sGas: [4, 9, 4, 1], sMS: [4, 10, 4, 1], tags: [8, 9, 8, 2], table: [0, 11, 6, 4], board: [6, 11, 6, 4], sNo: [12, 11, 4, 2], sLN2: [12, 13, 4, 1], sRack: [12, 14, 4, 1] };
-export const ART_SCREENS = ["thin", "spec", "data", "core", "strat", "xrd", "stereo", "freezer", "glove", "hood", "balance", "rack", "spin", "plate", "clock"];
+// the garden's (basegarden.js): its screens, signs, the seed bank's 64 drawer labels and the planters' tags
+Object.assign(ART, { gStat: [0, 16, 8, 3], grow: [8, 16, 4, 3], germ: [12, 16, 2, 1], ph: [14, 16, 2, 1], sWall: [12, 17, 4, 1], sSeed: [12, 18, 4, 1], sGerm: [8, 19, 4, 1], sGar: [0, 19, 8, 1] });
+export const SEEDS = ["TOMATO SAN MARZANO", "TOMATO CHERRY", "LETTUCE BUTTERHEAD", "LETTUCE RED OAK", "KALE LACINATO", "CHARD RAINBOW", "BASIL GENOVESE", "MINT", "PEPPER BELL", "PEPPER JALAPENO", "STRAWBERRY ALPINE", "MARIGOLD", "SPINACH", "RADISH", "CARROT NANTES", "BEET", "WHEAT DWARF", "RICE DWARF", "SOY", "PEA SUGAR SNAP", "BEAN BUSH", "POTATO", "SWEET POTATO", "ONION", "GARLIC", "CHIVES", "CILANTRO", "PARSLEY", "DILL", "THYME", "OREGANO", "ROSEMARY", "CUCUMBER", "ZUCCHINI", "MELON", "LEMON MEYER", "BANANA DWARF", "FIG", "BLUEBERRY", "MICROGREENS MIX", "SUNFLOWER", "BOK CHOY", "ARUGULA", "MUSTARD", "CELERY", "LEEK", "BROCCOLI", "CABBAGE", "CAULIFLOWER", "EGGPLANT", "OKRA", "PEANUT", "QUINOA", "AMARANTH", "CHIA", "HOPS", "COFFEE DWARF", "TEA", "CHILI HABANERO", "LAVENDER", "CHAMOMILE", "NASTURTIUM", "BORAGE", "SPARE"];
+SEEDS.forEach((_, i) => (ART["seed" + i] = [(i % 8) * 2, 20 + Math.floor(i / 8) * 0.5, 2, 0.5]));
+export const CROPS = ["strawberry", "basil", "marigold", "pepper", "mint", "chard"]; CROPS.forEach((c, i) => (ART["tag-" + c] = [i * 2, 24, 2, 0.5]));
+export const ART_SCREENS = ["thin", "spec", "data", "core", "strat", "xrd", "stereo", "freezer", "glove", "hood", "balance", "rack", "spin", "plate", "clock", "gStat", "grow", "germ", "ph"];
 const EPOXY = [0.03, 0.032, 0.035], CAB = [0.9, 0.9, 0.89], CARC = [0.55, 0.56, 0.57], KICK = [0.08, 0.085, 0.09], STEEL = [0.7, 0.71, 0.73], DARK = [0.03, 0.032, 0.036], TOP = 0.92;
-export function buildLab({ add, block, bulb, panel, seats, d }) {
+// the room tools shared by the base's rooms (the lab, the garden): sides of a 12-sided room as frames to build against, picture cards, benches, small things
+export function roomKit({ add, block, panel, seats }, d) {
   const { x, z, R } = d, ap = (R - 0.02) * Math.cos(PI / 12);
   // a side of the room: a along the wall (to the right, facing it), b out from it into the room, y up
   const bay = (k) => { const am = (k + 1) * PI / 6, c = Math.cos(am), s = Math.sin(am); return { am, c, s, at: (a, b, y) => [x + c * (ap - b) - s * a, y, z + s * (ap - b) + c * a], turn: [0, -(am + PI / 2), 0], t: [-s, 0, c], n: [-c, 0, -s] }; };
   const bx = (B, w, h, dp, a, b, y, m, tint, o = {}) => add(box(w, h, dp, o.r ?? Math.min(0.006, w / 4, h / 4, dp / 4), o.st ?? 0.25), m, { at: B.at(a, b, y), turn: B.turn, tint, ghost: o.ghost });
   const foot = (B, a0, a1, b0, b1) => { const p = [B.at(a0, b0, 0), B.at(a1, b0, 0), B.at(a0, b1, 0), B.at(a1, b1, 0)]; block(Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[2])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[2]))); };
   // a picture card from ART: centred at C, its right R and up U (unit), w x h; it faces R x U
-  const card = (m, cell, C, Rt, U, w, h) => { const [cc, rw, cw, chh] = ART[cell], e = 0.6 / 2048, u0 = cc / 16 + e, u1 = (cc + cw) / 16 - e, v1 = 1 - rw / 16 - e, v0 = 1 - (rw + chh) / 16 + e, N = [Rt[1] * U[2] - Rt[2] * U[1], Rt[2] * U[0] - Rt[0] * U[2], Rt[0] * U[1] - Rt[1] * U[0]];
+  const card = (m, cell, C, Rt, U, w, h) => { const [cc, rw, cw, chh] = ART[cell], e = 0.6 / 2048, u0 = cc / 16 + e, u1 = (cc + cw) / 16 - e, v1 = 1 - rw / 32 - e, v0 = 1 - (rw + chh) / 32 + e, N = [Rt[1] * U[2] - Rt[2] * U[1], Rt[2] * U[0] - Rt[0] * U[2], Rt[0] * U[1] - Rt[1] * U[0]];
     const P = (i, j) => C.map((v, k) => v + Rt[k] * w * i + U[k] * h * j), g = geo([...P(-0.5, -0.5), ...P(0.5, -0.5), ...P(0.5, 0.5), ...P(-0.5, 0.5)], [...N, ...N, ...N, ...N], [0, 1, 2, 0, 2, 3]); g.setAttribute("uv", new g.attributes.position.constructor(new Float32Array([u0, v0, u1, v0, u1, v1, u0, v1]), 2)); return add(g, m, { uvOwn: true, ghost: true }); };
   const face = (B, m, cell, a, b, y, w, h) => card(m, cell, B.at(a, b, y), B.t, [0, 1, 0], w, h); // (on a side, facing into the room)
   const screen = (B, cell, a, b, y, w, h, glow = 0.25) => { face(B, "panels", cell, a, b, y, w, h); if (glow) panel(B.at(a - w / 2, b + 0.05, y - h / 2), B.t.map((v) => v * w), [0, h, 0], [0.012, 0.02, 0.026].map((v) => v * glow * 4)); };
@@ -48,6 +54,10 @@ export function buildLab({ add, block, bulb, panel, seats, d }) {
   const book = (B, a, b, y, w, dp, t, turn = 0) => add(box(w, 0.018, dp, 0.003, 0.2), "paint", { at: B.at(a, b, y), turn: [0, B.turn[1] + turn, 0], tint: t });
   const mug = (p, t) => add(turned([[0, 0], [0.04, 0], [0.042, 0.01], [0.042, 0.095], [0.036, 0.095], [0.036, 0.012], [0, 0.012]], 18), "paint", { at: p, tint: t });
 
+  return { x, z, R, ap, bay, bx, foot, card, face, screen, rr, cable, sockets, bench, plug, plugNear, monitor, chair, stool, bottle, beaker, flask, book, mug };
+}
+export function buildLab({ add, block, bulb, panel, seats, d }) {
+  const T = roomKit({ add, block, bulb, panel, seats }, d), { x, z, bay, bx, foot, face, screen, rr, cable, bench, plugNear, monitor, chair, stool, bottle, beaker, flask, book, mug } = T;
   // ======== the solid sides: equipment against the wall ========
   // ---- 180: the fume hood over two safety cabinets (flammables, corrosives), its duct up through the ceiling
   { const B = bay(5), W = 1.8, D = 0.8, H0 = 0.88;
