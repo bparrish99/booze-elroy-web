@@ -176,6 +176,9 @@ function mazeFrame(dt) {
 
 // ---- the bar (bar.js): through its door in the cave, on foot. The rover waits outside where you left it
 let bar = null, cab = null, cabArt = null, barSound = null, barHint = false, askBar = q.has("inbar") || q.has("cellar"), askCellar = q.has("cellar"); /* (?cellar: straight in, down in the basement facing the elevator: the owner, 2026-12-09) */ const loaded = { bar: null };
+// the friends' shortcut (the owner, 2026-12-10: testers shouldn't have to find their way through the caves every time): typing GHOSTPEN on the "WELCOME TO PLUTO" screen starts the trip
+// inside the bar on foot, as ?inbar does on the dev server (the live site's door lets no address in). Nothing on screen says it exists.
+{ let typed = ""; addEventListener("keydown", (e) => { if (started || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-8); if (typed !== "ghostpen") return; const d = barDoor.at, p = barDoor.spot(d.deep + Math.min(d.f, 3.4)); rover.reset(p[0], p[1], d.yaw + Math.PI, p[2] + 0.2); askBar = true; start(); }, true); }
 const cabin = () => (bar && bar.on) || (trip && (trip.at === "station" || trip.at === "base" || (trip.at === "lab" && trip.lab && trip.lab.nearCab()))); // (somewhere with a machine)
 let labCab = false; // (the grotto's machine running: only while you're near it)
 const getBar = () => (loaded.bar ||= makeBar(renderer, null)); // (made the first time, behind the dark between here and there: made as you came near, the hitch would give the door away)
