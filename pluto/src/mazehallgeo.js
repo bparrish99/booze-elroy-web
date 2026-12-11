@@ -35,9 +35,9 @@ for (let v = 0; v < NY; v++) for (let u = 0; u < NX; u++) { const x = (u - GX + 
   cell[v * NX + u] = o; }
 export const toU = (x) => Math.floor(x / h + GX), toV = (z) => Math.floor(z / h + GY), openAt = (x, z) => at(toU(x), toV(z));
 // ---- the walls' outlines: every edge between solid and open, chained into loops (solid on one side, the face toward the open), corners rounded
-function loops() { const E = new Map(), key = (u, v) => u * 1000 + v, edges = [];
+function loops() { const E = new Map(), key = (u, v) => u * 1000 + v, edges = []; /* (from just outside the grid: the passage to the great hall runs off its edge, and an outline left open there was closed with a wall straight across the lobby) */
   const put = (a, b, n) => { const e = { a, b, n, used: false }; edges.push(e); const k = key(...a); if (!E.has(k)) E.set(k, []); E.get(k).push(e); };
-  for (let v = 0; v < NY; v++) for (let u = 0; u < NX; u++) { if (at(u, v)) continue; if (at(u, v - 1)) put([u, v], [u + 1, v], [0, -1]); if (at(u + 1, v)) put([u + 1, v], [u + 1, v + 1], [1, 0]); if (at(u, v + 1)) put([u + 1, v + 1], [u, v + 1], [0, 1]); if (at(u - 1, v)) put([u, v + 1], [u, v], [-1, 0]); }
+  for (let v = -1; v <= NY; v++) for (let u = -1; u <= NX; u++) { if (at(u, v)) continue; if (at(u, v - 1)) put([u, v], [u + 1, v], [0, -1]); if (at(u + 1, v)) put([u + 1, v], [u + 1, v + 1], [1, 0]); if (at(u, v + 1)) put([u + 1, v + 1], [u, v + 1], [0, 1]); if (at(u - 1, v)) put([u, v + 1], [u, v], [-1, 0]); }
   const out = []; for (const e0 of edges) { if (e0.used) continue; const L = []; let e = e0; while (e && !e.used) { e.used = true; L.push(e); const nx = (E.get(key(...e.b)) || []).filter((f) => !f.used); const d = [e.b[0] - e.a[0], e.b[1] - e.a[1]], solid = [-d[1], d[0]].map((q, k) => -[e.n[0], e.n[1]][k]); e = nx.length > 1 ? nx.find((f) => f.b[0] - f.a[0] === solid[0] && f.b[1] - f.a[1] === solid[1]) || nx[0] : nx[0]; } out.push(L); }
   return out.map((L) => { const c = []; for (let k = 0; k < L.length; k++) { const p = L[(k + L.length - 1) % L.length], e = L[k]; if (p.n[0] !== e.n[0] || p.n[1] !== e.n[1]) c.push({ p: [(e.a[0] - GX) * h, (e.a[1] - GY) * h], n0: p.n, n1: e.n }); } return c; }); }
 const RAD = 0.42;
