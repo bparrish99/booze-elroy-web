@@ -1,0 +1,39 @@
+// THE MAZE, brought to life (mazehallgeo.js: its shapes, mazetexts.js: its words): the placards and the lobby's panels drawn on canvases, walking, footsteps.
+import * as THREE from "three";
+import { makePlace } from "./place.js";
+import * as MG from "./mazehallgeo.js";
+import { STATIONS } from "./mazetexts.js";
+import MBAKE from "./deep/mazehall-bake.bin?url";
+import DATA from "../../assets/data.json" with { type: "json" };
+const PI = Math.PI, SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif", SERIF = "Georgia,'Times New Roman',serif";
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; }, tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+// a museum placard: dark, a thin rule, the station's number, the title in capitals, the text in a serif
+function placard(st, n, w = 1024, h = 731, big = false) { const [c, x] = canvas(w, h), m = w * 0.075; x.fillStyle = "#16171a"; x.fillRect(0, 0, w, h); x.strokeStyle = "rgba(255,255,255,0.18)"; x.lineWidth = 2; x.strokeRect(m * 0.45, m * 0.45, w - m * 0.9, h - m * 0.9);
+  const s = w / 1024; x.fillStyle = "#e9c32a"; x.font = `700 ${22 * s}px ${SANS}`; x.fillText(n === null ? "PAC-MAN MUSEUM" : `THE MAZE  ·  ${String(n).padStart(2, "0")}`, m, m + 22 * s);
+  x.fillStyle = "#f2efe8"; x.font = `800 ${(big ? 96 : 58) * s}px ${SANS}`; let y = m + (big ? 140 : 100) * s; x.fillText(st.title, m, y); y += 26 * s; x.fillStyle = "#e9c32a"; x.fillRect(m, y, 90 * s, 5 * s); y += (big ? 70 : 58) * s;
+  const fs = (big ? 34 : 31) * s, lh = fs * 1.42; x.font = `${fs}px ${SERIF}`; x.fillStyle = "#d9d5cc";
+  for (const para of st.text.split("\n")) { let line = ""; for (const word of para.split(" ")) { const t = line ? line + " " + word : word; if (x.measureText(t).width > w - 2 * m) { x.fillText(line, m, y); y += lh; line = word; } else line = t; } x.fillText(line, m, y); y += lh * 1.35; }
+  return c; }
+// the plan of the maze, drawn from the same data (the walls as the arcade's outlines are: the edges of the open half-tiles), the route, "you are here"
+function plan(K) { const S = 26, w = 28 * S + 160, h = 31 * S + 260, [c, x] = canvas(w, h), ox = 80, oy = 170; x.fillStyle = "#101113"; x.fillRect(0, 0, w, h); x.fillStyle = "#f2efe8"; x.font = `800 54px ${SANS}`; x.textAlign = "center"; x.fillText("THE MAZE", w / 2, 78); x.font = `26px ${SERIF}`; x.fillStyle = "#bdb8ae"; x.fillText("28 x 31 tiles  ·  one tile = 1.1 m", w / 2, 122);
+  const k = S / MG.T; x.strokeStyle = "#3b4cff"; x.lineWidth = 3; x.beginPath(); for (let v = 0; v < MG.NY; v++) for (let u = MG.GX; u < MG.NX; u++) { const X = (u - MG.GX) * MG.h, Z = (v - MG.GY) * MG.h, a = MG.openAt(X + 0.01, Z + 0.01), r = MG.openAt(X + MG.h + 0.01, Z + 0.01), d = MG.openAt(X + 0.01, Z + MG.h + 0.01); if (X < 0) continue; if (!!a !== !!r) { x.moveTo(ox + (X + MG.h) * k, oy + Z * k); x.lineTo(ox + (X + MG.h) * k, oy + (Z + MG.h) * k); } if (!!a !== !!d) { x.moveTo(ox + X * k, oy + (Z + MG.h) * k); x.lineTo(ox + (X + MG.h) * k, oy + (Z + MG.h) * k); } } x.stroke();
+  x.fillStyle = "#f0b8a8"; const M = DATA.mazes.pac.map; for (let j = 0; j < 31; j++) for (let i = 0; i < 28; i++) { const ch = M[j][i]; if (ch === "." || ch === "`") { x.beginPath(); x.arc(ox + (i + 0.5) * S, oy + (j + 0.5) * S, ch === "." ? 2.5 : 8, 0, 7); x.fill(); } }
+  x.strokeStyle = "rgba(233,195,42,0.55)"; x.lineWidth = 2; x.setLineDash([6, 6]); x.beginPath(); for (const [px, pz] of K.line) if (px > 0) x.lineTo(ox + px * k, oy + pz * k); x.stroke(); x.setLineDash([]);
+  const yy = oy + 14.5 * S; x.fillStyle = "#e9c32a"; x.beginPath(); x.moveTo(ox - 8, yy); x.lineTo(ox - 40, yy - 18); x.lineTo(ox - 40, yy + 18); x.fill(); x.textAlign = "left"; x.font = `700 24px ${SANS}`; x.fillText("YOU", 6, yy - 30); x.fillText("ARE", 6, yy + 46); x.fillText("HERE", 6, yy + 72);
+  x.textAlign = "center"; x.font = `24px ${SERIF}`; x.fillStyle = "#bdb8ae"; x.fillText("Follow the yellow line: every corridor, then back out through the tunnel.", w / 2, h - 40); return c; }
+function sign(lines, w, h) { const [c, x] = canvas(w, h); x.fillStyle = "#0d0e10"; x.fillRect(0, 0, w, h); x.textAlign = "center"; x.textBaseline = "middle"; for (const [t, size, col, y] of lines) { x.fillStyle = col; x.font = `800 ${size}px ${SANS}`; x.fillText(t, w / 2, y * h); } return c; }
+export async function makeMazeHall(renderer) {
+  const L = MG.LOBBY, P = await makePlace(renderer, { build: MG.build, bake: MBAKE, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
+  const hang = (c, w, h, x, y, z, yaw, k = 0.78) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(k, k, k) })); m.position.set(x, y, z); m.rotation.y = yaw; P.scene.add(m); return m; };
+  for (const p of g.placards) { const st = STATIONS[p.s]; if (!st) continue; hang(placard(st, p.s), 0.92, 0.657, p.x + p.n[0] * 0.032, 1.5, p.z + p.n[1] * 0.032, Math.atan2(p.n[0], p.n[1])); }
+  // the lobby: the welcome and the plan on the wall at your right as you come in (south), the farewell on the north wall by the way out, the signs either side of the tunnel
+  hang(placard(STATIONS[0], null, 1400, 1000, true), 2.1, 1.5, L.x0 + 2.0, 1.75, L.z1 - 0.03, PI, 0.8); hang(plan(g), 1.55, 1.55 * (31 * 26 + 260) / (28 * 26 + 160), -2.25, 1.85, L.z1 - 0.03, PI, 0.8);
+  hang(placard(STATIONS.at(-1), null), 1.4, 1.0, (L.x0 + L.x1) / 2, 1.6, L.z0 + 0.03, 0, 0.8);
+  hang(sign([["THE MAZE", 150, "#f2efe8", 0.42], ["ENTER  ▸", 64, "#e9c32a", 0.8]], 1024, 512), 1.7, 0.85, -0.03, 2.35, (g.title.z2 + g.title.z3) / 2, -PI / 2, 0.85);
+  hang(sign([["◂  EXIT", 80, "#f2efe8", 0.5]], 1024, 256), 1.3, 0.325, -0.03, 2.55, (g.title.z0 + g.title.z1) / 2, -PI / 2, 0.85);
+  hang(sign([["THE GREAT HALL", 60, "#bdb8ae", 0.38], ["OPENING SOON", 44, "#e9c32a", 0.72]], 1024, 256), 1.6, 0.4, L.x0 + 0.1, 2.95, (L.z0 + L.z1) / 2, PI / 2, 0.7);
+  P.reflect();
+  P.start = () => P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); // (?mazehall: in the lobby, facing the tunnel)
+  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); if (sound) sound.frame(0.15, 0); };
+  return P;
+}
