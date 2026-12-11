@@ -7,7 +7,7 @@ export function makeBeachSound(ctx) {
   const loop = (buf, to, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, rnd(0, 3)); return s; };
   const filt = (type, f, q, to) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; x.connect(to); return x; }, gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   const ease = (p, v, k = 0.1) => p.setTargetAtTime(v, now(), k);
-  const roarG = gain(0, sea); loop(brown, filt("lowpass", 380, 0.6, roarG), 0.8); // (the sea further out)
+  const roarG = gain(0, sea); loop(brown, filt("lowpass", 520, 0.6, filt("highpass", 140, 0.6, roarG)), 0.8); // (the sea further out: its deepest part cut and turned well down (the owner, 2026-12-10: a base "rumble" "far too aggressive"))
   const washG = gain(0, sea), washF = filt("highpass", 1400, 0.5, washG); loop(white, filt("lowpass", 7000, 0.5, washF)); // (the wash on the sand: a hiss rising and falling with it)
   const windG = gain(0, all), windF = filt("bandpass", 420, 0.7, windG); loop(brown, windF, 2.2);
   function crash(k) { const t = now(), s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(), s2 = ctx.createBufferSource(), g2 = ctx.createGain(), f2 = ctx.createBiquadFilter(); // a wave breaking: a broad rush, and its weight under it
@@ -38,7 +38,7 @@ export function makeBeachSound(ctx) {
   let lastQ = null, lastRun = 0, gullT = rnd(6, 14), wasOn = false;
   return {
     frame(dt, on, B, x, z, yaw) { ease(all.gain, on ? 0.75 : 0, on ? 0.6 : 0.15); if (!on) { wasOn = false; return; } const w = B.waves(x), d = B.waterDist ? B.waterDist(x, z) : Math.max(0, w.shore - z), near = Math.max(0.12, Math.min(1, 1 - (d - 8) / 110)); // (how near the water: full within 8 m)
-      ease(pan.pan, Math.max(-0.7, Math.min(0.7, Math.cos(yaw) * 0.7)), 0.2); ease(sea.gain, near, 0.3); ease(roarG.gain, 0.09 + 0.05 * (1 - near), 0.5);
+      ease(pan.pan, Math.max(-0.7, Math.min(0.7, Math.cos(yaw) * 0.7)), 0.2); ease(sea.gain, near, 0.3); ease(roarG.gain, 0.03 + 0.015 * (1 - near), 0.5);
       const run = w.run, dr = (run - lastRun) / Math.max(dt, 1e-3); lastRun = run; ease(washG.gain, Math.min(0.09, (run / 0.3) * 0.045 + Math.abs(dr) * 0.06), 0.12); ease(washF.frequency, dr > 0 ? 1100 : 1900, 0.3); // (rushing up, then a thinner fizz going back)
       const BREAK = 1 - 15 / 26; if (wasOn && lastQ !== null && lastQ < BREAK && w.phase >= BREAK) crash(rnd(0.75, 1.1)); lastQ = w.phase; wasOn = true; // (a wave breaks when its crest is ~15 m out: beach.js draws its whitewater there)
       const night = B.day ? B.day.night : 0; ease(windG.gain, (0.012 + 0.01 * Math.max(0, Math.sin(now() * 0.13) * Math.sin(now() * 0.071 + 1))) * (1 - 0.45 * night), 1); ease(windF.frequency, 380 + 160 * Math.sin(now() * 0.09), 1);
