@@ -8,7 +8,7 @@ import PLANKS from "./bar/planks-c.webp?url";
 import PLANKS_N from "./bar/planks-n.webp?url";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const SEA = -1.0;
-export const MUSEUM_BUILT = typeof location !== "undefined" && new URLSearchParams(location.search).has("museum"); // (?museum: the finished Pac-Man Museum instead of its construction site, until the owner picks how it opens)
+export const MUSEUM_BUILT = true; // (the finished Pac-Man Museum: open at once, the construction site gone; the owner, 2026-12-11)
 // ---- the island: an uneven round of sand rising to a grassy hill; its shore where isleH crosses SEA (u ~0.96)
 export const ISLE = { x: -140, z: 640, R: 105 };
 const isleRR = (a) => ISLE.R * (1 + 0.12 * Math.sin(3 * a + 1) + 0.07 * Math.sin(5 * a + 2) + 0.04 * Math.sin(9 * a + 0.5));

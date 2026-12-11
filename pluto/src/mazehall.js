@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { makePlace } from "./place.js";
 import * as MG from "./mazehallgeo.js";
+import { HALL, DOORS } from "./greathallgeo.js";
 import { STATIONS } from "./mazetexts.js";
 import MBAKE from "./deep/mazehall-bake.bin?url";
 import DATA from "../../assets/data.json" with { type: "json" };
@@ -23,7 +24,7 @@ function plan(K) { const S = 26, w = 28 * S + 160, h = 31 * S + 260, [c, x] = ca
   x.textAlign = "center"; x.font = `24px ${SERIF}`; x.fillStyle = "#bdb8ae"; x.fillText("The dotted line: every corridor, then back out through the tunnel.", w / 2, h - 40); return c; }
 function sign(lines, w, h) { const [c, x] = canvas(w, h); x.fillStyle = "#0d0e10"; x.fillRect(0, 0, w, h); x.textAlign = "center"; x.textBaseline = "middle"; for (const [t, size, col, y] of lines) { x.fillStyle = col; x.font = `800 ${size}px ${SANS}`; x.fillText(t, w / 2, y * h); } return c; }
 export async function makeMazeHall(renderer) {
-  const L = MG.LOBBY, P = await makePlace(renderer, { build: MG.build, bake: MBAKE, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
+  const L = MG.LOBBY, P = await makePlace(renderer, { build: MG.build, bake: MBAKE, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2], hall: [HALL.xc + 5, 2.2, HALL.zc] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
   const hang = (c, w, h, x, y, z, yaw, k = 0.78) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(k, k, k) })); m.position.set(x, y, z); m.rotation.y = yaw; P.scene.add(m); return m; };
   for (const p of g.placards) { const st = STATIONS[p.s]; if (!st) continue; hang(placard(st, p.s), 0.92, 0.657, p.x + p.n[0] * 0.032, 1.5, p.z + p.n[1] * 0.032, Math.atan2(p.n[0], p.n[1])); }
   // the lobby: the welcome and the plan on the wall at your right as you come in (south), the farewell on the north wall by the way out, the signs either side of the tunnel
@@ -31,9 +32,17 @@ export async function makeMazeHall(renderer) {
   hang(placard(STATIONS.at(-1), null), 1.4, 1.0, (L.x0 + L.x1) / 2, 1.6, L.z0 + 0.03, 0, 0.8);
   hang(sign([["THE MAZE", 150, "#f2efe8", 0.42], ["ENTER  ▸", 64, "#e9c32a", 0.8]], 1024, 512), 1.7, 0.85, -0.03, 2.35, (g.title.z2 + g.title.z3) / 2, -PI / 2, 0.85);
   hang(sign([["◂  EXIT", 80, "#f2efe8", 0.5]], 1024, 256), 1.3, 0.325, -0.03, 2.55, (g.title.z0 + g.title.z1) / 2, -PI / 2, 0.85);
-  hang(sign([["THE GREAT HALL", 60, "#bdb8ae", 0.38], ["OPENING SOON", 44, "#e9c32a", 0.72]], 1024, 256), 1.6, 0.4, L.x0 + 0.1, 2.95, (L.z0 + L.z1) / 2, PI / 2, 0.7);
+  hang(sign([["THE GREAT HALL", 60, "#f2efe8", 0.42], ["▸", 70, "#e9c32a", 0.8]], 1024, 384), 1.3, 0.49, L.x0 + 0.03, 2.2, (MG.GATE.z1 + L.z1) / 2, PI / 2, 0.8); // (in the lobby, beside the passage)
+  // the great hall: THE MAZE over the passage, carved letters on its frieze, the statue's bronze plaque, PAC-MAN MUSEUM over the doors as you leave
+  const carved = (lines, w, h) => { const [c, x] = canvas(w, h); x.textAlign = "center"; x.textBaseline = "middle"; for (const [t, size, y, sp] of lines) { x.font = `600 ${size}px ${SERIF}`; x.letterSpacing = `${sp || 0}px`; x.fillStyle = "rgba(255,250,240,0.35)"; x.fillText(t, w / 2 + 3, y * h + 3); x.fillStyle = "rgba(48,42,36,0.85)"; x.fillText(t, w / 2, y * h); } return c; }, cut = (c, w, h, x, y, z, yaw) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, color: new THREE.Color(0.8, 0.78, 0.75) })); m.position.set(x, y, z); m.rotation.y = yaw; P.scene.add(m); }; // (letters cut in the stone: only the letters drawn, the stone behind them is the wall's own)
+  cut(carved([["THE MAZE", 150, 0.55, 30]], 1400, 300), 3.4, 0.73, g.mazeSign.x, g.mazeSign.y, g.mazeSign.z, -PI / 2);
+  cut(carved([["PAC-MAN  ·  NAMCO  ·  MAY 1980", 110, 0.55, 18]], 3000, 180), 14, 0.84, HALL.x1 - 0.07, g.frieze.y + 0.03, HALL.zc, -PI / 2);
+  cut(carved([["PAC-MAN MUSEUM", 120, 0.55, 26]], 2400, 180), 9, 0.68, HALL.x0 + 0.07, g.frieze.y + 0.03, HALL.zc, PI / 2);
+  { const [c, x] = canvas(1200, 520); const gr = x.createLinearGradient(0, 0, 0, 520); gr.addColorStop(0, "#8a6534"); gr.addColorStop(1, "#5d4120"); x.fillStyle = gr; x.fillRect(0, 0, 1200, 520); x.strokeStyle = "#c9a062"; x.lineWidth = 10; x.strokeRect(20, 20, 1160, 480); x.textAlign = "center"; x.fillStyle = "#e6c487"; x.font = `700 120px ${SERIF}`; x.letterSpacing = "16px"; x.fillText("THE CHASE", 600, 200); x.font = `italic 46px ${SERIF}`; x.letterSpacing = "2px"; x.fillText("Blinky, Pac-Man and a dot", 600, 300); x.font = `40px ${SERIF}`; x.fillText("Bronze", 600, 380);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.455), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(0.75, 0.72, 0.68) })); m.position.set(g.plaque.x, g.plaque.y, g.plaque.z); m.rotation.y = -PI / 2; P.scene.add(m); }
   P.reflect();
-  P.start = () => { const at = new URLSearchParams(location.search).get("at"); if (at) { const [x, z, yaw] = at.split(",").map(Number); P.enter(x, z, yaw || 0); } else P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); }; // (&at=x,z,yaw: anywhere, for close-ups) // (?mazehall: in the lobby, facing the tunnel)
+  P.start = (where) => { const at = new URLSearchParams(location.search).get("at"); if (at && where !== "door") { const [x, z, yaw] = at.split(",").map(Number); P.enter(x, z, yaw || 0); } else if (where === "door" || where === "hall") P.enter(HALL.x0 + 1.6, HALL.zc, 0); else P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); }; // (?hall, or in through the front doors: just inside them, facing the statue)
+  P.atDoors = () => P.me.x < HALL.x0 + 1.9 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2 + 0.4) && Math.cos(P.me.yaw - PI) > 0.4; // (facing the front doors, close: E goes out) // (&at=x,z,yaw: anywhere, for close-ups) // (?mazehall: in the lobby, facing the tunnel)
   P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); if (sound) sound.frame(0.15, 0); };
   return P;
 }

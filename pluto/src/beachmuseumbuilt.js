@@ -1,5 +1,5 @@
-// The Pac-Man Museum, finished (the owner, 2026-12-10: "a classic Chicago museum, pillars out front"; built 2026-12-11 behind the ?museum switch, the
-// construction site (beachmuseum.js) stays the default until the owner decides between it going at once and a grand opening).
+// The Pac-Man Museum, finished (the owner, 2026-12-10: "a classic Chicago museum, pillars out front"; built 2026-12-11; open at once,
+// the construction site that stood here before (beachmuseum.js, in git history) gone: the owner's pick the same day).
 // REAL, NOT OTHERWORLDLY (the owner's rule for the museum): white limestone (Poly Haven marble_01, CC0), bronze, granite, glass; carved reliefs, printed
 // banners, lamp standards and floodlights; game things only as things a museum could make (a carved frieze, bronze statues, banners).
 // The site's own plan grown up: the same podium height, the same eight columns 3 m apart on the same line, the grand steps toward the beach; behind them
@@ -126,7 +126,7 @@ export function makeMuseumBuilt(root, X) {
     for (const z of [CLER.z0, CLER.z1]) { const sh = new THREE.Shape(); A.forEach(([x, y], i) => (i ? sh.lineTo(x, y - y0) : sh.moveTo(x, y - y0))); sh.closePath(); const e = new THREE.ShapeGeometry(sh); if (z === CLER.z0) e.rotateY(PI); e.translate(0, y0, z); put("glass", e, 1); } // (each end facing out)
     for (let z = CLER.z0; z <= CLER.z1 + 0.01; z += 2) { const curve = new THREE.CatmullRomCurve3(A.map(([x, y]) => V3(x, y + 0.03, z))); put("bronze", new THREE.TubeGeometry(curve, 60, 0.07, 6, false), 0.8); }
     for (let i = 4; i < A.length - 1; i += 4) { const [x, y] = A[i]; put("bronze", at(new THREE.CylinderGeometry(0.04, 0.04, CLER.z1 - CLER.z0, 6), x, y + 0.03, (CLER.z0 + CLER.z1) / 2, 0, PI / 2), 0.8); } }
-  solids.push([MAIN.x0, MAIN.z0, MAIN.x1, -0.05]); // (the doors are shut for now: the great hall inside is the next part)
+  solids.push([MAIN.x0, MAIN.z0, MAIN.x1, -0.05]); // (the doors: E at one goes in, into the great hall, a place of its own: greathallgeo.js)
 
   // ---- carving: the frieze (a chase told in two halves: Pac-Man fleeing the four ghosts toward the dots; the energizer in the middle; then Pac-Man chasing them,
   // frightened), and the pediment (Pac-Man in the middle, dots to the left, ghosts to the right getting smaller into the corner); low relief in the same stone
@@ -183,6 +183,7 @@ export function makeMuseumBuilt(root, X) {
       for (const s of [-1, 1]) put("bronze", at(new THREE.CylinderGeometry(0.008, 0.008, 0.45, 4), x + s * (BW / 2 - 0.05), top + 0.2, COLZ), 1); }); }
 
   // ---- lamp standards: on the cheek walls and at the plaza's front; frosted globes, lit from dusk to dawn
+  const STAIR = { segs: [] };
   const lampAt = [[-10.7, PH + 0.66, SZ1 - 0.1, 3.0], [10.7, PH + 0.66, SZ1 - 0.1, 3.0], [-4.5, 0.05, PLAZA.z1 - 0.8, 3.8], [4.5, 0.05, PLAZA.z1 - 0.8, 3.8]], globes = [];
   for (const [x, y, z, h] of lampAt) { put("bronze", at(lathe([[0, 0], [0.22, 0], [0.22, 0.12], [0.14, 0.2], [0.12, 0.6], [0.07, 0.75], [0.055, h - 0.4], [0.09, h - 0.3], [0.11, h - 0.18], [0.07, h - 0.12], [0, h - 0.12]], 16), x, y, z), 1);
     const gl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), globeM); gl.position.set(x, y + h + 0.1, z); G.add(gl); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd9a0, transparent: true, depthWrite: false, opacity: 0 })); sp.position.copy(gl.position); sp.scale.setScalar(1.4); G.add(sp); globes.push(sp); circles.push([x, z, 0.3]); }
@@ -192,8 +193,18 @@ export function makeMuseumBuilt(root, X) {
   for (const s of [-1, 1]) { const x = s * 9.5, z = 15.5; bx("stone", x - 1.7, 0.05, z - 0.65, x + 1.7, 0.75, z + 0.65, 0.92); bx("stone", x - 1.8, 0.75, z - 0.75, x + 1.8, 0.85, z + 0.75, 0.97); solids.push([x - 1.8, z - 0.75, x + 1.8, z + 0.75]);
     const h2 = new THREE.BoxGeometry(3.2, 0.7, 1.1, 8, 3, 3), hp = h2.attributes.position; for (let i = 0; i < hp.count; i++) { const k = 1 - 0.07 * Math.max(0, Math.abs(hp.getX(i)) / 1.6 - 0.8) - 0.12 * Math.max(0, hp.getY(i) / 0.35 - 0.3); hp.setX(i, hp.getX(i) * k); hp.setZ(i, hp.getZ(i) * k); } h2.computeVertexNormals(); put("hedge", at(h2, x, 1.2, z), 1, 0.7); }
   { const l = Math.hypot(ISLE.x, ISLE.z), ux = -ISLE.x / l, uz = -ISLE.z / l; let s = 40; while (isleH(ISLE.x + ux * s, ISLE.z + uz * s) > SEA + 0.95 && s < 200) s += 0.25; // (where the jetty starts: the same search as the jetty's own)
-    const pos = [], idx = [], b0 = PLAZA.z1 - 0.3, b1 = s - 0.6, hw = 1.3; let n = 0; for (let b = b0; b <= b1 + 0.01; b += 0.7) { const [wx, wz] = toW(0, b); const y = Math.max(X.sandH(wx, wz), isleH(wx, wz)) - TOP + 0.09; pos.push(-hw, y, b, hw, y, b); if (n) { const i = n * 2; idx.push(i - 2, i, i - 1, i - 1, i, i + 1); } n++; }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); put("pave", g, 0.9, 1.5); }
+    /* the stairs (the owner, 2026-12-11: tiered flights, not a ramp): risers 0.16, treads 0.36, a flight (5 to 12 steps) running on while the hill falls away under it, then a landing at least 1.4 m long; never below the ground, so the grass never covers a step, and where the hill falls faster than they do they stand on masonry; low cheek walls both sides */
+    const gh = (b) => { const [wx, wz] = toW(0, b); return Math.max(X.sandH(wx, wz), isleH(wx, wz)) - TOP; }, RISE = 0.16, RUN = 0.36, b0 = PLAZA.z1 - 0.3, b1 = s - 0.6, hw = 1.3, segs = []; let y = 0.05, b = b0, land = b0;
+    const below = (y2, c0, c1) => { for (let c = c0; c <= c1 + 1e-6; c += 0.06) if (gh(c) > y2 - 0.03) return false; return true; };
+    while (b < b1 - 0.01) { if (b - land >= 1.4 && b + 12 * RUN < b1 && [1, 2, 3, 4, 5].every((k) => below(y - k * RISE, b + (k - 1) * RUN, b + k * RUN))) { segs.push([land, b, y]); let k = 0; while (k < 12 && b + RUN < b1 && below(y - RISE, b, b + RUN)) { y -= RISE; segs.push([b, b + RUN, y]); b += RUN; k++; } segs.pop(); land = b - RUN; continue; } b += 0.06; }
+    { const n = Math.max(0, Math.round((y - gh(b1) - 0.06) / RISE)), e = b1 - n * RUN; segs.push([land, e, y]); for (let k = 1; k <= n; k++) segs.push([e + (k - 1) * RUN, e + k * RUN, (y -= RISE)]); } /* (and down to the jetty's foot) */ STAIR.segs = segs; STAIR.hw = hw; STAIR.b0 = b0; STAIR.b1 = b1;
+    for (const [c0, c1, yy] of segs) { let lo = yy; for (let c = c0; c <= c1; c += 0.2) lo = Math.min(lo, gh(c)); lo = Math.min(lo, gh(c1)) - 0.5; const flight = c1 - c0 < RUN + 0.01;
+      put("pave", bg(-hw, lo, c0, hw, yy - 0.05, c1), (x2, y2, z2, nx, ny, nz) => (ny > 0.5 ? 0.95 : nz > 0.5 ? 0.72 : 0.8), 1.5); put("pave", bg(-hw, yy - 0.05, c0, hw, yy, c1 + (flight || c1 < b1 - 0.01 ? 0.03 : 0)), (x2, y2, z2, nx, ny, nz) => (ny > 0.5 ? 0.97 : 0.85), 1.5); // (the body, the tread with a little nosing)
+} /* the cheek walls: flat along a landing, sloping with a flight (the line of its nosings), a coping on top */
+    const slab = (a0, a1, lo, c0, c1, t0, t1) => { const g = bg(a0, lo, c0, a1, 1, c1), q = g.attributes.position; for (let i = 0; i < q.count; i++) if (q.getY(i) > 0.5) q.setY(i, t0 + (t1 - t0) * (q.getZ(i) - c0) / (c1 - c0)); g.computeVertexNormals(); return g; }, cope = (a0, a1, c0, c1, t0, t1) => { const g = bg(a0, -0.12, c0, a1, 0, c1), q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + t0 + (t1 - t0) * (q.getZ(i) - c0) / (c1 - c0)); g.computeVertexNormals(); return g; }, runs = [];
+    for (let i = 0; i < segs.length;) { const [c0, c1, yy] = segs[i]; if (c1 - c0 > RUN + 0.01) { runs.push([c0, c1, yy + 0.42, yy + 0.42]); i++; continue; } let j = i; while (j + 1 < segs.length && segs[j + 1][1] - segs[j + 1][0] < RUN + 0.01) j++; runs.push([c0, segs[j][1], yy + RISE + 0.42, segs[j][2] + 0.42]); i = j + 1; }
+    for (const [c0, c1, t0, t1] of runs) { let lo = 1e9; for (let c = c0; c <= c1; c += 0.2) lo = Math.min(lo, gh(c)); lo = Math.min(lo, gh(c1), t1 - 0.42) - 0.5; const r0 = Math.max(t0, gh(c0) + 0.12), r1 = Math.max(t1, gh(c1) + 0.12);
+      for (const sd of [-1, 1]) { const a0 = sd < 0 ? -hw - 0.3 : hw, a1 = a0 + 0.3; put("stone", slab(a0, a1, lo, c0, c1, r0 - 0.06, r1 - 0.06), 0.86, 1.5); put("stone", cope(a0 - 0.03, a1 + 0.03, c0, c1, r0, r1), (x2, y2, z2, nx, ny) => (ny > 0.5 ? 0.98 : 0.84), 1.5); } } }
 
   // ---- materials: limestone (marble_01, whitened), plain carved stone, granite, bronze (dark, with a green-brown patina), polished bronze, dark glass
   const ld = new THREE.TextureLoader(), tex = (u, srgb) => { const t = ld.load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -216,17 +227,20 @@ export function makeMuseumBuilt(root, X) {
 
   // ---- walking: the podium only by its steps (its edges and balustrade a band you can't cross), the columns, the walls (the doors shut for now), the pedestals, planters, lamps
   const R = 0.26, inPod = (a, b, m) => a > POD.x0 - m && a < POD.x1 + m && b > POD.z0 - m && b < POD.z1 + m, onSteps = (a, b) => a > STEPS.x0 + R && a < STEPS.x1 - R && b > POD.z1 - R && b < SZ1 + R;
-  function walk(x, z) { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz; if (Math.abs(a) > 34 || b > 34 || b < -34) return null;
+  const onStair = (a, b) => b > STAIR.b0 + 0.2 && b < STAIR.b1 && Math.abs(a) < STAIR.hw + 0.3, stairY = (b) => { for (const [c0, c1, y] of STAIR.segs) if (b >= c0 && b < c1) return y; return STAIR.segs.at(-1)[2]; };
+  function walk(x, z) { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz; if (onStair(a, b) && b > PLAZA.z1) return Math.abs(a) < STAIR.hw - R; /* (the stairs: between their cheek walls, on and off only at the ends) */ if (Math.abs(a) > 34 || b > 34 || b < -34) return null;
     for (const q of solids) if (a > q[0] - R && a < q[2] + R && b > q[1] - R && b < q[3] + R) return false; for (const [cx, cz, r] of circles) if (Math.hypot(a - cx, b - cz) < r + R) return false;
     if (inPod(a, b, R) && !inPod(a, b, -0.55) && !onSteps(a, b)) return false; // (the edge: the balustrade inside it, the steps the only way up)
     if (inPod(a, b, -0.55) && (a < MAIN.x0 - 0.2 || a > MAIN.x1 + 0.2) && b > WING.z1 - 0.3) return false; // (the terrace in front of the wings: walled off by the balustrade's return; only the portico)
     return Math.abs(a) < 30 && b < 30 && b > -32 ? true : null; }
   function floor(x, z) { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz;
     if (inPod(a, b, 0)) return TOP + PH; if (a > STEPS.x0 && a < STEPS.x1 && b >= POD.z1 && b < SZ1) return TOP + PH * Math.ceil(STEPS.n * (SZ1 - b) / (SZ1 - POD.z1) - 1e-6) / STEPS.n;
-    if (a > PLAZA.x0 && a < PLAZA.x1 && b >= POD.z1 && b < PLAZA.z1) return TOP + 0.05; return null; }
+    if (a > PLAZA.x0 && a < PLAZA.x1 && b >= POD.z1 && b < PLAZA.z1) return TOP + 0.05; if (onStair(a, b)) return TOP + stairY(b); return null; }
   let T = 0;
   function frame(dt) { T += dt; const d = X.day ? X.day() : { lamps: 0, night: 0 }; flood.value = d.lamps * (0.45 + 0.55 * d.night); globeM.emissiveIntensity = 0.1 + 2.6 * d.lamps; for (const s of globes) { s.material.opacity = d.lamps * 0.55; s.scale.setScalar(1.1 + 0.5 * d.night); }
     for (const b of banners) b.g.rotation.x = 0.035 * Math.sin(T * 0.9 + b.ph) + 0.02 * Math.sin(T * 2.3 + b.ph * 2) - 0.02; }
   const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("at") : null, [qa, qb, qy, qp] = q ? q.split(",").map(Number) : [0, PLAZA.z1 - 2.5, 0, 0.1], [sx, sz] = toW(qa, qb);
-  return { walk, floor, frame, group: G, top: TOP, start: { x: sx, z: sz, yaw: Math.atan2(-SITE.fz, -SITE.fx) + (qy || 0), pitch: qp ?? 0.1 } }; // (start: on the plaza, facing the steps; &at=across,toward-the-front,turn,pitch in the site's frame, for close-ups)
+  const doorAt = (x, z, yaw) => { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz; if (b < 0 || b > 2.4 || Math.cos(yaw - Math.atan2(-SITE.fz, -SITE.fx)) < 0.4) return -1; return doors.findIndex(([dx2, w]) => Math.abs(a - dx2) < w / 2 + 0.5); }; // (on the portico, facing one of the doors, close: E goes in)
+  const doorSpot = (a) => { const [x, z] = toW(a, 1.5); return { x, z, yaw: Math.atan2(SITE.fz, SITE.fx), y: TOP + PH }; }; // (just outside a door, facing the steps: coming out)
+  return { doorAt, doorSpot, doors: doors.map(([x]) => x), walk, floor, frame, group: G, top: TOP, start: { x: sx, z: sz, yaw: Math.atan2(-SITE.fz, -SITE.fx) + (qy || 0), pitch: qp ?? 0.1 } }; // (start: on the plaza, facing the steps; &at=across,toward-the-front,turn,pitch in the site's frame, for close-ups)
 }

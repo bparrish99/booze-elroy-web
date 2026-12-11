@@ -57,7 +57,7 @@ addEventListener("resize", size); size();
 
 // ---- the game on the wall: Booze Elroy itself, running in a little page hidden behind this one; its picture is the paint
 const BARE = true; // for now (the owner, 2026-12-06): no title, menus or options on the rock: Enter shows a plain list of games (Pinback's Picks as they are now, unnamed: the game's own page for them, pared down), a game's end comes back to it, Esc there gives the rover back. false: the whole game, title screen first
-let askTrip = ["hangar", "ship", "fly", "station", "base", "lab", "ramp", "cavern", "grotto", "verse", "beach", "island", "museum", "mazehall"].find((n) => q.has(n)), art = null, playing = false, heldGame = false, loops = 0;
+let askTrip = ["hangar", "ship", "fly", "station", "base", "lab", "ramp", "cavern", "grotto", "verse", "beach", "island", "museum", "mazehall", "hall"].find((n) => q.has(n)), art = null, playing = false, heldGame = false, loops = 0;
 const gw = () => frame.contentWindow, core = () => gw() && gw().__core, inGame = () => { const g = core().g; return g.scene && g.scene.name === "game" && !g.autoplay && !g.attract; };
 function selfPlay() { const c = core(); c.g.autoplay = true; c.setScene("game"); }
 function list() { const c = core(); c.setScene("picks"); const s = c.g.scene; if (s.pared) return; s.pared = true; const build = s.build; s.title = () => "select game mode"; s.build = function () { build.call(this); this.decor = this.decor.filter((d) => d.y < 22); }; s.build(); } // (just the names: no settings under them)

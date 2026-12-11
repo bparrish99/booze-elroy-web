@@ -9,13 +9,15 @@ import DATA from "../../assets/data.json" with { type: "json" };
 import { sheet, box, turned, ball, geo } from "./shapes.js";
 import { makeKit } from "./kit.js";
 import { STATIONS } from "./mazetexts.js";
+import { buildHall } from "./greathallgeo.js";
 const PI = Math.PI;
-export const ALBEDO = { paint: [1, 1, 1], metal: [0.5, 0.5, 0.5], onyx: [0.03, 0.03, 0.035], glow: [0, 0, 0], glass: [0, 0, 0], cloth: [1, 1, 1] };
+export const ALBEDO = { marble: [0.78, 0.77, 0.73], leather: [0.3, 0.2, 0.14], walnut: [0.32, 0.22, 0.14], paint: [1, 1, 1], metal: [0.5, 0.5, 0.5], onyx: [0.03, 0.03, 0.035], glow: [0, 0, 0], glass: [0, 0, 0], cloth: [1, 1, 1] };
 export const T = 1.1, H = 3.4, h = T / 2; // (a tile, the ceiling, a half tile: the grid the walls are drawn on)
 const M = DATA.mazes.pac, MAP = M.map, W = M.w, HT = M.h;
 // the grid of half tiles, with room on the left for the lobby in front of the tunnel
 export const GX = 16, GY = 2, NX = W * 2 + GX + 2, NY = HT * 2 + GY * 2;
 export const LOBBY = { x0: -GX * h + h, x1: 0, z0: 14.5 * T - 6 * h, z1: 14.5 * T + 6 * h }; // (7.7 x 6.6 m)
+export const GATE = { z0: 14.5 * T - 2 * h, z1: 14.5 * T + 2 * h }; // (the lobby's back wall opened onto the great hall: greathallgeo.js)
 const OPEN = " .`_;:";
 const ch = (i, j) => (j >= 0 && j < HT && i >= 0 && i < W ? MAP[j][i] : "#");
 // which tiles you can walk: flooded from Pac-Man's start (no wrapping round: the left tunnel is the way in, the right one a dead end)
@@ -29,7 +31,7 @@ export const DOOR = { x0: Math.min(...[...Array(W).keys()].filter((i) => MAP.som
 const cell = new Uint8Array(NX * NY); // 0 solid, 1 open, 2 open to see but not to walk (the pen)
 const at = (u, v) => (u < 0 || v < 0 || u >= NX || v >= NY ? 0 : cell[v * NX + u]);
 for (let v = 0; v < NY; v++) for (let u = 0; u < NX; u++) { const x = (u - GX + 0.5) * h, z = (v - GY + 0.5) * h, i = Math.floor(x / T), j = Math.floor(z / T), sx = x - i * T > h ? 1 : -1, sy = z - j * T > h ? 1 : -1;
-  let o = 0; if (x < 0) o = x > LOBBY.x0 && z > LOBBY.z0 && z < LOBBY.z1 ? 1 : 0; else if (walk(i, j)) o = 1; else if (penIn(i, j) || door(i, j)) o = door(i, j) && sy < 0 ? 1 : 2; else if (walk(i + sx, j) || walk(i, j + sy) || walk(i + sx, j + sy)) o = 1;
+  let o = 0; if (x < 0) o = (x > LOBBY.x0 && z > LOBBY.z0 && z < LOBBY.z1) || (z > GATE.z0 && z < GATE.z1) ? 1 : 0; else if (walk(i, j)) o = 1; else if (penIn(i, j) || door(i, j)) o = door(i, j) && sy < 0 ? 1 : 2; else if (walk(i + sx, j) || walk(i, j + sy) || walk(i + sx, j + sy)) o = 1;
   cell[v * NX + u] = o; }
 export const toU = (x) => Math.floor(x / h + GX), toV = (z) => Math.floor(z / h + GY), openAt = (x, z) => at(toU(x), toV(z));
 // ---- the walls' outlines: every edge between solid and open, chained into loops (solid on one side, the face toward the open), corners rounded
@@ -144,8 +146,9 @@ export function build() {
           K.placards.push({ x: w[0], z: w[1], n: [-r[0], -r[1]], s: s + 1 }); taken.push({ x: w[0], z: w[1] }); k = j; break; } } void want; }
   for (const p of K.placards) { const { x, z, n } = p, s = [-n[1], n[0]], yaw = Math.atan2(n[0], n[1]); add(box(0.98, 0.7, 0.03, 0.006, 0.2), "paint", { at: [x + n[0] * 0.015, 1.5, z + n[1] * 0.015], turn: [0, yaw, 0], tint: [0.02, 0.02, 0.022] });
     add(box(0.32, 0.018, 0.022, 0.006, 0.1), "metal", { at: [x + n[0] * 0.2, 1.98, z + n[1] * 0.2], turn: [0, yaw, 0], tint: [0.55, 0.4, 0.18] }); for (const q of [-0.12, 0.12]) add(box(0.012, 0.012, 0.2, 0.003, 0.1), "metal", { at: [x + n[0] * 0.1 + s[0] * q, 1.98, z + n[1] * 0.1 + s[1] * q], turn: [0, yaw, 0], tint: [0.55, 0.4, 0.18] }); bulb(x + n[0] * 0.2, 1.96, z + n[1] * 0.2, [0.05, 0.045, 0.036], 0.05); }
-  // ---- the lobby: a doorway onward (closed for now), the title and the plan of the maze on its walls (mazehall.js draws them)
-  { const x = LOBBY.x0, zc = (LOBBY.z0 + LOBBY.z1) / 2; add(box(0.08, 2.6, 2.0, 0.01, 0.2), "paint", { at: [x + 0.04, 1.3, zc], tint: [0.1, 0.07, 0.05] }); add(box(0.06, 0.12, 2.2, 0.01, 0.2), "paint", { at: [x + 0.03, 2.66, zc], tint: [0.2, 0.19, 0.18] }); for (const q of [-1, 1]) add(box(0.06, 2.6, 0.1, 0.01, 0.2), "paint", { at: [x + 0.03, 1.3, zc + q * 1.05], tint: [0.2, 0.19, 0.18] }); for (const q of [-1, 1]) add(box(0.04, 0.4, 0.03, 0.006, 0.1), "metal", { at: [x + 0.1, 1.1, zc + q * 0.12], tint: [0.7, 0.55, 0.25] }); }
+  // ---- the lobby: the passage to the great hall, the title and the plan of the maze on its walls (mazehall.js draws them)
+  buildHall(K, { GATE, H, GX0: -GX * h }); // (the great hall, through the lobby's back wall)
+  { const X0 = -GX * h; for (const q of K.parts) { if (q.room === "hall") continue; const g = q.g, P = g.attributes.position, I = g.index.array, keep = []; for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += P.getX(I[t + k]) / 3; cz += P.getZ(I[t + k]) / 3; } if (cx < X0 + 0.09 && cz > GATE.z0 + 0.03 && cz < GATE.z1 - 0.03) continue; keep.push(I[t], I[t + 1], I[t + 2]); } if (keep.length < I.length) g.setIndex(keep); } } // (the lobby's back wall, its strips and trim: gone where the passage goes through)
   K.title = { x: 0, z0: LOBBY.z0, z1: 14.5 * T - T, z2: 14.5 * T + T, z3: LOBBY.z1 };
   return K;
 }
