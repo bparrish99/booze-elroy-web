@@ -30,15 +30,21 @@ export function makeBeachSound(ctx) {
   function thud(k) { const t = now(), s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); s.buffer = brown; f.type = "lowpass"; f.frequency.value = 220; g.gain.setValueAtTime(0.6 * k, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); s.connect(f); f.connect(g); g.connect(all); s.start(t, rnd(0, 4)); s.stop(t + 0.6); }
   // the waterfall in the cove: a steady roar, its weight under it, from where it is, loud close up
   const fPan = ctx.createStereoPanner(); fPan.connect(all); const fallG = gain(0, fPan); loop(white, filt("lowpass", 2600, 0.5, filt("highpass", 300, 0.5, fallG)), 0.9); const fallLo = gain(0, fPan); loop(brown, filt("lowpass", 220, 0.7, fallLo), 1.1);
+  // night (beach.js day.night): crickets in the grass behind the beach, a chirp-chirp-chirp each, several at once, the wind dropping (the owner, 2026-12-10: the day / night cycle)
+  const crG = gain(0, all), crF = filt("bandpass", 4300, 4, crG); const crickets = Array.from({ length: 5 }, (_, i) => ({ f: rnd(3900, 4800), pan: rnd(-0.8, 0.8), next: rnd(0, 2), rate: rnd(0.55, 1.1), i }));
+  function chirp(c) { const t = now() + 0.02, p = ctx.createStereoPanner(), g = ctx.createGain(), o = ctx.createOscillator(), am = ctx.createOscillator(), amG = ctx.createGain(); p.pan.value = c.pan; o.type = "sine"; o.frequency.value = c.f; am.frequency.value = rnd(28, 40); amG.gain.value = 0.5;
+    const tr = ctx.createGain(); tr.gain.value = 0.5; am.connect(amG); amG.connect(tr.gain); o.connect(g); g.connect(tr); tr.connect(p); p.connect(crF); /* (the trill: a tremolo after the envelope, so it's silent between chirps) */ g.gain.value = 0; const n = 3 + Math.floor(rnd(0, 3)), len = 0.055, gap = 0.07; let at = t;
+    for (let i = 0; i < n; i++) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.5, at + 0.008); g.gain.setValueAtTime(0.5, at + len - 0.01); g.gain.linearRampToValueAtTime(0, at + len); at += len + gap; } o.start(t); am.start(t); o.stop(at + 0.05); am.stop(at + 0.05); }
   let lastQ = null, lastRun = 0, gullT = rnd(6, 14), wasOn = false;
   return {
     frame(dt, on, B, x, z, yaw) { ease(all.gain, on ? 0.75 : 0, on ? 0.6 : 0.15); if (!on) { wasOn = false; return; } const w = B.waves(x), d = B.waterDist ? B.waterDist(x, z) : Math.max(0, w.shore - z), near = Math.max(0.12, Math.min(1, 1 - (d - 8) / 110)); // (how near the water: full within 8 m)
       ease(pan.pan, Math.max(-0.7, Math.min(0.7, Math.cos(yaw) * 0.7)), 0.2); ease(sea.gain, near, 0.3); ease(roarG.gain, 0.09 + 0.05 * (1 - near), 0.5);
       const run = w.run, dr = (run - lastRun) / Math.max(dt, 1e-3); lastRun = run; ease(washG.gain, Math.min(0.09, (run / 0.3) * 0.045 + Math.abs(dr) * 0.06), 0.12); ease(washF.frequency, dr > 0 ? 1100 : 1900, 0.3); // (rushing up, then a thinner fizz going back)
       const BREAK = 1 - 15 / 26; if (wasOn && lastQ !== null && lastQ < BREAK && w.phase >= BREAK) crash(rnd(0.75, 1.1)); lastQ = w.phase; wasOn = true; // (a wave breaks when its crest is ~15 m out: beach.js draws its whitewater there)
-      ease(windG.gain, 0.012 + 0.01 * Math.max(0, Math.sin(now() * 0.13) * Math.sin(now() * 0.071 + 1)), 1); ease(windF.frequency, 380 + 160 * Math.sin(now() * 0.09), 1);
+      const night = B.day ? B.day.night : 0; ease(windG.gain, (0.012 + 0.01 * Math.max(0, Math.sin(now() * 0.13) * Math.sin(now() * 0.071 + 1))) * (1 - 0.45 * night), 1); ease(windF.frequency, 380 + 160 * Math.sin(now() * 0.09), 1);
       { const b = B.boatSound ? B.boatSound() : null; if (b && (b.on || hull)) { const H = hullW(); ease(H.g.gain, b.on ? Math.min(0.1, b.speed * 0.022) : 0, 0.3); ease(H.f.frequency, 300 + b.speed * 70, 0.4);
         for (const [kind, k] of b.ev || []) oars(kind, k); if (b.bump > 0.05) thud(b.bump); } }
       if (B.fall) { const dx = B.fall.x - x, dz = B.fall.z - z, d = Math.hypot(dx, dz), k = Math.max(0, 1 - d / 140) ** 2 / (1 + d / 12); ease(fallG.gain, 0.5 * k, 0.4); ease(fallLo.gain, 0.6 * k, 0.4); ease(fPan.pan, Math.max(-0.8, Math.min(0.8, (dx * -Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(d, 1) * 0.8)), 0.2); }
-      if ((gullT -= dt) < 0) { gullT = rnd(14, 40); gull(); } } };
+      if ((gullT -= dt) < 0) { gullT = rnd(14, 40); if (Math.random() > night) gull(); } // (the gulls go quiet at night)
+      { const inland = Math.max(0, Math.min(1, 1 - (z - 10) / 60)); ease(crG.gain, 0.05 * night * (0.35 + 0.65 * inland), 1.5); if (night > 0.05) for (const c of crickets) if ((c.next -= dt) < 0) { c.next = c.rate * rnd(0.8, 1.25) + (Math.random() < 0.08 ? rnd(1, 4) : 0); chirp(c); } } } };
 }

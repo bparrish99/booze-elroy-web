@@ -5,6 +5,7 @@ import * as DG from "./deepgeo.js";
 import * as SG from "./stationgeo.js";
 import { padDeck } from "./starship.js";
 import { machineArt, machineGlass } from "./machine.js";
+import { hullTop } from "./shipgeo.js";
 import { smooth } from "./world.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import DBAKE from "./deep/deep-bake.bin?url";
@@ -38,7 +39,8 @@ export async function makeHangar(renderer) {
   P.lights(1, false); draw(); P.reflect(); P.scene.add(P.mirror); P.deck.userData.top.color.setScalar(0.16); P.deck.userData.top.roughness = 0.32; P.deck.userData.lamps.scale.set(1, 0.5, 1); P.deck.userData.lamps.material.color.multiplyScalar(0.5); ram.material.envMap = P.env.hangar; for (const o of P.deck.children) for (const m of [o.material].flat()) if (m.isMeshStandardMaterial) { m.envMap = P.env.hangar; m.envMapIntensity = 0.5; }
   P.lift = { ...g.lift, open: true, a: 0.96 }; P.shut = (x) => P.lift.a < 0.85 && x < 0.2 && x > P.lift.x1 - 0.2; P.inCar = () => P.me.x < P.lift.x1 - 0.1;
   P.geo.solid.push([PX + 4.0, -2.9, PX + 5.2, 2.9], [PX - 4.6, -0.4, PX - 3.8, 0.4]); // (its legs; the pad's a step up)
-  P.floor = (x, z) => (Math.hypot(x - PX, z - PZ) < DG.RAD ? 0.12 : 0); const away = P.free; P.free = (x, z) => away(x, z) && !(P.empty && Math.hypot(x - PX, z - PZ) < DG.RAD + 0.4);
+  const inShip = (x, z) => { for (let i = 0; i <= 8; i++) { const a = i * Math.PI / 4, r = i < 8 ? 0.35 : 0, lx = -(x + Math.cos(a) * r - PX), lz = -(z + Math.sin(a) * r - PZ); if (hullTop(lx, lz) > -9) return true; } return false; }; // (its outline from above, turned as it stands (TURN, half a turn), a body's width round it)
+  P.floor = (x, z) => (Math.hypot(x - PX, z - PZ) < DG.RAD ? 0.12 : 0); const away = P.free; P.free = (x, z) => away(x, z) && !(P.empty && Math.hypot(x - PX, z - PZ) < DG.RAD + 0.4) && !(!P.empty && inShip(x, z)); /* (the ship blocks you: you could walk straight through it, a QA friend of the owner's, 2026-12-10) */
   P.atShip = () => !P.empty && Math.hypot(P.me.x - PX + 2.4, P.me.z - PZ - 3.2) < 2.4;
   P.frame = (dt, k, camera, playing, sound) => { t += dt; P.lights(1, false); P.lift.a = clamp(P.lift.a + (P.lift.open ? dt : -dt) / 1.5, 0, 1); for (const [n, q] of [["liftL", -1], ["liftR", 1]]) P.who[n].position.z = q * P.lift.D * 0.94 * smooth(0, 1, P.lift.a); next -= dt; if (next < 0) { next = 0.1; if (P.me.x < 11 && P.me.z < -0.5) draw(); } P.move(dt, k, () => sound && sound.step(P.me.x > 9 ? 1 : 0.4)); P.look(dt, camera, false); if (sound) sound.frame(P.me.x > 9 ? 1 : 0.25, 0); P.park(0); };
   P.park = (y) => { P.deck.position.y = y + 0.12; ram.position.set(PX, y, PZ); ram.scale.y = Math.max(0.01, y); ram.visible = y > 0.05; }; P.time = (dt) => { t += dt; }; return P;

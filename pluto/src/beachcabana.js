@@ -97,6 +97,6 @@ export function makeCabana(root, X) { // X: hz, sandH, U, time
       for (let i = 0; i < n; i++) { const a = f.amp(i), y = B[i * 3 + 1], ph = T * sp + f.ph + y * 1.6 + B[i * 3] * 0.9 + B[i * 3 + 2] * 0.7, k = a * gust * (0.65 + 0.35 * Math.sin(ph) + (f.curtain ? 0.25 * Math.sin(ph * 2.3 + 1) : 0));
         P[i * 3] = B[i * 3] + f.dir[0] * k; P[i * 3 + 1] = B[i * 3 + 1] + f.dir[1] * k * (f.curtain ? 0 : 1); P[i * 3 + 2] = B[i * 3 + 2] + f.dir[2] * k; }
       f.g.attributes.position.needsUpdate = true; f.g.computeVertexNormals(); }
-    const fl = 0.85 + 0.1 * Math.sin(T * 17) + 0.06 * Math.sin(T * 29 + 1) + 0.04 * Math.sin(T * 43); flame.scale.setScalar(fl); flame.glow.material.opacity = 0.5 * fl; flame.light.intensity = 0.9 * fl; }
-  return { walk, floor, seats, frame, group: G };
+    const fl = 0.85 + 0.1 * Math.sin(T * 17) + 0.06 * Math.sin(T * 29 + 1) + 0.04 * Math.sin(T * 43); flame.scale.setScalar(fl); flame.glow.material.opacity = 0.5 * fl; flame.light.intensity = (0.9 + 2.2 * X.day().night) * fl; }
+  return { walk, floor, seats, frame, group: G, flame };
 }

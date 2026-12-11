@@ -140,7 +140,7 @@ export async function makePortal(renderer, base, pane) {
     // the sound: full in the hall, through the hatch from the bay (muffled), nothing outside or beyond the portal
     if (n) { const bayK = Wm === "bay" ? (bay.lock.inner > 0.5 ? 0.6 : 0.18) : 0, near = api.holo ? 0 : Wm === "hall" ? 1 : onFoot ? bayK : base.drive && bay.inside(base.rover.x, base.rover.z, 0) ? 0.1 : 0; n.frame({ near, muffled: Wm === "hall" ? (me.y > FY + 1.6 ? 0.25 : 0) : 0.85, rumble, roar, sizzle: sizz, whine, wf, klaxon: klax }); }
     api.shake = inside ? (st.phase === "start" ? 0.0015 * sm(4, 15, st.t) + 0.006 * Math.exp(-((st.t - 15.1) ** 2) * 10) : st.phase === "open" ? 0.0006 : 0) : 0; shown = st.phase; void shown; };
-  function go(into) { const n = api.snd; if (n) n.whoosh(); flashA = 1; flash.style.opacity = "1"; if (into) { api.holo = true; const sp = beach.spawn; Object.assign(me, { x: OFF.x + sp.x, z: OFF.z + sp.z, y: beach.floor(sp.x, sp.z), yaw: sp.yaw, pitch: 0, vx: 0, vz: 0 }); } else { api.holo = false; Object.assign(me, { x: HX, z: ZR + 1.9, y: FY + DY, yaw: PI / 2, vx: 0, vz: 0 }); } } // (stepping through: a flash, and you're facing away from the way you came)
+  function go(into) { const n = api.snd; if (n) n.whoosh(); flashA = 1; flash.style.opacity = "1"; if (into) { api.holo = true; beach.arrive(); const sp = beach.spawn; Object.assign(me, { x: OFF.x + sp.x, z: OFF.z + sp.z, y: beach.floor(sp.x, sp.z), yaw: sp.yaw, pitch: 0, vx: 0, vz: 0 }); } else { api.holo = false; Object.assign(me, { x: HX, z: ZR + 1.9, y: FY + DY, yaw: PI / 2, vx: 0, vz: 0 }); } } // (stepping through: a flash, and you're facing away from the way you came)
   api.go = go; api.dispose = () => flash.remove();
   return api;
 }

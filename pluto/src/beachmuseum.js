@@ -20,7 +20,7 @@ function bannerTex() { const W = 2048, H = 340, c = document.createElement("canv
   ghost(1700, 262, 40, "#ff2a2a"); ghost(1800, 262, 40, "#ffa1d9"); ghost(1900, 262, 40, "#22e4ff"); ghost(1600, 262, 40, "#ffb640");
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 function signTex(lines, bg, fg, w = 512, h = 256) { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = fg; x.lineWidth = 10; x.strokeRect(8, 8, w - 16, h - 16);
-  x.fillStyle = fg; x.textAlign = "center"; x.textBaseline = "middle"; lines.forEach(([t, sz], i) => { x.font = `900 ${sz}px 'Arial Black', Impact, sans-serif`; x.fillText(t, w / 2, h * (i + 1) / (lines.length + 1)); });
+  x.fillStyle = fg; x.textAlign = "center"; x.textBaseline = "middle"; lines.forEach(([t, sz], i) => { x.font = `900 ${sz}px 'Arial Black', Impact, sans-serif`; const fit = Math.min(1, (w - 64) / x.measureText(t).width); if (fit < 1) x.font = `900 ${Math.floor(sz * fit)}px 'Arial Black', Impact, sans-serif`; x.fillText(t, w / 2, h * (i + 1) / (lines.length + 1)); }); // (each line shrunk to fit inside the border: Arial Black ran off the board, the owner, 2026-12-10)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 function linkTex() { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.clearRect(0, 0, 64, 64); x.strokeStyle = "rgba(205,210,214,1)"; x.lineWidth = 3.2; // (chain-link: a diamond weave)
   x.beginPath(); x.moveTo(0, 32); x.lineTo(32, 0); x.lineTo(64, 32); x.lineTo(32, 64); x.closePath(); x.stroke(); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
@@ -124,6 +124,6 @@ export function makeMuseum(root, X) {
   function floor(x, z) { const [a, b] = siteL(x, z); if (inPod(a, b, 0)) return TOP + PH; if (a > STEPS.x0 && a < STEPS.x1 && b >= POD.z1 && b < STEPS.z1) return TOP + PH * Math.ceil(STEPS.n * (STEPS.z1 - b) / (STEPS.z1 - POD.z1) - 1e-6) / STEPS.n; return null; }
   let T = 0, sw = 0;
   function frame(dt) { T += dt; slew.rotation.y = -0.6 + 0.9 * Math.sin(T * 0.025) + 0.25 * Math.sin(T * 0.061 + 1); trolley.position.x = 16 + 9 * Math.sin(T * 0.04 + 0.5); sw = 0.03 * Math.sin(T * 0.7) + 0.02 * Math.sin(T * 0.43 + 2); hook.rotation.z = sw; hook.rotation.x = 0.6 * sw;
-    beacon.material.opacity = (T % 1.6) < 0.5 ? 0.9 : 0.08; }
+    beacon.material.opacity = (T % 1.6) < 0.5 ? 0.9 : 0.08; if (X.day) beacon.scale.setScalar(1.6 + 0.8 * X.day().night); }
   return { walk, floor, frame, group: G, top: TOP, front: toW(0, D + 6) };
 }
