@@ -20,7 +20,7 @@ function plan(K) { const S = 26, w = 28 * S + 160, h = 31 * S + 260, [c, x] = ca
   x.fillStyle = "#f0b8a8"; const M = DATA.mazes.pac.map; for (let j = 0; j < 31; j++) for (let i = 0; i < 28; i++) { const ch = M[j][i]; if (ch === "." || ch === "`") { x.beginPath(); x.arc(ox + (i + 0.5) * S, oy + (j + 0.5) * S, ch === "." ? 2.5 : 8, 0, 7); x.fill(); } }
   x.strokeStyle = "rgba(233,195,42,0.55)"; x.lineWidth = 2; x.setLineDash([6, 6]); x.beginPath(); for (const [px, pz] of K.line) if (px > 0) x.lineTo(ox + px * k, oy + pz * k); x.stroke(); x.setLineDash([]);
   const yy = oy + 14.5 * S; x.fillStyle = "#e9c32a"; x.beginPath(); x.moveTo(ox - 8, yy); x.lineTo(ox - 40, yy - 18); x.lineTo(ox - 40, yy + 18); x.fill(); x.textAlign = "left"; x.font = `700 24px ${SANS}`; x.fillText("YOU", 6, yy - 30); x.fillText("ARE", 6, yy + 46); x.fillText("HERE", 6, yy + 72);
-  x.textAlign = "center"; x.font = `24px ${SERIF}`; x.fillStyle = "#bdb8ae"; x.fillText("Follow the yellow line: every corridor, then back out through the tunnel.", w / 2, h - 40); return c; }
+  x.textAlign = "center"; x.font = `24px ${SERIF}`; x.fillStyle = "#bdb8ae"; x.fillText("The dotted line: every corridor, then back out through the tunnel.", w / 2, h - 40); return c; }
 function sign(lines, w, h) { const [c, x] = canvas(w, h); x.fillStyle = "#0d0e10"; x.fillRect(0, 0, w, h); x.textAlign = "center"; x.textBaseline = "middle"; for (const [t, size, col, y] of lines) { x.fillStyle = col; x.font = `800 ${size}px ${SANS}`; x.fillText(t, w / 2, y * h); } return c; }
 export async function makeMazeHall(renderer) {
   const L = MG.LOBBY, P = await makePlace(renderer, { build: MG.build, bake: MBAKE, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
@@ -33,7 +33,7 @@ export async function makeMazeHall(renderer) {
   hang(sign([["◂  EXIT", 80, "#f2efe8", 0.5]], 1024, 256), 1.3, 0.325, -0.03, 2.55, (g.title.z0 + g.title.z1) / 2, -PI / 2, 0.85);
   hang(sign([["THE GREAT HALL", 60, "#bdb8ae", 0.38], ["OPENING SOON", 44, "#e9c32a", 0.72]], 1024, 256), 1.6, 0.4, L.x0 + 0.1, 2.95, (L.z0 + L.z1) / 2, PI / 2, 0.7);
   P.reflect();
-  P.start = () => P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); // (?mazehall: in the lobby, facing the tunnel)
+  P.start = () => { const at = new URLSearchParams(location.search).get("at"); if (at) { const [x, z, yaw] = at.split(",").map(Number); P.enter(x, z, yaw || 0); } else P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); }; // (&at=x,z,yaw: anywhere, for close-ups) // (?mazehall: in the lobby, facing the tunnel)
   P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); if (sound) sound.frame(0.15, 0); };
   return P;
 }
