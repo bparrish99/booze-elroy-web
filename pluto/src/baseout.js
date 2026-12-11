@@ -1,6 +1,7 @@
 // The base on Charon from outside (basegeo.js's layout): what you see flying in. Glass domes glowing warm, the spine, the airlock, the pad's lights. In the base's own directions.
 import * as THREE from "three";
 import { DOMES, SPINE, AIR, PADL, RING, SILL, yard } from "./basegeo.js";
+import { outside as verseOutside } from "./portalgeo.js";
 const M = (g, m) => new THREE.Mesh(g, m), PI = Math.PI;
 export function makeBaseOut() {
   const g = new THREE.Group(), std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.2, ...o }), white = std({ color: 0xd8dade, flatShading: true }), steel = std({ color: 0x5c6168, metalness: 0.7, roughness: 0.4 }), deck = std({ color: 0x1c1e22, roughness: 0.8 });
@@ -10,6 +11,7 @@ export function makeBaseOut() {
     for (let k = 0; k < 12; k++) { const a = (k + 0.5) / 12 * 2 * PI + PI / 12, w = new THREE.PlaneGeometry(d.n === "lounge" ? 2 * R * Math.sin(PI / 12) - 0.42 : Math.min(2.1, 2 * R * Math.sin(PI / 12) * 0.6), d.n === "lounge" ? RING - SILL - 0.22 : 1.05).rotateY(-a + PI / 2).translate(d.x + Math.cos(a) * (R * Math.cos(PI / 12) + 0.15), (d.n === "lounge" ? (RING + SILL) / 2 : SILL + 0.68), d.z + Math.sin(a) * (R * Math.cos(PI / 12) + 0.15)); g.add(M(w, band)); } }
   { const { x0, w, wall } = SPINE, x1 = DOMES[3].x - DOMES[3].R * Math.cos(PI / 12), L = x1 - x0; g.add(M(new THREE.BoxGeometry(L, wall + 0.37, 2 * w + 0.24).translate((x0 + x1) / 2, (wall + 0.12 - 0.25) / 2, 0), white));
     for (const d of DOMES.filter((q) => q.n !== "lounge")) { const s = Math.sign(d.z), za = s * w, zb = d.z - s * (d.R - 0.5), l = Math.abs(zb - za); g.add(M(new THREE.BoxGeometry(2.24, wall + 0.37, l).translate(d.x, (wall + 0.12 - 0.25) / 2, (za + zb) / 2), white)); } }
+  { const mats = {}; verseOutside((q, c, glow) => g.add(M(q, mats[c + glow] ||= glow ? new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) }) : std({ color: new THREE.Color(...c), metalness: 0.6, roughness: 0.45, flatShading: true })))); } // (the VERSE PROJECT hall, a drive away: portalgeo.js outside() was written for this but never called; the owner, 2026-12-10, missing it flying in)
   g.add(M(new THREE.BoxGeometry(AIR.x1 - AIR.x0 + 0.2, AIR.h + 0.45, 2 * AIR.w + 0.4).translate((AIR.x0 + AIR.x1) / 2, (AIR.h + 0.45) / 2 - 0.25, 0), steel));
   const dots = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * PI; dots.push(new THREE.SphereGeometry(0.12, 8, 6).translate(PADL.x + Math.cos(a) * (PADL.r - 0.3), -0.05, PADL.z + Math.sin(a) * (PADL.r - 0.3))); } const ring = M(merge(dots), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.4) })); g.add(ring);
   const tip = M(new THREE.SphereGeometry(0.2, 10, 8).translate(AIR.x0 + 2, AIR.h + 0.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.15, 0.08) })); g.add(tip);
