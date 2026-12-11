@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { makePlace } from "./place.js";
 import * as BG from "./basegeo.js";
 import * as PG from "./portalgeo.js";
+import { makeRoad } from "./baseroad.js";
 import { machineArt, machineGlass } from "./machine.js";
 import { smooth } from "./world.js";
 import BBAKE from "./deep/base-bake.bin?url";
@@ -27,7 +28,13 @@ export async function makeBase(renderer) {
   // ground" from a crater): an invisible copy of the ground's shape here, 35 cm under it, writes only depth, so whatever is behind the land stays hidden behind it
   { const X0 = -120, Z0 = -380, D = 3, NX = 181, NZ = 181, pos = new Float32Array(NX * NZ * 3), idx = []; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * D, z = Z0 + j * D, k = (j * NX + i) * 3; pos[k] = x; pos[k + 1] = groundAt(x, z) - 0.35; pos[k + 2] = z; }
     for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i; idx.push(a, a + NX, a + 1, a + 1, a + NX, a + NX + 1); }
-    const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); gg.setIndex(idx); const occ = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); occ.renderOrder = -6.5; occ.frustumCulled = false; /* after the wipe of Charon's depth (charonview.js, -7): before it, its depth was wiped too */ P.scene.add(occ); P.occluder = occ; }
+    const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); gg.setIndex(idx); const occ = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); occ.renderOrder = -6.5; occ.frustumCulled = false; /* after the wipe of Charon's depth (charonview.js, -7): before it, its depth was wiped too */ P.scene.add(occ); P.occluder = occ;
+    { const D = 0.25, X0 = PG.HX - 36, X1 = PG.HX + 36, Z0 = PG.HZ - 34, Z1 = PG.TZ1 + 10, NX = Math.round((X1 - X0) / D) + 1, NZ = Math.round((Z1 - Z0) / D) + 1, fp = new Float32Array(NX * NZ * 3), fi = new Uint32Array((NX - 1) * (NZ - 1) * 6), A = PG.AP + PG.WT; /* round VERSE PROJECT, finer and right at the surface: 35 cm down, the walls' sunken strip showed over the ground in front of them and slid against it up close (the owner, 2026-12-10, "once last try") */
+      const into = (x, z) => { const dx = x - PG.HX, dz = z - PG.HZ; let m = -1e9; for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; m = Math.max(m, dx * Math.cos(a) + dz * Math.sin(a)); } const ax = Math.abs(dx); return Math.max(A - m, Math.min(2.7 - ax, z - PG.HZ, PG.TZ1 - z), Math.min(9.6 - ax, z - PG.TZ1 + 0.01, PG.TZ1 + PG.GT - z)); }; // (how far inside the hall, its bay tunnel or the gatehouse: there it dives under the floors)
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * D, z = Z0 + j * D, k = (j * NX + i) * 3; fp[k] = x; fp[k + 1] = groundAt(x, z) - 0.03 - 5 * Math.max(0, into(x, z) + 0.03); fp[k + 2] = z; }
+      let q = 0; for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i; fi[q++] = a; fi[q++] = a + NX; fi[q++] = a + 1; fi[q++] = a + 1; fi[q++] = a + NX; fi[q++] = a + NX + 1; }
+      const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.BufferAttribute(fp, 3)); fg.setIndex(new THREE.BufferAttribute(fi, 1)); const fine = new THREE.Mesh(fg, occ.material); fine.renderOrder = -6.5; fine.frustumCulled = false; occ.add(fine); }
+    { const road = makeRoad(groundAt); P.scene.add(road); P.road = road; } } // (the road to VERSE PROJECT and its edge lights)
   const me = P.me; P.atMachine = () => !P.sit && P.facing(g.cab.x, g.cab.z + 0.55, 1.9, 0.6) && me.z > g.cab.z + 0.5; P.atBarCab = () => !!(P.sit && P.sit.s === g.barSeat && P.sit.t >= 1 && !P.sit.up); P.atHatch = () => !P.sit && P.facing(BG.AIR.x0, 0, 1.8, 0.4); P.nearCab = () => me.x > BG.CAB.x - 9;
   // where you can sit (or lie): x, z, which way you face, eye height, and how far up you look
   const SITS = [...g.seats, ...portal.beach.seats.map(([x, z, ...q]) => [x + portal.beach.OFF.x, z + portal.beach.OFF.z, ...q])]; /* (and the beach's beyond the portal: the cabana, the pier's bench) */ P.sit = null; /* (every room lists its own: basegeo.js and its room files; the old lounge's couches and stools were listed here and outlived them: the owner sat on bare floor) */
@@ -100,7 +107,7 @@ export async function makeBase(renderer) {
       const want = L.want && L.vac ? 1 : 0, was = b.moving; b.moving = want !== b.open; b.open = want > b.open ? Math.min(1, b.open + dt * 0.45) : Math.max(0, b.open - dt * 0.45); if (sound) { if (b.moving) sound.pad(0.5, false); if (was !== b.moving) sound.clunk(0.35); }
       if (!L.want && b.open === 0 && L.vac && !L.cycle) { L.cycle = 2.5; if (sound) sound.hiss(2.5, 0.8); }
       L.inner = L.innerWant ? Math.min(1, L.inner + dt * 0.9) : Math.max(0, L.inner - dt * 0.9); b.show(b.open, b.moving, L); }
-    portal.frame(dt); P.occluder.visible = !portal.holo; }; // (the place beyond the portal is under the ground's level: no land there)
+    portal.frame(dt); P.occluder.visible = !portal.holo; if (P.road) P.road.visible = !portal.holo; }; // (the place beyond the portal is under the ground's level: no land there)
   // the doors, as E / O ask: what each says when it can't
   const baseBay = { name: "base", lock: { want: false, vac: false, cycle: 0, inner: 0, innerWant: false }, open: 0, moving: false, env: P.env.garage, c: [(GA.x0 + GA.x1) / 2, (GA.z0 + GA.z1) / 2],
     inside: (x, z, m = 0) => inGarage(x, z, m), approach: (x, z) => x > GA.dx0 - 4 && x < GA.dx1 + 4 && z > GA.z1 + 0.5 && z < GA.z1 + 14, cam: { x0: GA.x0 + 0.4, x1: GA.x1 - 0.4, z0: GA.z0 + 0.4, z1: GA.z1 - 0.4, H: GA.H - 0.4, outZ: GA.z1 - 1 }, closedBox: () => [GA.dx0, dz - 0.3, GA.dx1, dz + 0.15],
