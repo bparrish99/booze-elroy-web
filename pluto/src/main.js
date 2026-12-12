@@ -89,8 +89,9 @@ function onRock(e0) {
   if (o.z < 1.2 || t < 0) return null; const u = 0.5 - (o.x + d.x * t) / BUTTE.artW, v = 0.5 - (o.y + d.y * t - BUTTE.artY) / BUTTE.artH; return u > 0 && u < 1 && v > 0 && v < 1 ? { u, v } : null;
 }
 function onGlass(e) { // a machine's glass: where on its picture the mouse is (machine.js machineGlass's mapping, backwards)
-  const shot = bar && bar.on ? bar.shot : trip.at === "station" ? trip.orbit && trip.orbit.machine && trip.orbit.machine.shot : trip.at === "maze" ? trip.museum?.machine?.shot : trip.at === "base" ? trip.base && trip.base.machine && trip.base.machine.shot : trip.lab && trip.lab.machine && trip.lab.machine.shot; if (!shot) return null;
-  const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); const h = rc.intersectObject(shot)[0]; if (!h || !h.uv) return null;
+  const sand = trip.at === "base" && trip.base?.portal?.holo ? trip.base.portal.beach : null; /* (the beach's glass panel: flat, the game on part of it) */
+  const shot = sand ? sand.panel : bar && bar.on ? bar.shot : trip.at === "station" ? trip.orbit && trip.orbit.machine && trip.orbit.machine.shot : trip.at === "maze" ? trip.museum?.machine?.shot : trip.at === "base" ? trip.base && (trip.base.atBarCab() ? trip.base.machine2 : trip.base.machine)?.shot : trip.lab && trip.lab.machine && trip.lab.machine.shot; if (!shot) return null;
+  const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera); const h = rc.intersectObject(shot)[0]; if (!h || !h.uv) return null; if (sand) return sand.onGame(h.uv);
   const px = h.uv.x * 2 - 1, py = h.uv.y * 2 - 1, qx = px * (1 + 0.035 * py * py) * 1.02, qy = py * (1 + 0.035 * px * px) * 1.02, u = qx * 0.5 + 0.5, v = 0.5 - qy * 0.5; return u > 0 && u < 1 && v > 0 && v < 1 ? { u, v } : null;
 }
 function pokeCab(type, p, e) { if (!cab || !cab.ready) return; const w = cab.win(), c = w.document.getElementById("screen"); if (!c) return; const r = c.getBoundingClientRect(); c.dispatchEvent(new w.PointerEvent(type, { clientX: r.left + p.u * r.width, clientY: r.top + p.v * r.height, pointerId: 1, pointerType: "mouse", isPrimary: true, button: type === "pointermove" ? -1 : 0, buttons: e.buttons, bubbles: true, cancelable: true })); }
