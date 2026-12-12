@@ -4,6 +4,7 @@ import { makePlace } from "./place.js";
 import * as MG from "./mazehallgeo.js";
 import { HALL, DOORS } from "./greathallgeo.js";
 import { STATIONS } from "./mazetexts.js";
+import { makeShow } from "./hallshow.js";
 import MBAKE from "./deep/mazehall-bake.bin?url";
 import DATA from "../../assets/data.json" with { type: "json" };
 const PI = Math.PI, SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif", SERIF = "Georgia,'Times New Roman',serif";
@@ -40,9 +41,10 @@ export async function makeMazeHall(renderer) {
   cut(carved([["PAC-MAN MUSEUM", 120, 0.55, 26]], 2400, 180), 9, 0.68, HALL.x0 + 0.07, g.frieze.y + 0.03, HALL.zc, PI / 2);
   { const [c, x] = canvas(1200, 520); const gr = x.createLinearGradient(0, 0, 0, 520); gr.addColorStop(0, "#8a6534"); gr.addColorStop(1, "#5d4120"); x.fillStyle = gr; x.fillRect(0, 0, 1200, 520); x.strokeStyle = "#c9a062"; x.lineWidth = 10; x.strokeRect(20, 20, 1160, 480); x.textAlign = "center"; x.fillStyle = "#e6c487"; x.font = `700 120px ${SERIF}`; x.letterSpacing = "16px"; x.fillText("THE CHASE", 600, 200); x.font = `italic 46px ${SERIF}`; x.letterSpacing = "2px"; x.fillText("Blinky, Pac-Man and a dot", 600, 300); x.font = `40px ${SERIF}`; x.fillText("Bronze", 600, 380);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.455), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(0.75, 0.72, 0.68) })); m.position.set(g.plaque.x, g.plaque.y, g.plaque.z); m.rotation.y = -PI / 2; P.scene.add(m); }
+  const show = makeShow(P); // (the displays round the hall)
   P.reflect();
   P.start = (where) => { const at = new URLSearchParams(location.search).get("at"); if (at && where !== "door") { const [x, z, yaw] = at.split(",").map(Number); P.enter(x, z, yaw || 0); } else if (where === "door" || where === "hall") P.enter(HALL.x0 + 1.6, HALL.zc, 0); else P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); }; // (?hall, or in through the front doors: just inside them, facing the statue)
   P.atDoors = () => P.me.x < HALL.x0 + 1.9 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2 + 0.4) && Math.cos(P.me.yaw - PI) > 0.4; // (facing the front doors, close: E goes out) // (&at=x,z,yaw: anywhere, for close-ups) // (?mazehall: in the lobby, facing the tunnel)
-  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); if (sound) sound.frame(0.15, 0); };
+  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); show.frame(dt); if (sound) sound.frame(0.15, 0); };
   return P;
 }
