@@ -5,6 +5,9 @@ import * as MG from "./mazehallgeo.js";
 import { HALL, DOORS } from "./greathallgeo.js";
 import { STATIONS } from "./mazetexts.js";
 import { makeShow } from "./hallshow.js";
+import { machineArt, machineGlass } from "./machine.js";
+import SPR from "../../assets/sprites/spr16.png?inline";
+import BANNER from "../../assets/images/banner.png?inline";
 import MBAKE from "./deep/mazehall-bake.bin?url";
 import DATA from "../../assets/data.json" with { type: "json" };
 const PI = Math.PI, SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif", SERIF = "Georgia,'Times New Roman',serif";
@@ -25,7 +28,8 @@ function plan(K) { const S = 26, w = 28 * S + 160, h = 31 * S + 260, [c, x] = ca
   x.textAlign = "center"; x.font = `24px ${SERIF}`; x.fillStyle = "#bdb8ae"; x.fillText("The dotted line: every corridor, then back out through the tunnel.", w / 2, h - 40); return c; }
 function sign(lines, w, h) { const [c, x] = canvas(w, h); x.fillStyle = "#0d0e10"; x.fillRect(0, 0, w, h); x.textAlign = "center"; x.textBaseline = "middle"; for (const [t, size, col, y] of lines) { x.fillStyle = col; x.font = `800 ${size}px ${SANS}`; x.fillText(t, w / 2, y * h); } return c; }
 export async function makeMazeHall(renderer) {
-  const L = MG.LOBBY, P = await makePlace(renderer, { gently: true, build: MG.build, bake: MBAKE, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2], hall: [HALL.xc + 5, 2.2, HALL.zc] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
+  const picture = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; }), [img, banner] = await Promise.all([picture(SPR), picture(BANNER)]), [mc, cc, jc] = machineArt(img, banner);
+  const L = MG.LOBBY, P = await makePlace(renderer, { gently: true, build: MG.build, bake: MBAKE, maps: { marquee: tex(mc), cab: tex(cc), panel: tex(jc) }, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2], hall: [HALL.xc + 5, 2.2, HALL.zc] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
   const hang = (c, w, h, x, y, z, yaw, k = 0.78) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(k, k, k) })); m.position.set(x, y, z); m.rotation.y = yaw; P.scene.add(m); return m; };
   let nth = 0; for (const p of g.placards) { if (++nth % 4 === 0) await breath(); const st = STATIONS[p.s]; if (!st) continue; hang(placard(st, p.s), 0.92, 0.657, p.x + p.n[0] * 0.032, 1.5, p.z + p.n[1] * 0.032, Math.atan2(p.n[0], p.n[1])); }
   // the lobby: the welcome and the plan on the wall at your right as you come in (south), the farewell on the north wall by the way out, the signs either side of the tunnel
@@ -41,13 +45,13 @@ export async function makeMazeHall(renderer) {
   cut(carved([["PAC-MAN MUSEUM", 120, 0.55, 26]], 2400, 180), 9, 0.68, HALL.x0 + 0.07, g.frieze.y + 0.03, HALL.zc, PI / 2);
   { const [c, x] = canvas(1200, 520); const gr = x.createLinearGradient(0, 0, 0, 520); gr.addColorStop(0, "#8a6534"); gr.addColorStop(1, "#5d4120"); x.fillStyle = gr; x.fillRect(0, 0, 1200, 520); x.strokeStyle = "#c9a062"; x.lineWidth = 10; x.strokeRect(20, 20, 1160, 480); x.textAlign = "center"; x.fillStyle = "#e6c487"; x.font = `700 120px ${SERIF}`; x.letterSpacing = "16px"; x.fillText("THE CHASE", 600, 200); x.font = `italic 46px ${SERIF}`; x.letterSpacing = "2px"; x.fillText("Blinky, Pac-Man and a dot", 600, 300); x.font = `40px ${SERIF}`; x.fillText("Bronze", 600, 380);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.455), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(0.75, 0.72, 0.68) })); m.position.set(g.plaque.x, g.plaque.y, g.plaque.z); m.rotation.y = -PI / 2; P.scene.add(m); }
-  await breath(); const show = await makeShow(P); // (the displays round the hall)
+  await breath(); await makeShow(P, banner); P.machine = machineGlass(g.screen, null); P.scene.add(P.machine.shot); P.cab = g.cab; P.atMachine = () => Math.abs(P.me.x - g.cab.x) < 0.9 && P.facing(g.cab.x, g.cab.z + 0.5, 1.9, 0.6); P.nearCab = () => Math.hypot(P.me.x - g.cab.x, P.me.z - g.cab.z) < 24; /* (the BOOZE ELROY machine, display 2) */ // (the displays round the hall)
   // its materials got ready before they're needed, off to the side (compiled on first sight, the page froze for two seconds as you walked up to the museum)
   const ready = async () => { const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); const q = renderer.compileAsync(P.scene, new THREE.PerspectiveCamera()); renderer.setRenderTarget(old); await q; rt.dispose(); };
   await ready(); await P.reflectSlowly(); await ready();
   P.start = (where) => { const at = new URLSearchParams(location.search).get("at"); if (at && where !== "door") { const [x, z, yaw] = at.split(",").map(Number); P.enter(x, z, yaw || 0); } else if (where === "door" || where === "hall") P.enter(HALL.x0 + 1.6, HALL.zc, 0); else P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); }; // (?hall, or in through the front doors: just inside them, facing the statue)
   P.atDoors = () => P.me.x < HALL.x0 + 1.9 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2 + 0.4) && Math.cos(P.me.yaw - PI) > 0.4; // (facing the front doors, close: E goes out) // (&at=x,z,yaw: anywhere, for close-ups) // (?mazehall: in the lobby, facing the tunnel)
   P.leaving = () => P.me.x < HALL.x0 + 0.36 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2) && Math.cos(P.me.yaw - PI) > 0.5; // (walked right up against one of the front doors: out you go)
-  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); show.frame(dt); if (sound) sound.frame(0.15, 0); };
+  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); if (sound) sound.frame(0.15, 0); };
   return P;
 }
