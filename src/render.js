@@ -1155,8 +1155,8 @@
         if (martiniAction && Math.abs(bx - 12) < 0.5 && Math.abs(by - 97) < 0.5) martiniBox = { x0: 12 + 162, y0: 97 - 8 + 6, x1: 12 + 190, y1: 97 - 8 + 35, action: martiniAction, quiet: true }; // (quiet: no pointer cursor to give it away)
         // the Pluto background: Pluto itself for the O in ELROY (tools/pluto-banner.mjs), and once the logo has settled, the door to
         // booze-elroy.com/pluto (the author, 2026-12-11; it was the sun in the old photo's sky): quiet, and a mouse only (no touch controls there)
-        const pluto = g.currentBackground === "pluto" && assets.bannerPluto;
-        if (pluto && plutoAction && martiniBox) plutoBox = { x0: 12 + 151, y0: 97 - 8 + 15, x1: 12 + 170, y1: 97 - 8 + 35, action: plutoAction, quiet: true, mouse: true };
+        const pluto = plutoAction && g.currentBackground === "pluto" && assets.bannerPluto; // (no door, no Pluto in the banner: the game on Pluto's own beach)
+        if (pluto && martiniBox) plutoBox = { x0: 12 + 151, y0: 97 - 8 + 15, x1: 12 + 170, y1: 97 - 8 + 35, action: plutoAction, quiet: true, mouse: true };
         ctx.drawImage(pluto || assets.banner, bx - (bw - assets.banner.width) / 2, by - (bh - assets.banner.height) / 2, bw, bh);
         unclip();
         if (g.modeTimer < 560 && g.attractPac) {

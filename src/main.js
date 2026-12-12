@@ -23,12 +23,30 @@
     };
   }
 
+  // Pluto's beach (?panel, inside a frame; the author, 2026-12-12): the whole game on the glass panel: login, options, boards and all,
+  // with the site's own saved settings. Only the background is the panel's own (none to start: the beach itself shows through the
+  // glass), kept apart from the site's; plain, since the glass draws the picture; no door to Pluto; its volume not saved
+  const PANEL = !CABINET && window !== window.top && new URLSearchParams(location.search).has("panel");
+  if (PANEL) {
+    const K = "booze-elroy-options", BG = "booze-elroy-panel-background", S = Storage.prototype, get = S.getItem, set = S.setItem;
+    const mine = (s, k) => k === K && s === window.localStorage;
+    S.getItem = function (k) { const v = get.call(this, k); if (!mine(this, k)) return v; try { return JSON.stringify({ ...JSON.parse(v || "{}"), background: get.call(this, BG) || "none", crtEffect: false }); } catch { return v; } };
+    S.setItem = function (k, v) {
+      if (mine(this, k)) try {
+        const own = JSON.parse(get.call(this, K) || "{}"), c = JSON.parse(v); if (c.background) set.call(this, BG, c.background);
+        for (const n of ["background", "crtEffect"]) if (n in own) c[n] = own[n]; else delete c[n];
+        v = JSON.stringify(c);
+      } catch { /* ignore */ }
+      return set.call(this, k, v);
+    };
+  }
+
   async function start() {
     const down = {};
     const audio = BoozeAudio.createAudio(A.sounds);
     let muted = false;
     let volume = 60; // the page's volume slider, 0-100, 60 for new players (the game itself plays at a fixed 8: env.fixedVolume)
-    if (!CABINET) try { // (a machine has its own volume, the bar's, at the new players' 60: the site's saved one doesn't count there, and isn't saved)
+    if (!CABINET && !PANEL) try { // (a machine has its own volume, the bar's, at the new players' 60: the site's saved one doesn't count there, and isn't saved)
       muted = localStorage.getItem("booze-elroy-muted") === "1";
       const v = parseInt(localStorage.getItem("booze-elroy-volume"), 10);
       if (v >= 0 && v <= 100) volume = v;
@@ -500,7 +518,7 @@
     window.__invaders = { active: () => EL.active(), open: () => startMini("invaders"), test: MINI.invaders.test };
     R.setLarry(() => startMini("invaders")); // (DJ LARRY on the credits: BOOZE INVADERS is his favourite game, the author)
     window.__lastcall = { active: () => EL.active(), open: () => startMini("lastcall"), test: MINI.lastcall.test };
-    R.setPluto(() => toPluto("")); // (Pluto, the O in the title's banner with the Pluto background)
+    if (window === window.top) R.setPluto(() => toPluto("")); // (Pluto, the O in the title's banner with the Pluto background)
     R.setMartini(() => startMini("lastcall")); // (the martini in the title's banner: LAST CALL, the author)
     // ?elroids / ?invaders: straight in (the author's shortcuts for trying them; Esc lands on the title)
     for (const name of Object.keys(MINI)) if (new URLSearchParams(location.search).has(name)) {
@@ -954,7 +972,7 @@
       volSlider.style.setProperty("--v", (muted ? 0 : volume) + "%");
       volSlider.title = "Volume " + (muted ? 0 : volume) + "%";
     }
-    const saveVolume = () => { if (CABINET) return; try { localStorage.setItem("booze-elroy-muted", muted ? "1" : "0"); localStorage.setItem("booze-elroy-volume", String(volume)); } catch { /* ignore */ } };
+    const saveVolume = () => { if (CABINET || PANEL) return; try { localStorage.setItem("booze-elroy-muted", muted ? "1" : "0"); localStorage.setItem("booze-elroy-volume", String(volume)); } catch { /* ignore */ } };
     function toggleMute() {
       if (muted || volume === 0) { muted = false; if (volume === 0) volume = 50; } else muted = true;
       saveVolume(); syncMute();
@@ -1051,7 +1069,7 @@
       syncLook();
     }
     window.addEventListener("keydown", (e) => {
-      if (CABINET || dialogOpen() || core.g.scene.name === "nameEntry" || e.code !== "KeyC" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (CABINET || PANEL || dialogOpen() || core.g.scene.name === "nameEntry" || e.code !== "KeyC" || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); cycleLook();
     });
     lookBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); }, true);

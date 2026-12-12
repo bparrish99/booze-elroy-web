@@ -7,6 +7,9 @@
 import * as THREE from "three";
 import { surfMat, hexGeo } from "./vortex.js";
 import { SEA, ISLE, ISLE_GLSL, isleH, makeExtras, keepClear } from "./beachboat.js";
+import { foamTexture, FOAM } from "./beachfoam.js";
+import { BREAK, seaGrid, makeSpray } from "./beachbreak.js";
+import { makeSeaWaves, SEAWAVES } from "./beachsea.js";
 import { makeCabana } from "./beachcabana.js";
 import { makeMuseumBuilt } from "./beachmuseumbuilt.js";
 export { SEA };
@@ -40,11 +43,16 @@ export const sandH = (x, z) => Math.max(sandH0(x, z), isleH(x, z)); // (the isla
 // the cove (the owner, 2026-12-10): a notch in the left headland's inner face, its own little beach, a waterfall into a pool; the waves die down in it
 export const COVE = { x: 99, z: 47 }, POOL = { x: 103, z: 45 };
 const coveK = (x, z) => sm(26, 12, Math.hypot(x - COVE.x, z - COVE.z));
-const jit = (x) => 0.06 * Math.sin(x * 0.021) + 0.04 * Math.sin(x * 0.057 + 1.3);
-export const runup = (x, t) => { const q = (((t / PERIOD + jit(x) + 0.05) % 1) + 1) % 1; return 0.3 * sm(0.02, 0.2, q) * (1 - sm(0.2, 0.95, q)) * (1 - sm(85, 100, x)); }; // (none in the cove)
+// the waves (the owner, 2026-12-12: "less regular"): counted, wave k's crest where swell() = k. The gaps between them stretch and shrink, their lines bend and lean a
+// little differently each time, and each has its own strength (power: they come in sets, bigger and smaller), the big ones breaking further out (brk). All smooth in
+// time and place, so nothing jumps; every one of these has its GLSL twin in COMMON: change both.
+const swell = (x, v, t) => { const s = t + v * PERIOD / WAVE; return s / PERIOD + 0.13 * Math.sin(s * 0.19 + 1) + 0.07 * Math.sin(s * 0.33 + 4) + 0.06 * Math.sin(x * 0.021 + s * 0.05) + 0.04 * Math.sin(x * 0.057 + 1.3 - s * 0.07); };
+const power = (k, x) => (0.78 + 0.2 * Math.sin(k * 0.83 + 1) + 0.16 * Math.sin(k * 2.17 + 0.5)) * (0.9 + 0.1 * Math.sin(x * 0.045 + k * 2.1)), brk = (k, x, pw) => 8 * (pw - 0.75) + 1.9 * Math.sin(x * 0.05 + k * 1.9) + 0.9 * Math.sin(x * 0.13 + k * 3.1); // (and not all along its line at once: it peels)
+const reach = (k, x) => 0.26 * power(k, x) * (1 + 0.16 * Math.sin(x * 0.31 + k * 1.7) + 0.1 * Math.sin(x * 0.83 + k * 4.1) + 0.04 * Math.sin(x * 2.3 + k * 2.9)); // (how high up the sand wave k runs: in tongues, never a straight line)
+export const runup = (x, t) => { const f = swell(x, 0, t) + 0.05, k = Math.floor(f), q = f - k; const up = Math.max(0, 1 - q / 0.42); return reach(k, x) * (1 - up * up) * (1 - sm(0.42, 1, q)) * (1 - sm(85, 100, x)); }; // (none in the cove; up at the wave's own speed, slowing to a stop, then sliding back slower: in a second and a half it "lurched", the owner, 2026-12-12)
 // the water's height (as waterH in COMMON below; the boat rides it)
-export function waterH(x, z, t) { const v = z - shoreZ(x); let A = (0.2 + 0.65 * sm(60, 17, v)) * sm(12.5, 16, v) + 0.3 * (1 - sm(12.5, 16, v)) * sm(1, 8, v); A *= (1 - sm(70, 95, v)) * (1 - sm(130, 180, Math.abs(x + 30))) * (1 - 0.85 * coveK(x, z));
-  const ph = (((t / PERIOD + v / WAVE + jit(x)) % 1) + 1) % 1, a = (1 - ph) / 0.05, b = ph / 0.24; return SEA + A * Math.max(Math.exp(-a * a), Math.exp(-b * b)) + runup(x, t) * (1 - sm(0, 14, v)); }
+export function waterH(x, z, t) { const v = z - shoreZ(x), f = swell(x, v, t), ph = f - Math.floor(f), k = Math.floor(f) + (ph > 0.7 ? 1 : 0), pw = power(k, x), u = v - brk(k, x, pw); let A = pw * ((0.2 + 0.85 * sm(50, 18, u)) * sm(12.5, 16, u) + 0.3 * (1 - sm(12.5, 16, u)) * sm(1, 8, v)); A *= (1 - sm(70, 95, v)) * (1 - sm(130, 180, Math.abs(x + 30))) * (1 - 0.85 * coveK(x, z));
+  const a = (1 - ph) / (0.05 + 0.08 * sm(17, 34, u)), b = ph / 0.24; return SEA + A * Math.max(Math.exp(-a * a), Math.exp(-b * b)) + runup(x, t) * (1 - sm(0, 14, v)); }
 // ---- GLSL shared by the sky, the sea, the sand and the glass: the same shore, waves and sky as above
 const COMMON = /* glsl */ `
 uniform vec3 uSun; uniform float uT; uniform vec3 uZen, uMidA, uMidS, uHorA, uHorS, uGlow, uHalo, uDisc, uCldA, uCldS, uCldD, uMoon; uniform float uMoonK; uniform vec4 uLamps[8];
@@ -52,15 +60,18 @@ float hh(vec2 p) { uvec2 q = uvec2(ivec2(floor(p)) + 65536); uint h = (q.x * 159
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }
 float shoreZ(float x) { return 34. + 5. * sin(x * .025 + 1.) + 2.5 * sin(x * .061 + 2.); }
-float jit(float x) { return .06 * sin(x * .021) + .04 * sin(x * .057 + 1.3); }
+float swell(float x, float v) { float s = uT + v * ${(PERIOD / WAVE).toFixed(6)}; return s / ${PERIOD.toFixed(1)} + .13 * sin(s * .19 + 1.) + .07 * sin(s * .33 + 4.) + .06 * sin(x * .021 + s * .05) + .04 * sin(x * .057 + 1.3 - s * .07); }
+float power(float k, float x) { return (.78 + .2 * sin(k * .83 + 1.) + .16 * sin(k * 2.17 + .5)) * (.9 + .1 * sin(x * .045 + k * 2.1)); }
 ${ISLE_GLSL}
 float sandH(vec2 p) { float v = p.y - shoreZ(p.x); float h = ${SEA.toFixed(2)} - .035 * v - .03 * max(v - 20., 0.); h = max(h, -15.); h += .18 * sin(p.x * .13 + p.y * .07) * sin(p.y * .11 - p.x * .05) * clamp((-v - 6.) / 14., 0., 1.); h = mix(h, min(h, ${SEA.toFixed(2)} - 2.2), smoothstep(12., 3., length(p - vec2(${POOL.x.toFixed(1)}, ${POOL.z.toFixed(1)})))); return max(h, isleH(p)); }
 float coveK(vec2 p) { return smoothstep(26., 12., length(p - vec2(${COVE.x.toFixed(1)}, ${COVE.z.toFixed(1)}))); }
-float runup(float x) { float q = fract(uT / ${PERIOD.toFixed(1)} + jit(x) + .05); return .3 * smoothstep(.02, .2, q) * (1. - smoothstep(.2, .95, q)) * (1. - smoothstep(85., 100., x)); }
-float swellP(vec2 p) { return fract(uT / ${PERIOD.toFixed(1)} + (p.y - shoreZ(p.x)) / ${WAVE.toFixed(1)} + jit(p.x)); }
-float crest(float ph) { float a = (1. - ph) / .05, b = ph / .24; return max(exp(-a * a), exp(-b * b)); } // (a steep face toward the shore, a long back)
-float waterH(vec2 p) { float v = p.y - shoreZ(p.x), A = mix(.2, .85, smoothstep(60., 17., v)) * smoothstep(12.5, 16., v) + .3 * (1. - smoothstep(12.5, 16., v)) * smoothstep(1., 8., v); /* (building as it nears the shore, breaking ~15 m out, then a lower bore of whitewater) */
-  A *= (1. - smoothstep(70., 95., v)) * (1. - smoothstep(130., 180., abs(p.x + 30.))) * (1. - .85 * coveK(p)); return ${SEA.toFixed(2)} + A * crest(swellP(p)) + runup(p.x) * (1. - smoothstep(0., 14., v)); }
+float brk(float k, float x, float pw) { return 8. * (pw - .75) + 1.9 * sin(x * .05 + k * 1.9) + .9 * sin(x * .13 + k * 3.1); }
+float reach(float k, float x) { return .26 * power(k, x) * (1. + .16 * sin(x * .31 + k * 1.7) + .1 * sin(x * .83 + k * 4.1) + .04 * sin(x * 2.3 + k * 2.9)); }
+float runup(float x) { float f = swell(x, 0.) + .05, k = floor(f), q = f - k; float up = max(0., 1. - q / .42); return reach(k, x) * (1. - up * up) * (1. - smoothstep(.42, 1., q)) * (1. - smoothstep(85., 100., x)); }
+vec3 swellP(vec2 p) { float f = swell(p.x, p.y - shoreZ(p.x)), k = floor(f), ph = f - k, k2 = k + step(.7, ph), pw = power(k2, p.x); return vec3(ph, pw, brk(k2, p.x, pw)); } // (where in its wave, that wave's strength, and how much further out than usual it breaks here: the next one's once on its face; between them the water is flat)
+float crest(float ph, float u) { float a = (1. - ph) / (.05 + .08 * smoothstep(17., 34., u)), b = ph / .24; return max(exp(-a * a), exp(-b * b)); } // (a face toward the shore that steepens as it comes in, a long back)
+float waterH(vec2 p) { float v = p.y - shoreZ(p.x); vec3 sw = swellP(p); float u = v - sw.z, A = sw.y * (mix(.2, 1.05, smoothstep(50., 18., u)) * smoothstep(12.5, 16., u) + .3 * (1. - smoothstep(12.5, 16., u)) * smoothstep(1., 8., v)); /* (building as it nears the shore, breaking ~15 m out, then a lower bore of whitewater) */
+  A *= (1. - smoothstep(70., 95., v)) * (1. - smoothstep(130., 180., abs(p.x + 30.))) * (1. - .85 * coveK(p)); return ${SEA.toFixed(2)} + A * crest(sw.x, u) + runup(p.x) * (1. - smoothstep(0., 14., v)); }
 vec3 sunGlow(vec3 d) { float sa = max(dot(d, uSun), 0.); return uGlow * pow(sa, 14.) * .35 + uHalo * pow(sa, 400.) * .9; }
 vec3 skyGrad(vec3 d) { float h = max(d.y, 0.); vec2 dh = normalize(d.xz + 1e-5), sh = normalize(uSun.xz); float az = clamp(dot(dh, sh) * .5 + .5, 0., 1.); /* (clamped: a hair below 0 opposite the sun, pow() made NaN: a dotted line across the wet sand) */
   vec3 zen = uZen, mid = mix(uMidA, uMidS, az * az), hor = mix(uHorA, uHorS, pow(az, 3.)); /* (the colours by the time of day: beach.js KEYS) */
@@ -155,9 +166,9 @@ export async function makeBeach(renderer) {
   // ---- the sand: a height field, shaded here (dry, wet where the waves reach, a sheen of sky on it), the panel's long shadow on it
   const panel = { x: -9, z: 32.4 }; /* (3.3 times as big and twice as far from the cabana, to nearly fill the view from its daybed without being right in front of you, down where the biggest waves wash round its foot: the owner, 2026-12-11; it was at -9.6, 23.6) */ panel.y = sandH(panel.x, panel.z) - 0.25; { const L = 0.13; /* (square to the cabana since 2026-12-11; before, -0.15:) */ /* (-0.3 as it was by the cabana's old place; the sun still well off the glass's left) (0.75 put the low sun behind the glass: "too much sun glare behind it", the owner; now right of straight out, the sun well off to the left, and straight out from the cabana) */ panel.nx = -Math.sin(L); panel.nz = -Math.cos(L); panel.yaw = Math.atan2(panel.nx, panel.nz); } // (the owner, 2026-12-10: down toward the water in view of the cabana, turned so that playing it you look out to sea with the cove and the palms on the left: L, how far left of straight out)
   const PS = 5, PB = { w: 2.8 * PS, h: 0.93, d: 1.6 }, GL = { w: 2.36 * PS, h: 3.17 * PS, y0: 0.63 }, GAME = { h: 2.62 * PS }; GAME.w = GAME.h * 224 / 288; GAME.y = 1.2 + GAME.h / 2; /* (the plinth no taller than it was: doubled, it was a black slab) */ /* (PS: half again as big, the owner, 2026-12-10) */ /* (the game's bottom row 12 cm clear of the plinth's top: it sat in it, the lives and fruit buried; the owner) */
-  U.uMoonC = { value: new THREE.Vector3() }; const SU = { uPanel: { value: new THREE.Vector3(panel.x, panel.y, panel.z) }, uPN: { value: new THREE.Vector2(panel.nx, panel.nz) } };
+  U.uMoonC = { value: new THREE.Vector3() }; U.uFoamT = { value: foamTexture(renderer) }; const seaWaves = makeSeaWaves(renderer); U.uSeaT = { value: seaWaves.texture }; const SU = { uPanel: { value: new THREE.Vector3(panel.x, panel.y, panel.z) }, uPN: { value: new THREE.Vector2(panel.nx, panel.nz) } };
   const sandM = new THREE.ShaderMaterial({ uniforms: { ...U, ...SU }, vertexShader: "varying vec3 vL, vW, vN; void main() { vL = position; vN = normal; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: COMMON + `uniform vec3 uPanel, uSunC, uMoonC, uAmb, uAmbUp; uniform vec2 uPN; varying vec3 vL, vW, vN;
+    fragmentShader: COMMON + FOAM + `uniform vec3 uFoam, uPanel, uSunC, uMoonC, uAmb, uAmbUp; uniform vec2 uPN; varying vec3 vL, vW, vN;
       float boxHit(vec3 ro, vec3 rd, vec3 lo, vec3 hi) { vec3 a = (lo - ro) / rd, b = (hi - ro) / rd, mn = min(a, b), mx = max(a, b); float t0 = max(max(mn.x, mn.y), mn.z), t1 = min(min(mx.x, mx.y), mx.z); return t1 > max(t0, 0.) ? 1. : 0.; }
       float shade(vec3 p) { vec3 Z = vec3(uPN.x, 0., uPN.y), X = vec3(Z.z, 0., -Z.x); vec3 q = p - uPanel, ro = vec3(dot(q, X), q.y, dot(q, Z)), rd = vec3(dot(uSun, X), uSun.y, dot(uSun, Z));
         float s = boxHit(ro, rd, vec3(-${(PB.w / 2).toFixed(3)}, -1., -${(PB.d / 2).toFixed(3)}), vec3(${(PB.w / 2).toFixed(3)}, ${PB.h.toFixed(3)}, ${(PB.d / 2).toFixed(3)})) * .8;
@@ -165,35 +176,46 @@ export async function makeBeach(renderer) {
       void main() { vec2 p = vL.xz; float v = p.y - shoreZ(p.x); vec3 n = normalize(vN);
         float rip = sin(p.x * 5.1 + sin(p.y * .9) * 2.3 + p.y * 1.7), dry = smoothstep(-6., -11., v); n = normalize(n + vec3(.022 * rip, 0., .016 * rip) * dry * (1. - smoothstep(10., 40., length(vW - cameraPosition))));
         float wet = smoothstep(-11., -6.5, v), film = smoothstep(-9.5, -1., v) * (.4 + .6 * smoothstep(0., .3, runup(p.x)));
-        vec3 alb = mix(vec3(.74, .58, .42), vec3(.36, .27, .2), wet) * (.92 + .16 * vn(p * 3.1)); float sh = shade(vL) * cliffSh(vL);
+        float wd = v > -12. && v < 110. ? waterH(p) - vL.y : v < 0. ? -9. : 9., gloss = exp(-max(-wd, 0.) / .09); film = max(film, gloss); /* (just above the water: still streaming wet, dark, a mirror for the sky) */
+        vec3 alb = mix(vec3(.74, .58, .42), vec3(.36, .27, .2), wet) * (1. - .22 * gloss) * (.92 + .16 * vn(p * 3.1)); float sh = shade(vL) * cliffSh(vL);
         vec3 c = alb * (uSunC * max(dot(n, uSun), 0.) * sh + uMoonC * max(dot(n, uMoon), 0.) + uAmb + uAmbUp * max(n.y, 0.));
-        vec3 V = normalize(cameraPosition - vW), r = reflect(-V, normalize(mix(n, vec3(0., 1., 0.), .7))); float F = .02 + .98 * pow(1. - max(dot(V, vec3(0, 1, 0)), 0.), 5.);
-        c += sky(normalize(vec3(r.x, max(r.y, .002), r.z))) * F * film * .9 * (sh * .7 + .3); c += alb * lampPool(vW, n) + lampRefl(normalize(vec3(r.x, max(r.y, .002), r.z)), vW, 4.) * F * film * .5; /* (wet sand: rougher than the water, a soft smear, not a sharp blob) */
+        vec3 V = normalize(cameraPosition - vW), r = reflect(-V, normalize(mix(n, vec3(0., 1., 0.), .7 + .25 * gloss))); float F = .02 + .98 * pow(1. - max(dot(V, vec3(0, 1, 0)), 0.), 5.);
+        if (wd < .03) /* (no sky in what's under the water: it cost 9 frames a second, unseen) */ c += sky(normalize(vec3(r.x, max(r.y, .002), r.z))) * F * film * .9 * (sh * .7 + .3); if (wd < 3.) c += alb * lampPool(vW, n); if (wd < .03) c += lampRefl(normalize(vec3(r.x, max(r.y, .002), r.z)), vW, 4.) * F * film * .5;
+        // under the water: its blue-green laid over the bottom with depth, the sunlight's net moving on it; and what a wave leaves as it slides back: a few strands of foam, fading
+        if (v > -12. && v < 110.) { float up = -wd; if (wd > 0.) { c *= exp(-vec3(1.15, .26, .2) * min(wd * 1.7, 12.)); c += alb * uSunC * max(uSun.y, 0.) * sh * web(p) * 1.5 * smoothstep(.02, .3, wd) * exp(-wd * .8); }
+          else { float f = swell(p.x, 0.) + .05, k = floor(f), q = f - k, peak = reach(k, p.x), left = smoothstep(.4, .5, q) * (1. - smoothstep(.75, .98, q)) * smoothstep(0., .03, peak - vL.y + ${SEA.toFixed(2)}) * (1. - smoothstep(.0, .16, up)); if (left > 0.) { vec3 dp = drop(p, v, peak); vec2 fh = foamAt(dp.xy, dp.z); c = mix(c, uFoam * .85, cut(fh.x, .3 * left, .3) * .7 * (.5 + .5 * fh.y)); } } } /* (wet sand: rougher than the water, a soft smear, not a sharp blob) */
         gl_FragColor = vec4(haze(c, vW, cameraPosition), 1.); }` });
   { const X0 = -205, X1 = 145, Z0 = -14, Z1 = 112, D = 0.8, NX = Math.round((X1 - X0) / D) + 1, NZ = Math.round((Z1 - Z0) / D) + 1, pos = new Float32Array(NX * NZ * 3), idx = [];
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X0 + i * D, z = Z0 + j * D, k = (j * NX + i) * 3; pos[k] = x; pos[k + 1] = sandH(x, z); pos[k + 2] = z; }
     for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i; idx.push(a, a + NX, a + 1, a + 1, a + NX, a + NX + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); root.add(new THREE.Mesh(g, sandM)); }
   // ---- the sea: near the beach a fine grid that rises and falls with the swell and runs up the sand; beyond it flat to the horizon (the same shader)
-  const seaM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, vertexShader: COMMON + "uniform float uMove; varying vec3 vL, vW; void main() { vec3 p = position; if (uMove > .5) p.y = waterH(p.xz); vL = p; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: COMMON + `uniform float uMove; uniform vec3 uGlit, uWater, uFoam; varying vec3 vL, vW;
-      vec2 wv(vec2 p, vec2 d, float L, float A, float sp) { float k = 6.2832 / L, ph = dot(d, p) * k + uT * sp * k; float fw = fwidth(dot(d, p)) / L; return d * (A * k * cos(ph)) * (1. - smoothstep(.15, .6, fw)); }
-      void main() { vec2 p = vL.xz; float v = p.y - shoreZ(p.x); vec3 V = normalize(cameraPosition - vW); float dist = length(vW - cameraPosition);
-        vec2 g = wv(p, vec2(.1, -.995), 26., .05, 2.9) + wv(p, normalize(vec2(.5, -.85)), 7.3, .045, 1.5) + wv(p, normalize(vec2(-.6, -.8)), 4.1, .03, 1.1) + wv(p, normalize(vec2(.9, -.3)), 2.3, .016, .8) + wv(p, normalize(vec2(-.2, -.98)), 1.3, .01, .6) + wv(p, normalize(vec2(.7, .7)), .7, .005, .45);
-        float lost = smoothstep(30., 900., dist); if (uMove > .5) { float e = .25, h0 = waterH(p); g += vec2(waterH(p + vec2(e, 0.)) - h0, waterH(p + vec2(0., e)) - h0) / e; } vec3 n = normalize(vec3(-g.x, 1., -g.y)); /* (the swell's own slope, so each wave's face catches the sky) */
-        float depth = vL.y - sandH(p), F = .02 + .98 * pow(1. - max(dot(V, n), 0.), 5.); vec3 r = reflect(-V, n); r.y = abs(r.y) + .002;
+  const seaM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: true, vertexShader: COMMON + BREAK + "uniform float uMove; varying vec2 vP; varying vec3 vL, vW, vN; void main() { vec3 p = position; vP = p.xz; vN = vec3(0., 1., 0.); if (uMove > .5) { p = surf(vP); vN = normalize(cross(surf(vP + vec2(0., .1)) - p, surf(vP + vec2(.1, 0.)) - p)); } /* (the waves' own slopes, per point: per pixel cost 6 frames a second) */ if (uMove > .5) p.y += .02 * (1. - smoothstep(-1., 4., vP.y - shoreZ(p.x))); /* (a hair over the sand at its edge, which is cut per pixel below: cut by the two meshes it had corners) */ vL = p; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: COMMON + BREAK + FOAM + SEAWAVES + `uniform float uMove; uniform vec3 uGlit, uWater, uFoam, uSunC, uAmb; varying vec2 vP; varying vec3 vL, vW, vN;
+      void main() { vec2 p = vP; /* (where this bit of water would lie if its wave weren't leaning) */ float v = p.y - shoreZ(p.x); vec3 V = normalize(cameraPosition - vW); float dist = length(vW - cameraPosition);
+        float gu = gust(p), near = mix(1., mix(.45, 1., smoothstep(2., 20., v)), uMove); vec2 g = ripples(p, gu) * near; /* (beachsea.js; calmer in the shallows) */
+        float lost = smoothstep(30., 900., dist); vec3 big = normalize(vN); vec3 n = normalize(big + vec3(-g.x, 0., -g.y) * max(big.y, .35)); if (dot(n, V) < .02) n = normalize(n + V * (.02 - dot(n, V))); /* (the swell's own slope, so each wave's face catches the sky) */
+        float depth = (uMove > .5 && v < 4. ? waterH(p) + .012 * (vn(p * 2.3) * .7 + vn(p * 6.1) * .3 - .5) * smoothstep(3., -1., v) : vL.y) - sandH(v < 4. ? p : vL.xz), rough = .11 * gu * lost, F = .02 + .98 * pow(1. - max(dot(V, n), 0.), 5. * exp(-2.69 * rough)) / (1. + 22.7 * pow(rough, 1.5)); /* (far off the small waves are finer than a pixel: what they do to the shine, worked out instead) */ vec3 r = reflect(-V, n); r.y = abs(r.y) + .002;
         vec3 refl = sky(r); float sg = .015 + .06 * lost; refl += uGlit * exp(-(1. - max(dot(r, uSun), 0.)) / (sg * sg)) * (1.6 / (1. + 30. * sg)); refl += lampRefl(r, vW, 1.); float mg = sg * 1.6; refl += vec3(1.1, 1.2, 1.35) * uMoonK * smoothstep(0., .08, uMoon.y) * exp(-(1. - max(dot(r, uMoon), 0.)) / (mg * mg)) * (.5 / (1. + 30. * mg)); /* (the moon's path on the water) */
-        vec3 body = mix(vec3(.06, .13, .12), vec3(.008, .03, .045), smoothstep(.2, 4., depth)) * uWater;
-        vec3 c = mix(body, refl, F); float a = mix(.25, 1., smoothstep(0., 1.3, depth)); a = max(a, F);
-        // foam: where waves break (the whitewater behind each crest), and the lace at the edge of each run-up
-        float ph = swellP(p), fr = exp(-(1. - ph) * (1. - ph) / .0025), lipZ = smoothstep(23., 18., v) * smoothstep(13., 15.5, v), white = smoothstep(16.5, 12.5, v) * smoothstep(1., 4., v), crestF = (lipZ * smoothstep(.55, .95, fr) + white * (smoothstep(.7, 1., fr) + (1. - smoothstep(0., .3, ph)) * .9)) * uMove * (1. - coveK(p)), zone = 1.;
-        float lace = smoothstep(.42, .62, vn(p * 1.4 + vec2(0., uT * .6)) * .6 + vn(p * 4.3 - uT * .3) * .4);
-        float edge = (1. - smoothstep(.0, .09, depth)) * (1. - smoothstep(6., 14., v)) * uMove, wash = smoothstep(-.02, .2, runup(p.x)) * (1. - smoothstep(-2., 9., v)) * uMove;
+        vec3 body = mix(vec3(.05, .15, .14), vec3(.008, .03, .045), smoothstep(.2, 4., depth)) * uWater;
+        float run = runup(p.x); vec3 sw = swellP(p); float ph = sw.x, u = v - sw.z, strong = .35 + .65 * smoothstep(.35, .8, sw.y), calm = uMove * (1. - coveK(p));
+        // the foam: how much of it there is here (cov), then cut from the foam's picture, which moves with the water
+        float inner = smoothstep(17., 12.5, u), pq = pitchK(u, sw.y) * calm, top = ph > .5 ? exp(-pow((1. - ph) * 26. / .75, 2.)) : exp(-pow(ph * 26. / 1.3, 2.)), lip = top * (.4 * smoothstep(21., 18.5, u) + 1.1 * pq) * smoothstep(12.8, 15., u), face = (ph > .5 ? exp(-pow((1. - ph) * 26. / 2.4, 2.)) : 0.) * smoothstep(30., 19., u) * smoothstep(12.8, 15., u), front = inner * smoothstep(.5, 3., v) * smoothstep(.9, .965, ph); /* (the lip going over; the rolling front) */
+        float trail = inner * smoothstep(-1., 3., v) * exp(-ph * 2.6) * .95, out_ = smoothstep(26., 15., v) * .1; /* (what each leaves behind, thinning to strands; a few drifting further out) */
+        float de = v + run / .035, q = fract(swell(p.x, 0.) + .05), back = smoothstep(.36, .7, q), turn = smoothstep(0., .05, q) * (1. - smoothstep(.75, .98, q)), swash = (1. - smoothstep(0., 8., v)) * (.6 - .32 * back) * turn, rim = turn * exp(-max(de, 0.) / mix(.9, .45, back)) * mix(.9, .28, back) * (1. - smoothstep(5., 12., v)); /* (up the sand; its edge, thickest running up) */
         float lap = (1. - uMove) * (1. - smoothstep(.0, .14 + .1 * sin(uT * .8 + p.x * .05 + p.y * .07), depth)) * step(0., depth) * step(300., p.y); /* (the island's shore, lapping; it's in the flat far sea) */
-        float foam = clamp(crestF * zone * (.55 + .45 * lace) + edge * (.5 + .5 * lace) + wash * lace * .35 * smoothstep(0., .25, depth) + lap * (.45 + .55 * lace), 0., 1.);
-        c = mix(c, uFoam, foam * .9); a = max(a, foam * .9); if (depth < 0.) a = 0.;
+        float cov = max(max(max(lip, front) * strong, trail * strong), max(max(swash, rim), max(out_, face * .3))) * calm + lap * .6 + (1. - calm) * uMove * rim * .5, foam = 0.; vec2 fh = vec2(0.);
+        if (cov > .03) { vec3 dp = drop(p, v, run * uMove); fh = foamAt(dp.xy, dp.z); float far = smoothstep(12., 110., dist); foam = cut(fh.x, cov, mix(.3, .75, far)); }
+        float churn = inner * calm * strong * exp(-ph * 5.) * smoothstep(0., 4., v); /* (full of air just behind the breaker: pale and cloudy, clearing) */
+        body = mix(body, uFoam * vec3(.42, .56, .54), churn * .7); float s = 1. - exp(-max(depth, 0.) * .6); s = max(s, churn * .75);
+        // light through the thin top of a standing wave: green, brightest looking toward the sun
+        float thin = max(face, top * smoothstep(30., 19., u) * smoothstep(12.8, 15., u)) * calm * clamp((vL.y - ${SEA.toFixed(2)} - .12) / .7, 0., 1.), toSun = pow(max(dot(normalize(-V.xz), normalize(uSun.xz + 1e-4)), 0.), 3.);
+        body += thin * (vec3(.04, .30, .24) * uWater * .42 + vec3(.10, .42, .24) * uSunC * (.12 + .5 * toSun)); s = max(s, thin * .92);
+        float a = 1. - (1. - F) * (1. - s); vec3 c = (refl * F + body * s * (1. - F)) / max(a, 1e-3);
+        vec3 fn = normalize(big + vec3(dFdx(fh.x), 0., dFdy(fh.x)) * .4); vec3 fc = uFoam * (.36 + .36 * smoothstep(.25, 1., fh.x) + .2 * fh.y) * mix(1., .42 + .3 * max(fn.y, 0.) + .42 * max(dot(fn, uSun), 0.), calm * smoothstep(.995, .85, big.y)); /* (shaded where it stands up: lumps, the dark under the lip) */ float fa = foam * (.6 + .4 * smoothstep(.3, .9, cov)) * mix(.65 + .35 * fh.y, 1., max(smoothstep(.5, .9, cov), smoothstep(8., 30., dist))); c = mix(c * a, fc, fa); a = a + fa * (1. - a); c /= max(a, 1e-3); /* (foam laid over clear water) */
+        a *= smoothstep(0., .012, depth); if (depth < 0.) a = 0.;
         gl_FragColor = vec4(haze(c, vW, cameraPosition), a); }` });
-  const nearSea = new THREE.Mesh(new THREE.PlaneGeometry(380, 150, 760, 300).rotateX(-PI / 2).translate(-30, 0, 70), seaM.clone()); nearSea.material.uniforms = { ...U, uMove: { value: 1 } }; nearSea.renderOrder = 2; root.add(nearSea);
+  const nearSea = new THREE.Mesh(seaGrid(shoreZ), seaM.clone()); nearSea.material.uniforms = { ...U, uMove: { value: 1 } }; nearSea.renderOrder = 2; root.add(nearSea); const spray = makeSpray(root, U, { swell, power, brk, shoreZ, waterH, calm: (x, z) => 1 - coveK(x, z) }, SEA);
   { const sh = new THREE.Shape([[-12000, -12000], [12000, -12000], [12000, 12000], [-12000, 12000]].map(([x, y]) => new THREE.Vector2(x, y))); sh.holes.push(new THREE.Path([[-219, -5], [-219, -145], [159, -145], [159, -5]].map(([x, y]) => new THREE.Vector2(x, y)))); // (the near sea's rectangle, in the shape's y = -z)
     const g = new THREE.ShapeGeometry(sh).rotateX(-PI / 2).translate(0, SEA, 0), m = new THREE.Mesh(g, seaM.clone()); m.material.uniforms = { ...U, uMove: { value: 0 } }; m.renderOrder = 1; root.add(m); }
   // ---- the rock: faceted, lit by the sun (the cliff and its two headlands; no sea stacks: the owner, the Witness picture was only for the panel)
@@ -284,13 +306,13 @@ export async function makeBeach(renderer) {
     const slot = new THREE.Mesh(new THREE.BoxGeometry(GL.w + 0.04, 0.02, 0.1), new THREE.MeshBasicMaterial({ color: 0x050506 })); slot.position.y = PB.h + 0.065; pg.add(slot);
     const edgeM = new THREE.MeshStandardMaterial({ color: 0x9fd6e0, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.55, envMapIntensity: 2 }), T = 0.045;
     for (const [w, h, x, y] of [[GL.w, T, 0, GL.y0 + GL.h - T / 2], [T, GL.h - T, -GL.w / 2 + T / 2, GL.y0 + (GL.h - T) / 2], [T, GL.h - T, GL.w / 2 - T / 2, GL.y0 + (GL.h - T) / 2]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, h, T), edgeM); e.position.set(x, y, 0); e.renderOrder = 5; pg.add(e); } }
-  const glassM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, uArt: { value: null }, uOn: { value: 0 }, uGame: { value: new THREE.Vector4(GAME.w / GL.w, GAME.h / GL.h, (GAME.y - GL.y0) / GL.h, 0) } },
+  const glassM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, uArt: { value: null }, uOn: { value: 0 }, uSolid: { value: 0 }, uGame: { value: new THREE.Vector4(GAME.w / GL.w, GAME.h / GL.h, (GAME.y - GL.y0) / GL.h, 0) } },
     vertexShader: "varying vec2 vUv; varying vec3 vW, vN; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: COMMON + `uniform sampler2D uArt; uniform float uOn; uniform vec4 uGame; varying vec2 vUv; varying vec3 vW, vN;
+    fragmentShader: COMMON + `uniform sampler2D uArt; uniform float uOn, uSolid; uniform vec4 uGame; varying vec2 vUv; varying vec3 vW, vN;
       void main() { vec2 t = vec2((vUv.x - .5) / uGame.x + .5, (vUv.y - uGame.z) / uGame.y + .5); vec3 g = vec3(0.); float on = 0.;
         /* the game averaged over what this screen pixel covers, 5 x 5, each sample its own color and how solid it is (black is clear glass): smoothed first and made solid after, every line's edge went back to stair-steps (the owner, 2026-12-11) */
         vec2 px = t * vec2(224., 288.), dx = dFdx(px) * 1.3, dy = dFdy(px) * 1.3;
-        if (uOn > .5 && t.x > -.02 && t.x < 1.02 && t.y > -.02 && t.y < 1.02) { for (int a = 0; a < 5; a++) for (int b = 0; b < 5; b++) { vec2 q = px + (float(a) - 2.) * .2 * dx + (float(b) - 2.) * .2 * dy; if (q.x < 0. || q.y < 0. || q.x >= 224. || q.y >= 288.) continue; vec3 k = pow(texture2D(uArt, (floor(q) + .5) / vec2(224., 288.)).rgb, vec3(2.2)); float o = smoothstep(.015, .09, max(k.r, max(k.g, k.b))); g += k * o; on += o; } g /= max(on, 1e-4); on /= 25.; }
+        if (uOn > .5 && t.x > -.02 && t.x < 1.02 && t.y > -.02 && t.y < 1.02) { for (int a = 0; a < 5; a++) for (int b = 0; b < 5; b++) { vec2 q = px + (float(a) - 2.) * .2 * dx + (float(b) - 2.) * .2 * dy; if (q.x < 0. || q.y < 0. || q.x >= 224. || q.y >= 288.) continue; vec3 k = pow(texture2D(uArt, (floor(q) + .5) / vec2(224., 288.)).rgb, vec3(2.2)); float o = max(uSolid, smoothstep(.015, .09, max(k.r, max(k.g, k.b)))); g += k * o; on += o; } g /= max(on, 1e-4); on /= 25.; }
         vec3 V = normalize(cameraPosition - vW), n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); float F = .03 + .97 * pow(1. - abs(dot(V, n)), 5.);
         vec3 r = reflect(-V, n); vec3 refl = sky(normalize(vec3(r.x, abs(r.y) + .002, r.z)));
         float rim = max(smoothstep(.035, 0., min(vUv.x, 1. - vUv.x) * 2.36), smoothstep(.03, 0., (1. - vUv.y) * 2.95)); /* (the glass shows a little more toward its edges) */
@@ -326,11 +348,13 @@ export async function makeBeach(renderer) {
     boatSound: () => extras.sound(), fall: fallFx.at, waterDist(x, z) { /* how far from the surf (for its loudness): from the sand, to the water's edge; out at sea, past where the waves break (~18 m out), counted 2.4x, so they fade within ~50 m (out in the boat the surf was at full volume: the owner); the island only laps */ const sh = shoreZ(x), home = z < sh ? sh - z : 2.4 * Math.max(0, z - sh - 18), isle = 2.4 * Math.abs(Math.hypot(x - ISLE.x, z - ISLE.z) - ISLE.R) + 40; return Math.min(isle, home); }, glass: glassM, spawn: { x: 0, z: 2.6, yaw: PI / 2 }, sun: U.uSun.value, day, arrive: () => day.arrive(),
     backThrough: (x, z) => Math.abs(x) < RI - 0.5 && z < 0.4, // (walked back into the frame's mouth)
     atPanel(x, z, yaw, far = 26) { const [u, w] = toPanel(x, z); if (w < 0.3 || w > far || Math.abs(u) > 13) return false; /* (far: further from a seat, the cabana's daybed and loungers: the owner, 2026-12-10, "how perfect") */ return Math.cos(Math.atan2(panel.z - z, panel.x - x) - yaw) > 0.55; },
-    waves: (x) => ({ run: runup(x, T), phase: ((T / PERIOD + jit(x)) % 1 + 1) % 1, shore: shoreZ(x) }), get time() { return T; },
+    waves: (x) => ({ run: runup(x, T), shore: shoreZ(x), ...(() => { const k = Math.floor(swell(x, 22, T)), n = swell(x, 15 + brk(k, x, power(k, x)), T) >= k ? k : k - 1; return { broke: n, power: power(n, x) }; })() /* (the last wave to have broken, ~15 m out: its number and its strength) */ }), get time() { return T; },
+    warm() { seaWaves.frame(T); }, /* (main.js warmBeach) */
+    solid(bg) { glassM.uniforms.uSolid.value = bg && bg !== "none" ? 0.92 : 0; }, /* (a background picked in its Options: the picture on the glass, not the beach) */
     setGame(tx) { glassM.uniforms.uArt.value = tx; glassM.uniforms.uOn.value = tx ? 1 : 0; },
     frame(dt, camera) { T += dt; { const gust = 0.55 + 0.45 * Math.sin(T * 0.21) * Math.sin(T * 0.13 + 1.7); // the breeze off the sea (toward -z), gusts rolling along the beach
         for (const p of palms) { const g = gust * (0.8 + 0.2 * Math.sin(T * 0.5 - p.tree.position.x * 0.03)), w = g * (0.012 + 0.006 * Math.sin(T * 0.9 + p.ph)) + 0.004 * Math.sin(T * 1.7 + p.ph * 2);
           p.tree.rotation.x = -w; p.tree.rotation.z = 0.35 * w * Math.sin(T * 0.4 + p.ph); p.crown.rotation.x = -w * 2.5; p.crown.rotation.z = 0.02 * g * Math.sin(T * 0.8 + p.ph);
-          for (const f of p.fronds) f.tilt.rotation.z = f.base + f.amp * g * Math.sin(T * f.sp + f.ph) + 0.4 * f.amp * Math.sin(T * f.sp * 2.7 + f.ph * 3); } } U.uT.value = T; day.frame(dt); fallFx.frame(T); extras.frame(dt); cab.frame(dt, T); museum.frame(dt); vortex.material.uniforms.uT.value = T; skyBox.position.copy(camera.position); pglow.material.opacity = 0.3 + 0.06 * Math.sin(T * 2.3); } };
+          for (const f of p.fronds) f.tilt.rotation.z = f.base + f.amp * g * Math.sin(T * f.sp + f.ph) + 0.4 * f.amp * Math.sin(T * f.sp * 2.7 + f.ph * 3); } } U.uT.value = T; seaWaves.frame(T); spray.frame(T, Math.min(dt, 0.05), camera.position.x - OFF.x); day.frame(dt); fallFx.frame(T); extras.frame(dt); cab.frame(dt, T); museum.frame(dt); vortex.material.uniforms.uT.value = T; skyBox.position.copy(camera.position); pglow.material.opacity = 0.3 + 0.06 * Math.sin(T * 2.3); } };
   return api;
 }
