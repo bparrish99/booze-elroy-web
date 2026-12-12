@@ -1,6 +1,6 @@
 // The pictures on THE MAZE's signs (mazetexts.js `pic`; mazehall.js frames them beside the words): the game's own sprites and font, pixel for pixel, set out on
 // little screens (w x h game pixels), and a pizza. The owner, 2026-12-12: "appropriate images ... where it's obvious they would belong".
-const PI = Math.PI, BLUE = "#2121ff", DOT = "#ffb8ae", PINK = "#ffb8de", RED = "#ff0000", YEL = "#ffff00";
+const PI = Math.PI, BLUE = "#2121ff", DOT = "#ffb8ae", PINK = "#ffb8de", PLUS = "#47b8ae", RED = "#ff0000", YEL = "#ffff00";
 // the sheet's numbers: Pac-Man and the ghosts by the way they face
 const PAC = { right: 1, down: 3, left: 5, up: 7 }, G = (base) => ({ right: base, down: base + 2, left: base + 4, up: base + 6 }), BLINKY = G(9), PINKY = G(17), INKY = G(25), CLYDE = G(33), SCARED = 65, PALE = 67;
 export function makePics(sprites, font) {
@@ -26,6 +26,7 @@ export function makePics(sprites, font) {
     coffee: { w: 72, h: 90, cap: "The first of the cartoons", draw: ({ s, b }) => { b.fillStyle = YEL; for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const u = x - 15.5, v = y - 15.5; if (u * u + v * v < 250 && !(u > -8 && Math.abs(v) < (u + 8) * 0.62)) b.fillRect(x + 3, y + 29, 1, 1); } s(SCARED, 48, 45); } },
     longhall: { w: 78, h: 96, cap: "Nowhere left to go", draw: ({ s, R, dot }) => { R(BLUE, 0, 36, 78, 1); R(BLUE, 0, 58, 78, 1); for (const x of [25, 49]) dot(x, 46); s(BLINKY.right, 2, 39); s(PAC.right, 31, 39); s(PINKY.left, 60, 39); } },
     elroy: one(99, "Booze Elroy, off duty"),
+    plus: { w: 66, h: 82, cap: "New prizes, and ghosts gone to seed", draw: ({ s, wall }) => { wall(0, 0, 66, 82, PLUS); wall(3, 3, 60, 76, PLUS); [93, 94, 95, 96, 97, 98].forEach((n, i) => s(n, 6 + i % 3 * 19, 8 + Math.floor(i / 3) * 20)); wall(8, 48, 50, 4, PLUS); s(PAC.right, 6, 57); s(101, 25, 57); s(103, 44, 57); } },
     perfect: { w: 84, h: 104, cap: "The perfect score", draw: ({ s, type }) => { type("HIGH SCORE", 2, 24); type("3333360", 14, 36); [85, 86, 87, 88].forEach((n, i) => s(n, 6 + i * 19, 62)); } },
     manhattan: { w: 68, h: 84, cap: "Lower Manhattan, 2004", draw: ({ s, R, wall, dot }) => { R("#17181c", 0, 0, 68, 84); for (let j = -1; j < 4; j++) for (let i = -1; i < 3; i++) { const x = 4 + i * 32 - 12, y = 2 + j * 28 - 10; R("#2b2d34", x, y, 20, 16); wall(x, y, 20, 16, "#5a5e6b"); R("#3a3d46", x + 3, y + 3, 6, 4); R("#3a3d46", x + 11, y + 3, 6, 10); R("#3a3d46", x + 3, y + 9, 6, 4); } for (let x = 21; x < 68; x += 8) dot(x, 41); s(PAC.right, 8, 34); s(PINKY.right, -10, 34); s(INKY.up, 42, 60); s(CLYDE.down, 42, 4); } },
     art: { w: 44, h: 54, cap: "Toru Iwatani, Pac-Man, 1980", draw: ({ s, R }) => { R("#e9e6df", 0, 0, 44, 54); R("#8f8a80", 6, 9, 34, 38); R("#6b4a1c", 5, 7, 34, 38); R("#c9983f", 6, 8, 32, 36); R("#8a6324", 8, 10, 28, 32); R("#000", 9, 11, 26, 30); s(PAC.right, 14, 18); } },
