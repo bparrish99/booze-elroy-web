@@ -126,7 +126,7 @@ export function build() {
   crate(8.35, 0, W - 0.4, 0.7, 0.6, 0.7, [0.18, 0.2, 0.13], 0.05); crate(8.4, 0.6, W - 0.42, 0.6, 0.5, 0.6, [0.2, 0.17, 0.08], -0.1); crate(9.05, 0, W - 0.33, 0.5, 0.45, 0.55, [0.1, 0.12, 0.16], 0.12);
   { const x = 10.0; crate(x, 0, W - 0.36, 0.7, 1.75, 0.66, [0.45, 0.45, 0.42]); add(box(0.03, 0.5, 0.03, 0.006), "metal", { at: [x - 0.25, 1.2, W - 0.71], tint: [0.6, 0.6, 0.6] }); }
   // on the floor: cables, papers, a fallen chair, a crate in the way
-  chair(2.3, -0.4, -PI / 2 + 0.3); chair(8.6, -0.6, -PI / 2 - 0.4); chair(4.2, 0.58, PI / 2 + 0.6); // (pushed in at their desks: the aisle stays clear to the hatch) crate(11.0, 0, W - 0.42, 0.62, 0.5, 0.62, [0.22, 0.2, 0.1], 0.3);
+  chair(2.3, -0.4, -PI / 2 + 0.3); chair(8.6, -0.6, -PI / 2 - 0.4); chair(4.2, 0.58, PI / 2 + 0.6); // (pushed in at their desks: the aisle stays clear to the hatch)
   for (const pts of [[[0.4, 0.015, -W + 0.1], [1.4, 0.015, -0.4], [3.6, 0.015, 0.05], [5.9, 0.015, 0.7], [6.2, 0.015, W - 0.1]], [[3.5, 0.015, W - 0.1], [4.6, 0.015, 0.2], [7.4, 0.015, -0.2], [9.8, 0.015, -0.6], [10.8, 0.015, -W + 0.1]]]) add(tube(pts, 0.012, 80, false, 6), "paint", { tint: [0.03, 0.03, 0.03] });
   for (const [x, z] of [[1.9, 0.2], [3.1, -0.1], [5.0, 0.25], [7.9, 0.1], [9.9, -0.2], [10.6, 0.3]]) paper(x, 0.003, z, 1 + Math.floor(r() * 2));
   void ball; return { ...K, lift, screens, board, screen: K.grottoScreen, cab: CAB, furn: FURN, start: [1.4, 0] };
