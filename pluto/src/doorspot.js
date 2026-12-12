@@ -1,10 +1,10 @@
 // Where the bar's door is (never tell the owner: no spoilers), and the recess dug for it. The worker does both before the walls are made.
-import { layout, ORG, VOX, VX, VY, VZ, MOUTH, Cave } from "./cave.js";
+import { layout, ORG, VOX, VX, VY, VZ, MOUTH, FLOOR, Cave } from "./cave.js";
 const HALF = 1.35, TALL = 2.8, DEEP = 2.4; // the recess: half its width, its height, how far back the door stands
 // a stretch of wall flat enough, level ground before it, nothing but ice behind it, in a room the caves' numbers pick. From the mouth: x, y (the floor), z: the door's foot; and the way it faces
 export function doorSpot(cave, seed) {
   const W = layout(seed), y0 = cave.y0, sd = (x, y, z) => cave.sd(x + MOUTH.x, y + y0, z + MOUTH.z); let s = (seed * 7919 + 13) % 2147483647; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < 5; i++) rnd();
-  let best = null; for (const [p, r] of W.rooms) { const luck = rnd() * 2.2; if (r > 9 || p[1] > -15 || Math.hypot(p[0] - W.start[0], p[2] - W.start[2]) < 14) continue;
+  let best = null; for (const [p, r] of W.rooms) { const luck = rnd() * 2.2; if (r > 9 || p[1] > FLOOR + 3 || Math.hypot(p[0] - W.start[0], p[2] - W.start[2]) < 14) continue;
     for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * Math.PI, c = Math.cos(a), q = Math.sin(a), D = []; let lo = 9e9, hi = 0;
       for (const u of [-1.35, -0.7, 0, 0.7, 1.35]) for (const h of [0.5, 1.4, 2.3, 2.9]) { let d = 0; while (d < 11 && sd(p[0] + c * d - q * u, p[1] + h, p[2] + q * d + c * u) < 0) d += 0.1; D.push(d); lo = Math.min(lo, d); hi = Math.max(hi, d); }
       if (lo < 2.6 || hi > 10) continue; const f = lo - 0.15, x = p[0] + c * f, z = p[2] + q * f; let room = 0; for (const b of [1.2, 2.2, 3.2]) if (b < f + 1) room = Math.max(room, 1.45 + sd(x - c * b, p[1] + 1.05, z - q * b)); // (the rover must fit before it)

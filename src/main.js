@@ -64,6 +64,7 @@
         audio.unlock(); replay.start(data, name, back, rid);
       },
       arenaCreated: () => earned(["planner"]),
+      toPluto: (place) => toPluto(place), // (the "ghostpen" menu)
       arenaWon: () => earned(["dinner"]),
       arenaPlaced: (p) => ACC.arenaPlaced(p.arena, p.rank, p.score),
       placed: (p) => {
@@ -192,9 +193,11 @@
       delete: { scenes: ["arena"], run() { openReset("arena"); } }, // admin: delete the arena on screen (asks for the password)
       xyzzy: { scenes: [...CHEAT_SCENES, "arena"], run() { toggleFps(); } }, // test mode: frame rate, tiles, ghost targets and paths; Pro Mode always
       ogelroy: { scenes: [...CHEAT_SCENES, "arena"], run() { setOg(!ogOn); toast(ogOn ? "OG ELROY on\nthe original game" : "OG ELROY off"); } },
-      // Pluto straight into its bar (the author, 2026-12-10: friends testing it shouldn't have to find the sun and drive the ice caves every time): the sun's ticket in, and a note for Pluto
-      ghostpen: { scenes: CHEAT_SCENES, run() { if (window !== window.top) return; try { sessionStorage.setItem("booze-elroy-ticket", "1"); sessionStorage.setItem("booze-elroy-inbar", "1"); } catch { /* ignore */ } location.href = "/pluto/"; } },
+      // where to start on Pluto: a menu of places (the author, 2026-12-11; it went straight into the bar before), for friends testing it
+      ghostpen: { scenes: CHEAT_SCENES, run() { if (window === window.top) core.setScene("pluto"); } },
     };
+    // off to booze-elroy.com/pluto: a ticket in (without it, pluto/index.html sends you back here), and where to start (pluto/src/main.js PLACES)
+    function toPluto(place) { if (window !== window.top || !/^https?:$/.test(location.protocol)) return; try { sessionStorage.setItem("booze-elroy-ticket", "1"); if (place) sessionStorage.setItem("booze-elroy-place", place); else sessionStorage.removeItem("booze-elroy-place"); } catch { /* ignore */ } location.href = "/pluto/"; }
     function setOg(on) { ogOn = !!on; core.g.ogOn = ogOn; try { localStorage.setItem("booze-elroy-og", ogOn ? "1" : "0"); } catch { /* ignore */ } }
     // the frame-rate readout: off by default, remembered; counted in the frame loop, shown twice a second
     // test mode's training readout (the author, 2026-11-16; a new player wanted to learn the ghosts): the scatter / chase
@@ -377,7 +380,7 @@
     window.__core = core;
     window.__acc = ACC; // tests: log in / out without the dialog
 
-    const [spr16, spr8, text8, banner] = await Promise.all(["spr16", "spr8", "text8", "banner"].map((n) => loadImg(A.images[n])));
+    const [spr16, spr8, text8, banner, bannerPluto] = await Promise.all(["spr16", "spr8", "text8", "banner", "banner_pluto"].map((n) => loadImg(A.images[n])));
     const backgrounds = {};
     // the background pictures, a little brighter (the author, 2026-11-22: dark by design, but at the 25% they were baked at it
     // was hard to see what they were): drawn once more on top as light, so BG_BOOST times as bright; the plain colours stay
@@ -390,42 +393,15 @@
       return c;
     }
     await Promise.all(Object.keys(A.backgrounds).map(async (n) => { backgrounds[n] = brighter(n, await loadImg(A.backgrounds[n])); }));
-    // photo scenes (the author, 2026-12-05): photos with the game set into them (assets/photos/*.jpg; SCENES below). In the plain
-    // look the photo fills the window with the game in its place; in the other looks the picture round that place is the
-    // background, dark like the others
-    const photos = {};
-    await Promise.all(Object.keys(A.photos || {}).map(async (n) => { photos[n] = await loadImg(A.photos[n]); }));
-    // where the game goes in each photo (quad: its corners, in the photo's pixels) and how it's laid in
-    // grand: on the sunlit cliff face of the Grand Canyon's butte, its flattest stretch, flush with it (quad: the game's corners
-    //   on the wall, TL TR BR BL, its verticals upright, its top and bottom running with the rim's and the foot's lines; drawn in
-    //   perspective by the presenter, render.js pP warp, in one resampling), projected onto the rock like
-    //   (as if painted on the rock, the author, 2026-12-05: "fully followed the contour of the rock"; the face leans back, so its
-    //   cracks lean in the photo, ~0.13 px across for each px down, tops to the left: the game's sides slant with them, the same
-    //   place, size and top / bottom lines as before; a top narrower than the bottom was tried first and looked odd; it was
-    //   [480,585] [570,560] [570,686] [480,726], upright)
-    //   light ("screen": the rock shows through, lit by the game; a little brighter, muted and warmed toward the rock's tones so it
-    //   sits in the landscape: the author, after a brighter, saturated first try. Blinky, red light on red rock, is faint there)
+    // a scene the game is set into, in the plain look (and how it's laid in)
     const SCENES = {
-      grand: { quad: [[471, 586], [561, 562], [579, 685], [489, 726]], cover: true, paint: true }, // (projected like light until the paint: blend "screen", filter "brightness(1.35) saturate(0.8) sepia(0.25)")
-      // cyber (the author, 2026-12-05): no photo: a rainy neon city painted live (living.js cyber, stage), the game on the screen of
+      // cyber (the author, 2026-12-05): a rainy neon city painted live (living.js cyber, stage), the game on the screen of
       // a blimp drifting about its sky, in perspective, its place moving every frame (paintDiorama); "screen" over the black screen
       cyber: { living: true, blend: "screen", filter: "brightness(1.1) saturate(1.15)" },
-      // pluto (the author, 2026-12-06): on the dark butte's flat face, tiny on purpose ("for people who could basically play the game
-      // blindfolded"): the whole picture stays in view (min: the game's least height, device px; 200 elsewhere). mix: chalky, muted
-      // paint (render.js PAINT)
-      pluto: { quad: [[1334, 575], [1426, 571], [1428, 685], [1336, 688]], min: 90, cover: true, top: true, paint: true, mix: [0.2, 0.9, 0.25, 0.5, 0.4, 0.7] },
     };
-    for (const n in SCENES) {
-      const sc = SCENES[n], img = photos[n]; if (!img) continue;
-      { const xs = sc.quad.map((p) => p[0]), ys = sc.quad.map((p) => p[1]); sc.x = Math.min(...xs); sc.y = Math.min(...ys); sc.w = Math.max(...xs) - sc.x; sc.h = Math.max(...ys) - sc.y; } // (its box)
-      const c = document.createElement("canvas"); c.width = 224; c.height = 288;
-      const x = c.getContext("2d"), sh = Math.min(img.height, sc.h * 3), sw = sh * 224 / 288;
-      const sx = Math.max(0, Math.min(img.width - sw, sc.x + sc.w / 2 - sw / 2)), sy = Math.max(0, Math.min(img.height - sh, sc.y + sc.h / 2 - sh / 2));
-      x.drawImage(img, sx, sy, sw, sh, 0, 0, 224, 288); x.fillStyle = "rgba(0,0,0,0.6)"; x.fillRect(0, 0, 224, 288); backgrounds[n] = c;
-    }
     await audio.ready;
 
-    const R = BoozeRender.createRenderer(core, { sprites: { spr16, spr8, text8 }, banner, backgrounds, video: videoEl });
+    const R = BoozeRender.createRenderer(core, { sprites: { spr16, spr8, text8 }, banner, bannerPluto, backgrounds, video: videoEl });
     R.setDebug(fpsOn); // test mode: ghost targets and paths
     R.setReplay(() => replay.info()); // (replays: its label and the EXPERIMENTAL sticker)
     // the author's secret (2026-11-18): the olive in the title's martini, once the logo has settled, plays every replay
@@ -524,6 +500,7 @@
     window.__invaders = { active: () => EL.active(), open: () => startMini("invaders"), test: MINI.invaders.test };
     R.setLarry(() => startMini("invaders")); // (DJ LARRY on the credits: BOOZE INVADERS is his favourite game, the author)
     window.__lastcall = { active: () => EL.active(), open: () => startMini("lastcall"), test: MINI.lastcall.test };
+    R.setPluto(() => toPluto("")); // (Pluto, the O in the title's banner with the Pluto background)
     R.setMartini(() => startMini("lastcall")); // (the martini in the title's banner: LAST CALL, the author)
     // ?elroids / ?invaders: straight in (the author's shortcuts for trying them; Esc lands on the title)
     for (const name of Object.keys(MINI)) if (new URLSearchParams(location.search).has(name)) {
@@ -545,28 +522,19 @@
       fullBezel = wantsFullBezel(); fitLook = core.g.config && core.g.config.crtEffect; // the bezel is baked per look
       let cw = fullBezel ? Math.min(availW, Math.round(cssW * MARGIN)) : cssW, chh = fullBezel ? Math.min(availH, Math.round(cssH * MARGIN)) : cssH;
       let left = Math.round((availW - cw) / 2), top = Math.round((availH - chh) / 2);
-      // a photo scene in the plain look: the photo filling the window (closer in round the game where it would be small), the canvas
-      // over the game's place in it, the presenter drawing it there in perspective (one resampling: a CSS transform stair-steps)
+      // a scene in the plain look: it fills the window, the canvas over the game's place in it, the presenter drawing it there in
+      // perspective (one resampling: a CSS transform stair-steps)
       const dpr0 = window.devicePixelRatio || 1, dioNow = dioOn();
       R.setDiorama(dioNow);
       if (dioNow) {
         const DW = Math.round(availW * dpr0), DH = Math.round(availH * dpr0);
         if (!dio || dio.W !== DW || dio.H !== DH || dio.name !== dioNow) dio = stageScene(dioNow, DW, DH);
-        const r = dio.rect;
-        if (dio.living) { // (cyber: the canvas a box big enough for the blimp's screen at its nearest, moved with it every frame)
-          dio.cw = cssW = cw = Math.ceil(dio.living.box.w / (dio.k * dpr0)) + 2; dio.ch = cssH = chh = Math.ceil(dio.living.box.h / (dio.k * dpr0)) + 2;
-          [left, top] = livingPlace(); dio.left = left; dio.top = top;
-        } else { // (slanted: the canvas over the place's box, the presenter drawing the game into it in perspective)
-          left = Math.floor(r.x / dpr0); top = Math.floor(r.y / dpr0); cssW = cw = Math.ceil((r.x + r.w) / dpr0) - left; cssH = chh = Math.ceil((r.y + r.h) / dpr0) - top;
-          dioWarp = homography(dio.quad.map((p) => [(p[0] / dpr0 - left) / cw, (p[1] / dpr0 - top) / chh]));
-          if (SCENES[dioNow].paint) { // (painted on: the presenter gets the photo under its canvas, pixel for pixel)
-            const u = document.createElement("canvas"); u.width = Math.round(cw * dpr); u.height = Math.round(chh * dpr);
-            dio.paint(u.getContext("2d"), left * dpr0, top * dpr0); dio.under = u;
-          }
-        }
+        // (the canvas a box big enough for the blimp's screen at its nearest, moved with it every frame)
+        dio.cw = cssW = cw = Math.ceil(dio.living.box.w / (dio.k * dpr0)) + 2; dio.ch = cssH = chh = Math.ceil(dio.living.box.h / (dio.k * dpr0)) + 2;
+        [left, top] = livingPlace(); dio.left = left; dio.top = top;
       } else { dio = null; dioWarp = null; canvas.style.mixBlendMode = ""; canvas.style.filter = ""; }
-      if (!dio || !dio.living) foreCanvas.style.display = "none";
-      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv, !!(dio && dio.living), dio && dio.under, dioNow && SCENES[dioNow].mix);
+      if (!dio) foreCanvas.style.display = "none";
+      if (P.setWarp) P.setWarp(dioWarp && dioWarp.inv, !!dio);
       canvas.style.width = cw + "px"; canvas.style.height = chh + "px";
       canvas.style.left = dioNow ? left + "px" : ""; canvas.style.top = dioNow ? top + "px" : "";
       canvas.style.position = fullBezel || dioNow ? "absolute" : "relative";
@@ -577,11 +545,11 @@
         fullBezel ? { w: W, h: H, x: Math.round(left * dpr), y: Math.round(top * dpr) } : null);
       if (bg) { bezelCanvas.width = W; bezelCanvas.height = H; bezelCanvas.getContext("2d").putImageData(bg, 0, 0); }
       bezelCanvas.style.display = bg ? "block" : "none";
-      dioShown = false; // (a photo scene shows it again on its next paint)
+      dioShown = false; // (a scene shows it again on its next paint)
       // the plain look: space and ocean fill the whole window (the author, 2026-12-01). The renderer makes them this many game
       // pixels wide / tall (the 224x288 in the middle, an even margin each side) and paintWide puts the lot behind the canvas
       wide = null;
-      if (dioNow) R.setWide(null); // (the room is the window: no wide background)
+      if (dioNow) R.setWide(null); // (the scene is the window: no wide background)
       else if (core.g.config && core.g.config.crtEffect === false) {
         const s = cssW / 224, ww = 224 + 2 * Math.ceil(Math.max(0, availW / s - 224) / 2 + 1), wh = 288 + 2 * Math.ceil(Math.max(0, availH / s - 288) / 2 + 1);
         wide = { s, ww, wh, left: (availW - cssW) / 2, top: (availH - cssH) / 2, W, H, dpr };
@@ -590,9 +558,8 @@
       wideOn = false;
     }
     let wide = null, wideOn = false;
-    // photo scenes (the author, 2026-12-05, "just for fun", after a painted Christmas room the same day didn't fit the project):
-    // in the plain look the window is the photo and the game is set into it (SCENES), always, menus too. The photo is painted
-    // on #bezel once per window size; fit() puts the canvas in its place. dioOn: the scene showing, or false
+    // scenes (the author, 2026-12-05): in the plain look the window is the scene and the game is set into it (SCENES), always,
+    // menus too, painted on #bezel; fit() puts the canvas in its place. dioOn: the scene showing, or false
     let dio = null, dioShown = false, dioWarp = null;
     // the perspective map from the unit square (the game picture, from the top) onto quad (TL, TR, BR, BL), its inverse (rows)
     function homography(quad) {
@@ -604,20 +571,11 @@
       const det = A * co[0] + B * co[3] + C * co[6], inv = co.map((v) => v / det);
       return { inv, back: (X, Y) => { const w = inv[6] * X + inv[7] * Y + inv[8]; return [(inv[0] * X + inv[1] * Y + inv[2]) / w, (inv[3] * X + inv[4] * Y + inv[5]) / w]; } };
     }
-    const dioOn = () => { const c = core.g.config, n = c && c.crtEffect === false && c.background; return n && SCENES[n] && (photos[n] || SCENES[n].living && typeof BoozeLiving !== "undefined") ? n : false; };
-    function stageScene(name, W, H) {
-      if (SCENES[name].living) { // (painted a little under the window's size on big windows, a soft rainy scene, stretched back up)
-        const k = Math.min(1, Math.sqrt(0.75e6 / (W * H))), L = BoozeLiving.create(name, W * k, H * k, { stage: true, canvas: bezelCanvas, fore: foreCanvas });
-        L.paint(R.styleClock(), 0);
-        return { name, W, H, k, living: L, t0: null, n: 0 };
-      }
-      const img = photos[name], IW = img.width, IH = img.height, sc = SCENES[name];
-      const fit = Math.min(W / IW, H / IH), s = Math.max(fit, sc.cover ? Math.max(W / IW, H / IH) : 0, (sc.min || 200) / sc.h); // (the game at least 200 px tall: closer in, round it)
-      let ox = (W - IW * s) / 2, oy = (H - IH * s) / 2;
-      if (s > fit) { ox = W / 2 - s * (sc.x + sc.w / 2); oy = sc.top ? Math.min(0, H * 0.96 - s * (sc.y + sc.h)) : H / 2 - s * (sc.y + sc.h / 2); // (cover: no bands, the photo filling the window, cropped; top: from its top down, as long as the game's in view)
-        ox = IW * s > W ? Math.min(0, Math.max(W - IW * s, ox)) : (W - IW * s) / 2; oy = IH * s > H ? Math.min(0, Math.max(H - IH * s, oy)) : (H - IH * s) / 2; }
-      return { name, W, H, painted: false, toPhoto: (x, y) => [(x - ox) / s, (y - oy) / s], rect: { x: ox + s * sc.x, y: oy + s * sc.y, w: s * sc.w, h: s * sc.h }, quad: sc.quad && sc.quad.map((p) => [ox + s * p[0], oy + s * p[1]]),
-        paint(x, dx = 0, dy = 0) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(img, ox - dx, oy - dy, IW * s, IH * s); } }; // (dx, dy: a patch of it from there)
+    const dioOn = () => { const c = core.g.config, n = c && c.crtEffect === false && c.background; return n && SCENES[n] && typeof BoozeLiving !== "undefined" ? n : false; };
+    function stageScene(name, W, H) { // (painted a little under the window's size on big windows, a soft rainy scene, stretched back up)
+      const k = Math.min(1, Math.sqrt(0.75e6 / (W * H))), L = BoozeLiving.create(name, W * k, H * k, { stage: true, canvas: bezelCanvas, fore: foreCanvas });
+      L.paint(R.styleClock(), 0);
+      return { name, W, H, k, living: L, t0: null, n: 0 };
     }
     // cyber: the blimp's screen in css px; the canvas's place round it (whole pixels) and the perspective map into it
     function livingPlace() {
@@ -629,21 +587,14 @@
     function paintDiorama() {
       if (!dioOn()) { if (dio) fit(); if (dioShown) { dioShown = false; bezelCanvas.style.display = "none"; foreCanvas.style.display = "none"; } return false; }
       if (!dio || dio.name !== dioOn()) fit(); // (straight from one scene to another: a new stage, the author's bug)
-      if (dio.living) { // (cyber: painted every frame, on the styles' clock, so a pause holds it; the governor may skip frames)
-        if (!dioShown) { dioShown = true; wideOn = false; bezelCanvas.style.display = "block"; foreCanvas.style.display = "block"; }
-        R.heavy(); const lv = R.quality().level;
-        if (lv && (dio.n++ % (lv + 1))) return true;
-        const t = R.styleClock(); dio.living.paint(t, dio.t0 === null ? 0 : Math.min(0.1, t - dio.t0)); dio.t0 = t;
-        const [l, tp] = livingPlace();
-        if (l !== dio.left || tp !== dio.top) { dio.left = l; dio.top = tp; canvas.style.left = l + "px"; canvas.style.top = tp + "px"; }
-        if (P.setWarp) P.setWarp(dioWarp.inv, true); // (with the film look on its screen)
-        return true;
-      }
-      foreCanvas.style.display = "none";
-      if (!dioShown || bezelCanvas.width !== dio.W || bezelCanvas.height !== dio.H || !dio.painted) {
-        dioShown = true; wideOn = false; bezelCanvas.width = dio.W; bezelCanvas.height = dio.H; bezelCanvas.style.display = "block";
-        dio.paint(bezelCanvas.getContext("2d")); dio.painted = true;
-      }
+      // (painted every frame, on the styles' clock, so a pause holds it; the governor may skip frames)
+      if (!dioShown) { dioShown = true; wideOn = false; bezelCanvas.style.display = "block"; foreCanvas.style.display = "block"; }
+      R.heavy(); const lv = R.quality().level;
+      if (lv && (dio.n++ % (lv + 1))) return true;
+      const t = R.styleClock(); dio.living.paint(t, dio.t0 === null ? 0 : Math.min(0.1, t - dio.t0)); dio.t0 = t;
+      const [l, tp] = livingPlace();
+      if (l !== dio.left || tp !== dio.top) { dio.left = l; dio.top = tp; canvas.style.left = l + "px"; canvas.style.top = tp + "px"; }
+      if (P.setWarp) P.setWarp(dioWarp.inv, true); // (with the film look on its screen)
       return true;
     }
     function paintWide() {
@@ -656,16 +607,16 @@
       c.drawImage(cv, Math.round((wide.left - cv.cropX * wide.s) * wide.dpr), Math.round((wide.top - cv.cropY * wide.s) * wide.dpr), Math.round(cv.width * k), Math.round(cv.height * k));
       if (wb.dim > 0) { c.fillStyle = `rgba(0,0,0,${wb.dim})`; c.fillRect(0, 0, wide.W, wide.H); } // (Lantern's dark, round the game too)
     }
-    // the scenes' sound (audio.js setScene; cyber and grand): the surroundings whenever that background shows (not in Mina's film
+    // the scenes' sound (audio.js setScene; cyber): the surroundings whenever that background shows (not in Mina's film
     // or a hidden game, which have their own), the game's sounds far off / echoing while it's set into the scene (the plain look),
     // and cyber's thunder after each flash
     let cyFlashes = 0, cyPasses = 0;
     function cyberSound() {
       const g = core.g, far = dioOn() || null, film = g.scene.name === "mina" || g.mode === "intermission3";
       audio.setScene(film ? null : far || (!EL.active() ? g.currentBackground : null), far);
-      const n = (dio && dio.living ? dio.living.flashes : 0) + R.cyberFlashes();
+      const n = (dio ? dio.living.flashes : 0) + R.cyberFlashes();
       if (n > cyFlashes) audio.thunder(); cyFlashes = n;
-      const ps = dio && dio.living ? dio.living.passes : 0; // (the flying car passing in front of the screen: its engine close)
+      const ps = dio ? dio.living.passes : 0; // (the flying car passing in front of the screen: its engine close)
       if (ps > cyPasses) audio.skycar(true, dio.living.passDir); cyPasses = ps;
     }
     let fitQueued = false;
@@ -857,7 +808,7 @@
     function toGame(e) {
       const rc = canvas.getBoundingClientRect();
       let ux = (e.clientX - rc.left - scr.x) / scr.w, uy = 1 - (e.clientY - rc.top - scr.y) / scr.h;
-      if (dioWarp) { const [u, v] = dioWarp.back((e.clientX - rc.left) / rc.width, (e.clientY - rc.top) / rc.height); ux = u; uy = 1 - v; } // (grand: back through the perspective)
+      if (dioWarp) { const [u, v] = dioWarp.back((e.clientX - rc.left) / rc.width, (e.clientY - rc.top) / rc.height); ux = u; uy = 1 - v; } // (cyber: back through the perspective)
       let sx = ux, sy = uy;
       if (core.g.config.crtEffect) {
         if (core.g.config.crtEffect === "discarded" && P.ruinAngle) { // the tilted monitor (the same turn as render.js tilt)
@@ -895,17 +846,6 @@
       if (row && row.menu.selectedItem !== row.index) { row.menu.selectedItem = row.index; LB.wakka(); }
     });
     // easter egg: tapping the "OY" block on the maze plays oy.mp3 (doesn't swallow the tap); the attract demo mutes the game, so use the real volume
-    // the sun in the pluto background's sky (the author, 2026-12-07; it was Charon, which smaller windows crop off): clicked,
-    // booze-elroy.com/pluto, the drive on Pluto. A quiet link (no pointer cursor), the sun and its near glow; never in a real game;
-    // a mouse only (no touch controls there)
-    const SUN = { x: 1629, y: 101, r: 45 };
-    bezelCanvas.addEventListener("pointerdown", (e) => {
-      const g = core.g;
-      if (window !== window.top || e.pointerType !== "mouse" || e.button !== 0 || dioOn() !== "pluto" || !dio || !dio.toPhoto || !/^https?:$/.test(location.protocol)) return;
-      if (dialogOpen() || EL.active() || elNaming || g.scene.name === "nameEntry" || g.scene.name === "game" && !g.attract) return;
-      const b = bezelCanvas.getBoundingClientRect(), [x, y] = dio.toPhoto((e.clientX - b.left) * dio.W / b.width, (e.clientY - b.top) * dio.H / b.height);
-      if (Math.hypot(x - SUN.x, y - SUN.y) < SUN.r) { e.preventDefault(); try { sessionStorage.setItem("booze-elroy-ticket", "1"); } catch { /* ignore */ } location.href = "/pluto/"; } // (the ticket in: without it, pluto/index.html sends you back here)
-    });
     const oySnd = audio.makeSound("oy");
     canvas.addEventListener("pointerdown", (e) => {
       touchOnly = e.pointerType !== "mouse";
@@ -922,7 +862,7 @@
       { const L = linkAt(e); if (L && L.tip) { e.preventDefault(); showTip(L.tip, e); return; } hideTip();
         if (L && L.secret) earned([L.secret]); // the credits' "what is seeing this?": time to wake up
         if (L && L.share && e.pointerType !== "mouse") { e.preventDefault(); pendingShareLink = { id: e.pointerId, L }; return; } // (copying needs the finger to lift, on touch)
-        if (L) { e.preventDefault(); if (L.action) L.action(); else if (L.scene) { LB.wakka(); core.setScene(L.scene); } else openUrl(L.url); return; } }
+        if (L && !(L.mouse && e.pointerType !== "mouse")) { e.preventDefault(); if (L.action) L.action(); else if (L.scene) { LB.wakka(); core.setScene(L.scene); } else openUrl(L.url); return; } }
       const row = rowAt(e);
       if (!row) return;
       e.preventDefault();

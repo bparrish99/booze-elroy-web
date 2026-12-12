@@ -730,6 +730,17 @@
       gamepadpressed(button) { if (button === "b") core.setScene("attract", true); else menuPad(this, button); },
     };
 
+    // the cheat "ghostpen" (the author, 2026-12-11): where to start on Pluto (booze-elroy.com/pluto), for friends who'd rather not walk
+    // there every time; opts.toPluto(place) goes (its names: pluto/src/main.js PLACES)
+    const PLUTO = [["the start", ""], ["the rock", "rock"], ["bar", "inbar"], ["hangar", "hangar"], ["space station", "station"], ["lab", "lab"], ["mushroom cavern", "mushrooms"], ["charon base", "base"], ["verse", "verse"], ["beach", "beach"], ["island", "island"]];
+    const plutoScene = {
+      name: "pluto", menu: Object.assign([], { selectedItem: 1 }), decor: [], links: [],
+      start() { leaveArena(); const m = PLUTO.map(([text, place], i) => ({ id: "x:" + text, text, x: 14 - text.length / 2, y: 7 + i * 2, action: () => opts.toPluto && opts.toPluto(place) })); m.push({ text: "Back", x: 12, y: 31, action() { core.setScene("attract", true); } }); this.menu = Object.assign(m, { selectedItem: 1 }); },
+      update() {}, status() { return "ok"; }, title() { return "start on pluto"; },
+      keypressed(key) { if (key === "escape" || key === "backspace") { wakka(); core.setScene("attract", true); return; } menuKeys(this, key); },
+      gamepadpressed(button) { if (button === "b") core.setScene("attract", true); else menuPad(this, button); },
+    };
+
     // grid cells double as a "menu" so the mouse / touch code can hover and click them
 
     let pending = null;
@@ -1022,7 +1033,7 @@
     async function fetchReplay(it) {
       try { const r = await fetchFn(it.url + "/replay?id=" + encodeURIComponent(it.rid), { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)); return r && r.replay; } catch { return null; }
     }
-    return { allReplays, fetchReplay, summaryParts, attach, scenes: { leaderboard, nameEntry, arenas, arena: arenaScene, favorites: favoritesScene, favorite: favoriteScene, picks: picksScene }, tick, wakka, inArena, borrowed, ownSettings, quitGameTo, createArena, leaveArena, loadArenas, arenaList, deleteArena, resetBoard, openArena, currentArena: () => arena, saveBest, afterGameOver, reset, load, boards, summary, BOARD_SIZE };
+    return { allReplays, fetchReplay, summaryParts, attach, scenes: { leaderboard, nameEntry, arenas, arena: arenaScene, favorites: favoritesScene, favorite: favoriteScene, picks: picksScene, pluto: plutoScene }, tick, wakka, inArena, borrowed, ownSettings, quitGameTo, createArena, leaveArena, loadArenas, arenaList, deleteArena, resetBoard, openArena, currentArena: () => arena, saveBest, afterGameOver, reset, load, boards, summary, BOARD_SIZE };
   }
 
   root.BoozeLeaderboard = { create };

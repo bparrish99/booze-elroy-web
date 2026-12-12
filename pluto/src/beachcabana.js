@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { CAB } from "./beachboat.js";
 const PI = Math.PI;
-const PH = 0.18, HALF = 2.2, POST = 1.95, TOP = 2.55, APEX = 3.55; // (the platform's top, its half-size, where the posts stand, the eaves, the peak)
+const PH = 0.18, HALF = 2.2, POST = 1.95, TOP = 3.85, APEX = 4.95; /* (a meter taller since 2026-12-11: the big game on the sand is seen whole from the daybed, under the valance) */ // (the platform's top, its half-size, where the posts stand, the eaves, the peak)
 function stripes() { const c = document.createElement("canvas"); c.width = 512; c.height = 64; const x = c.getContext("2d"); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "#b4492f" : "#efe4cc"; x.fillRect(i * 64, 0, 64, 64); }
   const d = x.getImageData(0, 0, 512, 64); for (let i = 0; i < d.data.length; i += 4) { const p = i / 4, u = p % 512, v = Math.floor(p / 512), n = ((u % 2) ^ (v % 2)) * 10 - 5 + ((u * 7 + v * 13) % 11) - 5; for (let k = 0; k < 3; k++) d.data[i + k] = Math.max(0, Math.min(255, d.data[i + k] + n)); } x.putImageData(d, 0, 0); // (a canvas weave)
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -55,7 +55,7 @@ export function makeCabana(root, X) { // X: hz, sandH, U, time
   for (const sx of [-1, 1]) { drape(sx * (POST - 0.08), POST + 0.03, -sx, 0, 0.95, true); drape(sx * (POST + 0.03), POST - 0.08, 0, -1, 0.95, true); drape(sx * (POST + 0.03), -POST + 0.08, 0, 1, 0.8, true); }
   drape(-POST + 0.08, -POST - 0.05, 1, 0, POST - 0.08, false); drape(POST - 0.08, -POST - 0.05, -1, 0, POST - 0.08, false); // (the back: two panels meeting in the middle)
   // the daybed: a teak frame, a thick mattress, cushions in the canopy's colours and the sea's, a rolled towel
-  const dbW = 2.1, dbD = 1.45, dbZ = -POST + 0.15 + dbD / 2, dbY = PH + 0.32;
+  const dbW = 2.1, dbD = 1.45, dbZ = -POST + 0.5 + dbD / 2, dbY = PH + 0.32;
   add(new THREE.BoxGeometry(dbW + 0.1, 0.3, dbD + 0.1), teakD, 0, PH + 0.15, dbZ); add(new RoundedBoxGeometry(dbW, 0.2, dbD, 3, 0.06), linen, 0, dbY + 0.1, dbZ);
   const cushion = (col, w, h, x, y, z, rx, ry = 0) => add(new RoundedBoxGeometry(w, h, 0.2, 4, 0.09), hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(...col), roughness: 0.85 })), x, y, z, rx, ry);
   cushion([0.7, 0.28, 0.18], 0.66, 0.6, -0.68, dbY + 0.48, dbZ - dbD / 2 + 0.2, -0.32, 0.06); cushion([0.92, 0.88, 0.8], 0.66, 0.6, 0, dbY + 0.48, dbZ - dbD / 2 + 0.2, -0.3); cushion([0.16, 0.42, 0.45], 0.66, 0.6, 0.68, dbY + 0.48, dbZ - dbD / 2 + 0.2, -0.33, -0.05);
@@ -81,9 +81,9 @@ export function makeCabana(root, X) { // X: hz, sandH, U, time
     for (const sx of [-0.32, 0.32]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 1.95), teakD); rail.position.set(sx, 0.3, 0.45); L.add(rail); for (const z of [-0.4, 1.3]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), teakD); leg.position.set(sx, 0.13, z); L.add(leg); } }
     { const tw = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.9), hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(...col), roughness: 0.95 }))); tw.position.set(0, 0.37, 0.7); L.add(tw); const tw2 = tw.clone(); tw2.scale.z = 0.62; tw2.position.set(0, 0.015, -0.27); back.add(tw2); } }
   // seats (in the beach's coordinates): the daybed, the loungers; facing the sea
-  const faceYaw = Math.atan2(CAB.fz, CAB.fx), seats = [];
-  { const [x, z] = toW(0, dbZ - 0.05); seats.push([x, z, faceYaw, y0 + dbY + 0.72, -0.04, "lie"]); }
-  for (const [lx, lz] of loungers) { const [x, z] = toW(lx, lz + 0.35); seats.push([x, z, faceYaw, X.sandH(x, z) + 0.95, -0.02, "lie"]); }
+  const to = (x, z) => Math.atan2(X.panel.z - z, X.panel.x - x), seats = []; /* (turned to the game, looking up at it a little) */
+  { const [x, z] = toW(0, dbZ - 0.05); seats.push([x, z, to(x, z), y0 + dbY + 0.72, 0.25, "lie"]); }
+  for (const [lx, lz] of loungers) { const [x, z] = toW(lx, lz + 0.35); seats.push([x, z, to(x, z), X.sandH(x, z) + 0.95, 0.3, "lie"]); }
   // walking: up onto the platform (its floor), never through the posts, the bed, the table or the back curtain; round the loungers
   const R = 0.26;
   function walk(x, z) { const [u, w] = toL(x, z); for (const [lx, lz] of loungers) if (Math.abs(u - lx) < 0.36 + R && w > lz - 0.5 - R && w < lz + 1.4 + R) return false;

@@ -1,6 +1,6 @@
 // The cave's walls, drawn: old blue ice, lit by the headlights (with true shadows) and, near the way out, the sun.
 import * as THREE from "three";
-import { MOUTH, VOX, VX, VY, VZ, ORG, BANDS } from "./cave.js";
+import { MOUTH, VOX, VX, VY, VZ, ORG } from "./cave.js";
 import { CELL, N } from "./world.js";
 import { COMMON } from "./glsl.js";
 const f = (x) => x.toFixed(6);
@@ -39,7 +39,7 @@ void main() {
     float k = 0.22 + 0.6 * up; n = normalize(n0 - g * 1.5 * far * (1.0 - 0.6 * up) - t * (a.y + b.y) * k - u * (a.z + b.z) * k);
   }
   vec3 alb = mix(mix(vec3(0.075, 0.115, 0.155), vec3(0.17, 0.215, 0.25), layer), vec3(0.23, 0.245, 0.26), up) * tone; alb *= 1.0 + (1.0 - up) * (I.y - 0.5) * 0.7; // walls of blue ice, frost on the floor
-  if (up > 0.0) { vec4 q = texture(uCaveTrack, (vP.xz + vec2(246.0, 128.0)) / 256.0); alb *= 1.0 - 0.6 * up * (vP.y < ${f(BANDS[0])} ? q.r : vP.y < ${f(BANDS[1])} ? q.g : vP.y < ${f(BANDS[2])} ? q.b : q.a); }
+  if (up > 0.0) { vec4 q = texture(uCaveTrack, (vP.xz + vec2(246.0, 128.0)) / 256.0); alb *= 1.0 - 0.6 * up * q.r; }
   vec3 p = vP + n0 * 0.12; float day = smoothstep(-62.0, 2.0, vP.x); day *= day * day;
   float lit = vP.x > -75.0 ? ray(p, SUN, 80.0, 26.0) : 0.0;
   vec3 l = uLampP.xyz - vRel; float d = length(l); gLamp = d < 70.0 ? ray(vP + n0 * 0.45, l / d, d - 0.6, 9.0) : 0.0;

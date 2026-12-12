@@ -390,9 +390,6 @@
     // the Sun background with maze style Default is the Sun style (the author, 2026-12-04: it used to be the Sun style whatever the
     // style; now Default means it, and any style picked on purpose shows instead, just for fun)
     const sunDefault = () => g.currentBackground === "sun" && g.config.mazeColor === 99;
-    // backgrounds with a maze style of their own for "Default" (any other style can still be picked): grand, the yellow style 3
-    // (the author, 2026-12-05); pluto, the grey style 9 (2026-12-06). Looks only
-    const BG_STYLE = { grand: 3, pluto: 9 }, bgDefault = () => (g.config.mazeColor === 99 && BG_STYLE[g.currentBackground]) || 0;
     const solarOn = () => g.scene.name === "game" && !raveOn() && (sunDefault() || g.currentMazeColor === SOLAR);
     const sunFx = { last: null, dt: 0 };
     // the quality governor (the author, 2026-12-04: a friend's slower computer): it watches how often frames actually come and,
@@ -760,7 +757,6 @@
     function drawMaze(cm, color) {
       if (raveOn() && color !== core.maze.maxColors) color = RAINBOW; // darkstar: the living rainbow, dancing (not the board-end flash)
       else if (sunDefault() && color !== core.maze.maxColors) color = SOLAR; // the Sun with style Default: its own maze (not the board-end flash)
-      else if (bgDefault() && color !== core.maze.maxColors) color = bgDefault();
       const ad = g.config.afterDark;
       const showMaze = !T(ad) || ad === 2 || ad >= 4;
       const fadeOn = (ad === 4 || ad === 5) && g.mode !== "gameover"; // (Haunted / Blackout fade; Lantern, 6, doesn't)
@@ -810,7 +806,7 @@
         bracketBox.set(map, B);
       }
       if (!isFinite(B.x0)) return;
-      const mc = raveOn() ? RAINBOW : sunDefault() ? SOLAR : bgDefault() || g.currentMazeColor;
+      const mc = raveOn() ? RAINBOW : sunDefault() ? SOLAR : g.currentMazeColor;
       let rgb = mc === SOLAR ? "255,176,64" : mc === RAINBOW ? "225,225,255" : bracketTint.get(mc);
       if (!rgb) { // the style's own wall colour: the brightest pixel of a straight wall in it
         const s2 = sheets.spr8, j = (INDEXES.indexOf("2")) * core.MAX_COLORS + 2 + ((mc || 1) - 1), c = document.createElement("canvas"); c.width = 8; c.height = 8;
@@ -864,7 +860,7 @@
       }
       return L.canvas;
     }
-    // a photo scene in the plain look (grand, pluto; and cyber, painted live by main.js): the game is set into the scene (main.js SCENES), its own picture plain black
+    // a scene in the plain look (cyber, painted live by main.js): the game is set into it (main.js SCENES), its own picture plain black
     let diorama = false;
     const backgroundOf = (name) => (diorama ? null : assets.backgrounds[name] || livingBackground(name));
     // heat shimmer with the Sun background (the author, 2026-12-04: "a shimmering mirage"): everything in the picture wavers
@@ -1157,7 +1153,11 @@
         // the martini (the author, 2026-11-22: LAST CALL, the third hidden game; the olive's replay loop was here until then),
         // clickable once the logo has come to rest: the glass sits at 162-190, 6-35 in the banner (the intro is drawn a tile higher: -8)
         if (martiniAction && Math.abs(bx - 12) < 0.5 && Math.abs(by - 97) < 0.5) martiniBox = { x0: 12 + 162, y0: 97 - 8 + 6, x1: 12 + 190, y1: 97 - 8 + 35, action: martiniAction, quiet: true }; // (quiet: no pointer cursor to give it away)
-        ctx.drawImage(assets.banner, bx - (bw - assets.banner.width) / 2, by - (bh - assets.banner.height) / 2, bw, bh);
+        // the Pluto background: Pluto itself for the O in ELROY (tools/pluto-banner.mjs), and once the logo has settled, the door to
+        // booze-elroy.com/pluto (the author, 2026-12-11; it was the sun in the old photo's sky): quiet, and a mouse only (no touch controls there)
+        const pluto = g.currentBackground === "pluto" && assets.bannerPluto;
+        if (pluto && plutoAction && martiniBox) plutoBox = { x0: 12 + 151, y0: 97 - 8 + 15, x1: 12 + 170, y1: 97 - 8 + 35, action: plutoAction, quiet: true, mouse: true };
+        ctx.drawImage(pluto || assets.banner, bx - (bw - assets.banner.width) / 2, by - (bh - assets.banner.height) / 2, bw, bh);
         unclip();
         if (g.modeTimer < 560 && g.attractPac) {
           drawParticles();
@@ -1499,7 +1499,8 @@
     // web edition: "credits" on the title opens the credits; "pinback's picks" (the sign right of the menu) opens the picks
     const TITLE_LINKS = [{ x0: 76, y0: 276, x1: 148, y1: 288, scene: "credits" }];
     const creditsLinks = () => (g.scene.name === "credits" ? LINKS : g.scene.name === "attract" && g.state && g.state.showHelperText
-      ? [...TITLE_LINKS, ...(picksBox ? [picksBox] : []), ...(martiniBox ? [martiniBox] : [])] : g.scene.links || []);
+      ? [...TITLE_LINKS, ...(picksBox ? [picksBox] : []), ...(plutoBox ? [plutoBox] : []), ...(martiniBox ? [martiniBox] : [])] : g.scene.links || []);
+    let plutoBox = null, plutoAction = null;
     let martiniBox = null, martiniAction = null; // (the martini in the title's banner: see drawAttract)
 
     // "PINBACK'S PICKS" (the author, 2026-11-15; the one place the font leaves the grid): the game font, smaller, on a
@@ -1733,7 +1734,7 @@
       if (scene === "attract") { if (g.state && g.state.showHelperText) spec = [core.attractMenu, 6, 23, 1]; }
       else if (scene === "options") spec = [core.optMenu, 18, 5, 1];
       else if (scene === "credits") spec = [core.creditsMenu, 12, 27, 2];
-      else if ((scene === "leaderboard" || scene === "nameEntry" || scene === "arenas" || scene === "arena" || scene === "profile" || scene === "favorites" || scene === "favorite" || scene === "picks") && !g.scene.sending) spec = [g.scene.menu, 0, 0, 1];
+      else if ((scene === "leaderboard" || scene === "nameEntry" || scene === "arenas" || scene === "arena" || scene === "profile" || scene === "favorites" || scene === "favorite" || scene === "picks" || scene === "pluto") && !g.scene.sending) spec = [g.scene.menu, 0, 0, 1];
       if (!spec) return [];
       const [menu, mx, my, sp] = spec, rows = [];
       menu.forEach((item, i0) => {
@@ -1875,7 +1876,7 @@
     let drawCount = 0; const SHAKE_EVERY = 2, SHAKE_PX = 0.5; // (a new offset every other frame, half a pixel at most: the author tried 1, 2 and 3 frames and a whole pixel)
     function draw() {
       drawCount += 1; govern();
-      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; film = false; backdrop = null;
+      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; plutoBox = null; film = false; backdrop = null;
       if (masking || g.config.crtEffect === "vector") mctx.clearRect(0, 0, GW, GH);
       masking = g.config.crtEffect === "vector";
       const scene = g.scene.name;
@@ -1892,7 +1893,7 @@
       else if (scene === "options") drawOptions();
       else if (scene === "credits") drawCredits();
       else if (scene === "leaderboard" || scene === "arena" || scene === "favorite") drawLeaderboard();
-      else if (scene === "arenas" || scene === "favorites" || scene === "picks") drawArenas();
+      else if (scene === "arenas" || scene === "favorites" || scene === "picks" || scene === "pluto") drawArenas();
       else if (scene === "mina") { begin(false); drawIntermission3(g.scene.t, true); } // the "mina" cheat
       else if (scene === "nameEntry") drawNameEntry();
       else if (scene === "profile") drawProfile();
@@ -1978,7 +1979,7 @@
     // with the game's font, so every look takes it
     function drawWith(paint, bgName) {
       drawCount += 1;
-      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; film = false; backdrop = null;
+      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; plutoBox = null; film = false; backdrop = null;
       if (masking || g.config.crtEffect === "vector") mctx.clearRect(0, 0, GW, GH);
       masking = g.config.crtEffect === "vector";
       clearScreen();
@@ -2020,7 +2021,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setPluto: (f) => { plutoAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }
@@ -2064,20 +2065,14 @@
     // others (uneven dots); this keeps every game pixel a solid block of the same size and only blends the one screen pixel
     // its edge falls inside (sampled with LINEAR, the uv pushed to the texel centre everywhere else)
     // (soft = 1: Mina's film is on screen, a photo: plain bilinear like any video player, no pixel blocks)
-    // (warp: a photo scene's slanted place, main.js "grand": each screen pixel taken back in perspective to the game picture, w0..w2
+    // (warp: a scene's slanted place, main.js "cyber": each screen pixel taken back in perspective to the game picture, w0..w2
     // the rows of the map from this canvas to the picture (both 0..1 from the top), black outside it; one resampling, averaged)
     // (film: cyber's blimp screen, after the giant ads in "a certain 1982 movie" (the author): each line glowing softly into the haze,
     // coarse scanlines (one every 4 game pixels: finer ones beat against the monitor's own pixels, in waves), colours a little cooler
     // and washed, a lifted bluish black, darker corners, film grain fresh 24 times a second, a 1.5% flicker. The picture is averaged
     // over about a pixel and a half, in linear light: its tilted lines were jagged. Red / blue fringes and a bright band rolling up
     // came out on 2026-12-07 (the author: "not that wavy effect"); only on the screen)
-    // (paint: grand, the author, 2026-12-05: as if painted on the rock: under is the photo beneath this canvas; where the game
-    // draws, its colour goes on like paint whose brightness follows the rock (cracks and shadows darken it, its grain shows),
-    // elsewhere the rock itself, so the canvas is laid on plainly, no CSS blend)
-    // (PAINT, a scene's own in main.js SCENES mix: the paint's brightness in the dark, how much the rock's light adds, the rock's
-    // own colour in it, how thick it goes on, how much of the game's colour it keeps (less: chalkier), and under 1, thin or dim lines covering more)
-    const PAINT = [0.22, 1.2, 0.12, 0.9, 1, 1];
-    const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft, warpOn, wfilm, wtime, paintOn; uniform vec4 pmix; uniform vec2 pmore; uniform vec3 w0, w1, w2; uniform sampler2D under;
+    const pP = mk(HDR + `uniform vec2 srcSize, outSize; uniform float soft, warpOn, wfilm, wtime; uniform vec3 w0, w1, w2;
       float hsh(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       vec2 wmap(vec2 o) { vec3 p = vec3(o, 1.0); float w = dot(w2, p); return vec2(dot(w0, p), dot(w1, p)) / w; }
       vec3 wtap(vec2 s) { return (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) ? vec3(0.0) : texture2D(tex, vec2(s.x, 1.0 - s.y)).rgb; }
@@ -2087,11 +2082,6 @@
           vec3 acc = vec3(0.0);
           for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) acc += wtap(s + (float(i) - 1.5) * 0.25 * fx + (float(j) - 1.5) * 0.25 * fy);
           vec3 c = acc / 16.0;
-          if (paintOn > 0.5) {
-            vec3 rock = texture2D(under, vuv).rgb; float top = max(c.r, max(c.g, c.b)), cov = clamp(pow(top, pmore.y) * 1.15, 0.0, 1.0);
-            float lum = dot(rock, vec3(0.3, 0.59, 0.11)); vec3 hue = c / max(top, 0.001); hue = mix(vec3(1.0), hue, pmore.x);
-            vec3 paint = hue * (pmix.x + pmix.y * lum) + rock * pmix.z;
-            gl_FragColor = vec4(mix(rock, paint, cov * pmix.w), 1.0); return; }
           if (wfilm > 0.5 && s.x >= 0.0 && s.y >= 0.0 && s.x <= 1.0 && s.y <= 1.0) {
             acc = vec3(0.0); vec3 halo = vec3(0.0);
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
@@ -2600,13 +2590,13 @@
     const newTex = (filter) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); return t; };
-    const srcTex = newTex(gl.LINEAR), maskTex = newTex(gl.NEAREST), backTex = newTex(gl.LINEAR), underTex = newTex(gl.LINEAR);
+    const srcTex = newTex(gl.LINEAR), maskTex = newTex(gl.NEAREST), backTex = newTex(gl.LINEAR);
     let backImg = null; // the picture backTex holds
     const mkTarget = (w, h) => { const t = newTex(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return { t, f, w, h }; };
     let zmap = [1, 1, 0, 0], A = null, Z = null, B1 = null, B2 = null, PH = null, ph = 0, VH = null, cw = 0, ch = 0, cssH = 864, dpr = 1, fr = [0, 0, 1, 1];
-    let BW = 448, BH = 576, vh = 0, lastPresent = 0, warp = null, warpFilm = false, under = null, underUp = null, paintMix = PAINT; // bloom buffers: 448x576 over the screen, more when the canvas is wider than it
+    let BW = 448, BH = 576, vh = 0, lastPresent = 0, warp = null, warpFilm = false; // bloom buffers: 448x576 over the screen, more when the canvas is wider than it
     const pass = (prog, target, setup, ...texs) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null);
       gl.viewport(0, 0, target ? target.w : cw, target ? target.h : ch);
@@ -2620,7 +2610,7 @@
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const api = {
       webgl: true, ultra: true, zoom: CRT_ZOOM, vecBend: VEC_BEND_XY, ruinAngle: RUIN_ANGLE,
-      setWarp(m, film, und, mix) { warp = m; warpFilm = !!film; under = und || null; paintMix = mix || PAINT; }, // (the plain look: the 3x3 map from this canvas to the game picture, rows, or null)
+      setWarp(m, film) { warp = m; warpFilm = !!film; }, // (the plain look: the 3x3 map from this canvas to the game picture, rows, or null)
       // frame: where the game screen sits in the canvas, as uv fractions {x, y (from the bottom), w, h}; default the whole canvas.
       // win (CRT on): the window in device px {w, h} and this canvas's top-left in it {x, y}. The bezel is baked once over the
       // whole window, and the part outside this canvas comes back as ImageData for a static background (never redrawn per frame)
@@ -2656,9 +2646,7 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
         if (!crtOn) { pass(pP, null, (p) => { gl.uniform2f(p.u("srcSize"), source.width, source.height); gl.uniform2f(p.u("outSize"), cw, ch); gl.uniform1f(p.u("soft"), smoothNow() ? 1 : 0);
-          gl.uniform1f(p.u("warpOn"), warp ? 1 : 0); gl.uniform1f(p.u("paintOn"), warp && under ? 1 : 0);
-          if (warp && under) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, underTex); if (underUp !== under) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, under); underUp = under; } gl.uniform1i(p.u("under"), 1); gl.activeTexture(gl.TEXTURE0); }
-          gl.uniform4f(p.u("pmix"), paintMix[0], paintMix[1], paintMix[2], paintMix[3]); gl.uniform2f(p.u("pmore"), paintMix[4], paintMix[5]);
+          gl.uniform1f(p.u("warpOn"), warp ? 1 : 0);
           gl.uniform1f(p.u("wfilm"), warp && warpFilm ? 1 : 0); gl.uniform1f(p.u("wtime"), (performance.now() / 1000) % 1000);
           if (warp) { gl.uniform3f(p.u("w0"), warp[0], warp[1], warp[2]); gl.uniform3f(p.u("w1"), warp[3], warp[4], warp[5]); gl.uniform3f(p.u("w2"), warp[6], warp[7], warp[8]); } }, srcTex); return; }
         const time = performance.now() / 1000;

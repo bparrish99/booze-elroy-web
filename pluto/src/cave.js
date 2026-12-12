@@ -1,45 +1,40 @@
-// The cave: a maze on three levels under the ice, as a block of numbers (how far each point is from the rock: negative is open air).
+// The cave: a maze on one level under the ice (three until 2026-12-11: "fun for me, but annoying for everyone else", the owner), as a block of numbers (how far each point is from the rock: negative is open air).
 // The worker makes it and its walls; the rover, the camera and the lights all ask it what's solid.
 import { mod, L, smooth } from "./world.js";
 export const MOUTH = { x: 5980, z: 5480 };          // where it comes out, facing the sun
-export const VOX = 0.75, VX = 332, VY = 98, VZ = 208, MR = 4.5, AX = 1.5; // the block; the way out's radius, its axis above the floor
-export const ORG = { x: -236, y: -61, z: -78 };     // the block's corner, from the mouth
-export const FLOORS = [-55, -38, -21, -8], BANDS = [-46.5, -29.5, -14.5]; // the three floors, and the last passage over them; what divides them
+export const VOX = 0.75, VX = 332, VY = 46, VZ = 208, MR = 4.5, AX = 1.5; // the block; the way out's radius, its axis above the floor
+export const ORG = { x: -236, y: -22, z: -78 };     // the block's corner, from the mouth
+export const FLOOR = -14;                           // the maze's floor; a passage climbs from it to the mouth
 const h3 = (x, y, z) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 function vn(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t) => t * t * (3 - 2 * t), a = s(x - i), b = s(y - j), c = s(z - k), l = (p, q, t) => p + (q - p) * t;
   return l(l(l(h3(i, j, k), h3(i + 1, j, k), a), l(h3(i, j + 1, k), h3(i + 1, j + 1, k), a), b), l(l(h3(i, j, k + 1), h3(i + 1, j, k + 1), a), l(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), a), b), c) * 2 - 1; }
 // the caves to choose from: 1 to 2000, less the ones the robot driver didn't get out of (scripts/check-caves.mjs; run it again if layout or carve changes)
-const NOT = new Set([67, 131, 181, 230, 255, 272, 301, 332, 346, 434, 475, 478, 481, 524, 531, 547, 565, 617, 619, 625, 629, 650, 684, 688, 693, 709, 744, 773, 882, 890, 996, 1071, 1079, 1101, 1107, 1178, 1205, 1240, 1292, 1359, 1374, 1416, 1426, 1440, 1467, 1519, 1522, 1587, 1595, 1714, 1722, 1902, 1930]);
+const NOT = new Set([48, 161, 251, 481, 515, 529, 650, 668, 695, 727, 867, 960, 1058, 1112, 1206, 1331, 1351, 1367, 1464, 1726, 1948, 1950, 1963]);
 export function anyCave() { for (;;) { const n = 1 + Math.floor(Math.random() * 2000); if (!NOT.has(n)) return n; } }
 export function layout(seed) { // tunnels as short straight pieces: [x, y (floor), z] to [x, y, z], radius
-  // A new one every visit, and nothing a compass could learn (the owner, who plays it too: never tell them where things are, or how
-  // the levels join). Each floor is a 4 x 4 grid with cells missing, moved about. Floors are joined by corkscrews, each in a random
-  // cell, a dead end on both its floors; the last one climbs to a passage over the top floor, which runs to the mouth.
+  // A new one every visit (never tell the owner where things are: they play it too). A 4 x 4 grid with cells missing, moved about;
+  // from one of its cells a passage climbs to the mouth, and you start far from that one.
   seed = ((Math.imul(seed ^ 0x5bd1e995, 2654435761) >>> 0) % 2147483645) + 1;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, pick = (a) => a[Math.floor(rnd() * a.length)], segs = [], rooms = [], cols = [], TAU = 2 * Math.PI; for (let i = 0; i < 5; i++) rnd();
   const dig = (a, b, r = 3.7, wig = 4.5) => { const n = 4, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz), w = (rnd() - 0.5) * 2 * wig, w2 = (rnd() - 0.5) * wig; let p = a; for (let i = 1; i <= n; i++) { const t = i / n, o = i === n ? 0 : w * Math.sin(Math.PI * t) + w2 * Math.sin(2 * Math.PI * t), q = [a[0] + dx * t - dz / l * o, a[1] + (b[1] - a[1]) * t, a[2] + dz * t + dx / l * o]; segs.push([p, q, r + (rnd() - 0.5) * 0.7]); p = q; } };
-  const N = 4, R = 10, all = Array.from({ length: N * N }, (_, n) => n), mid = (n) => [-190 + (n % N) * 34, -48 + Math.floor(n / N) * 32], nb = (n) => { const i = n % N, j = Math.floor(n / N); return [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N).map(([a, b]) => b * N + a); };
-  const grow = (shut, drop) => { // one floor: its cells, less the corkscrews' and a few more, joined the long way round, then a loop or two
-    for (;;) { const cut = new Set(shut); while (cut.size < shut.length + drop) cut.add(Math.floor(rnd() * N * N)); const open = all.filter((n) => !cut.has(n)), first = pick(open), seen = new Set([first]), st = [first], E = [];
+  const N = 4, all = Array.from({ length: N * N }, (_, n) => n), mid = (n) => [-190 + (n % N) * 34, -48 + Math.floor(n / N) * 32], nb = (n) => { const i = n % N, j = Math.floor(n / N); return [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N).map(([a, b]) => b * N + a); };
+  const grow = (drop) => { // its cells, less a few, joined the long way round, then a loop or two
+    for (;;) { const cut = new Set(); while (cut.size < drop) cut.add(Math.floor(rnd() * N * N)); const open = all.filter((n) => !cut.has(n)), first = pick(open), seen = new Set([first]), st = [first], E = [];
       while (st.length) { const n = st[st.length - 1], c = nb(n).filter((m) => !cut.has(m) && !seen.has(m)); if (!c.length) { st.pop(); continue; } const m = pick(c); seen.add(m); st.push(m); E.push([n, m]); }
-      if (seen.size < open.length || shut.some((s) => !nb(s).some((m) => seen.has(m)))) continue;
-      const has = (a, b) => E.some((e) => e.includes(a) && e.includes(b)), more = open.flatMap((n) => nb(n).filter((m) => m > n && seen.has(m) && !has(n, m)).map((m) => [n, m])); for (let k = rnd() < 0.5 ? 1 : 2; k && more.length; k--) E.push(more.splice(Math.floor(rnd() * more.length), 1)[0]);
-      return { open, E, door: new Map(shut.map((s) => [s, pick(nb(s).filter((m) => seen.has(m)))])) }; } };
+      if (seen.size < open.length) continue;
+      const has = (a, b) => E.some((e) => e.includes(a) && e.includes(b)), more = open.flatMap((n) => nb(n).filter((m) => m > n && !cut.has(m) && !has(n, m)).map((m) => [n, m])); for (let k = rnd() < 0.5 ? 1 : 2; k && more.length; k--) E.push(more.splice(Math.floor(rnd() * more.length), 1)[0]);
+      return { open, E }; } };
   const away = (F, from) => { const d = new Map([[from, 0]]), q = [from]; for (const n of q) for (const e of F.E) if (e.includes(n)) { const m = e[0] === n ? e[1] : e[0]; if (!d.has(m)) { d.set(m, d.get(n) + 1); q.push(m); } } return { d, q }; };
-  let C, F; do { F = null; C = [pick(all), pick(all), pick(all)]; if (new Set(C).size < 3) continue; F = [grow([C[0]], 2), grow([C[0], C[1]], 2), grow([C[1], C[2]], 3)]; } while (!F || [1, 2].some((k) => away(F[k], F[k].door.get(C[k - 1])).d.get(F[k].door.get(C[k])) < 4)); // (the next way up is never just round the corner)
-  const at = F.map((f, k) => new Map(f.open.map((n) => { const [x, z] = mid(n); return [n, [x + (rnd() - 0.5) * 7, FLOORS[k] + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 7]]; })));
-  F.forEach((f, k) => { for (const [a, b] of f.E) dig(at[k].get(a), at[k].get(b)); for (const p of at[k].values()) rooms.push([p, k === 2 ? 4.2 + rnd() * 1.3 : 4.6 + rnd() * 2.2]); });
-  C.forEach((c, k) => { // the corkscrews
-    const [x, z] = mid(c), p0 = at[k].get(F[k].door.get(c)), p1 = k < 2 ? at[k + 1].get(F[k + 1].door.get(c)) : [-58, FLOORS[3], 0], a0 = Math.atan2(p0[2] - z, p0[0] - x), a1 = Math.atan2(p1[2] - z, p1[0] - x); let t = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); t += (t < 0 ? -1 : 1) * TAU; // (once round, and up to half as much again)
-    const n = Math.ceil(Math.abs(t) * 2), pt = (i) => [x + Math.cos(a0 + t * i / n) * R, FLOORS[k] + (FLOORS[k + 1] - FLOORS[k]) * Math.min(1, Math.max(0, i - 1) / (n - 2)), z + Math.sin(a0 + t * i / n) * R], lo = pt(0), hi = pt(n); let q = lo; for (let i = 1; i <= n; i++) { const w = i === n ? hi : pt(i); segs.push([q, w, 3.3]); q = w; }
-    dig(p0, lo, 3.6, 1); rooms.push([lo, 5.8], [hi, 5.8]); // (room to turn)
-    if (k < 2) dig(hi, p1, 3.6, 1); else { const j = [-56, FLOORS[3] + 0.5, 0]; dig(hi, j, 3.6, Math.min(6, Math.hypot(hi[0] - j[0], hi[2]) / 8)); dig(j, [-22, 0.1, 0], 4.2, 2); segs.push([[-22, 0.1, 0], [13, 0.1, 0], MR]); } });
-  const f0 = away(F[0], F[0].door.get(C[0])), s = f0.q[f0.q.length - 1 - Math.floor(rnd() * 3)], start = at[0].get(s); rooms.push([start, 10.5]); // (one of the three furthest rooms from the way up)
-  const ways = F[0].E.filter((e) => e.includes(s)).map((e) => { const o = at[0].get(e[0] === s ? e[1] : e[0]); return Math.atan2(o[2] - start[2], o[0] - start[0]); }), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const F = grow(2), out = pick(F.open.filter((n) => n % N === N - 1)); // (the cell the way out climbs from: never fewer than two to pick from)
+  const at = new Map(F.open.map((n) => { const [x, z] = mid(n); return [n, [x + (rnd() - 0.5) * 7, FLOOR + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 7]]; }));
+  for (const [a, b] of F.E) dig(at.get(a), at.get(b)); for (const p of at.values()) rooms.push([p, 4.6 + rnd() * 2.2]);
+  { const p = at.get(out), j = [-50, -7.3, 0], l = Math.hypot(j[0] - p[0], p[2]), c = (j[0] - p[0]) / l, q = -p[2] / l, e = [p[0] + c * 9.5, p[1], p[2] + q * 9.5]; segs.push([p, e, 3.8]); dig(e, j, 3.6, Math.min(3, l / 12)); dig(j, [-22, 0.1, 0], 4.2, 2); segs.push([[-22, 0.1, 0], [13, 0.1, 0], MR]); } // (up and out: level until it's clear of the room, whose floor would leave a curb)
+  const f0 = away(F, out), s = f0.q[f0.q.length - 1 - Math.floor(rnd() * 3)], start = at.get(s); rooms.push([start, 10.5]); // (one of the three furthest rooms from the way out)
+  const ways = F.E.filter((e) => e.includes(s)).map((e) => { const o = at.get(e[0] === s ? e[1] : e[0]); return Math.atan2(o[2] - start[2], o[0] - start[0]); }), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const yaw = pick(ways) + (rnd() < 0.5 ? -0.55 : 0.55), post = []; // (a way on, in the corner of your eye)
   for (let t = 0; t < 200 && post.length < 3; t++) { const a = rnd() * TAU; if (ways.every((w) => off(a, w) > 0.75) && post.every((b) => off(a, b) > 0.9)) post.push(a); } // (pillars, never in a way out)
   post.forEach((a, i) => { const d = 5.9 + rnd() * 1.5; cols.push([start[0] + Math.cos(a) * d, start[2] + Math.sin(a) * d, [1.4, 1.1, 0.8][i], start[1]]); });
-  return { segs, rooms, cols, start, yaw, C };
+  return { segs, rooms, cols, start, yaw };
 }
 export function carve(seed) {
   const f = new Float32Array(VX * VY * VZ).fill(6), W = layout(seed);

@@ -8,7 +8,7 @@ import { makeTerrain, makeTextures } from "./terrain.js";
 import { makeSky } from "./sky.js";
 import { makeMoons } from "./moons.js";
 import { makeButte } from "./butte.js";
-import { Cave, MOUTH, BANDS, anyCave } from "./cave.js";
+import { Cave, MOUTH, anyCave } from "./cave.js";
 import { makeCave, caveTexture } from "./cavemesh.js";
 import { makeTrail } from "./trail.js";
 import { Rover } from "./rover.js";
@@ -24,7 +24,7 @@ import { airUniforms } from "./globe.js";
 import { makeVoyage } from "./voyage.js";
 
 const $ = (id) => document.getElementById(id), canvas = $("view"), cover = $("cover"), msg = $("msg"), frame = $("game"), q = new URLSearchParams(location.search); if (q.has("rock")) q.set("wall", q.get("rock") || 80); // (?rock: straight to the rock, no intro: the owner's shortcut)
-try { if (sessionStorage.getItem("booze-elroy-inbar")) { sessionStorage.removeItem("booze-elroy-inbar"); q.set("inbar", "1"); } } catch { /* no storage */ } // (the game's "ghostpen" cheat: straight into the bar, as ?inbar; the owner, 2026-12-10, for friends testing it)
+const PLACES = ["rock", "inbar", "hangar", "station", "lab", "mushrooms", "base", "verse", "beach", "island"]; try { const p = sessionStorage.getItem("booze-elroy-place"); sessionStorage.removeItem("booze-elroy-place"); if (PLACES.includes(p)) { q.set(p, "1"); if (p === "rock") q.set("wall", 80); } } catch { /* no storage */ } // (the game's "ghostpen" cheat: a menu of places to start, each as its own ?name; the owner, 2026-12-11)
 const made = new Promise((ok) => { const w = new Worker(new URL("./gen.worker.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { if (e.data.done) { ok(e.data.done); w.terminate(); }  }; w.postMessage(+q.get("cave") || anyCave()); w.onerror = (e) => { msg.textContent = "something broke: " + e.message; }; });
 const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance" }); renderer.toneMapping = THREE.NoToneMapping; renderer.localClippingEnabled = true;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.08, 14000);
@@ -57,7 +57,7 @@ addEventListener("resize", size); size();
 
 // ---- the game on the wall: Booze Elroy itself, running in a little page hidden behind this one; its picture is the paint
 const BARE = true; // for now (the owner, 2026-12-06): no title, menus or options on the rock: Enter shows a plain list of games (Pinback's Picks as they are now, unnamed: the game's own page for them, pared down), a game's end comes back to it, Esc there gives the rover back. false: the whole game, title screen first
-let askTrip = ["hangar", "ship", "fly", "station", "base", "lab", "ramp", "cavern", "grotto", "verse", "beach", "island", "museum", "mazehall", "hall"].find((n) => q.has(n)), art = null, playing = false, heldGame = false, loops = 0;
+let askTrip = ["hangar", "ship", "fly", "station", "base", "lab", "ramp", "cavern", "mushrooms", "grotto", "verse", "beach", "island", "museum", "mazehall", "hall"].find((n) => q.has(n)), art = null, playing = false, heldGame = false, loops = 0;
 const gw = () => frame.contentWindow, core = () => gw() && gw().__core, inGame = () => { const g = core().g; return g.scene && g.scene.name === "game" && !g.autoplay && !g.attract; };
 function selfPlay() { const c = core(); c.g.autoplay = true; c.setScene("game"); }
 function list() { const c = core(); c.setScene("picks"); const s = c.g.scene; if (s.pared) return; s.pared = true; const build = s.build; s.title = () => "select game mode"; s.build = function () { build.call(this); this.decor = this.decor.filter((d) => d.y < 22); }; s.build(); } // (just the names: no settings under them)
@@ -227,11 +227,11 @@ function tracks() {
   const me = body(), n = [tp(me.x + 64), tp(me.z + 64)];
   for (let a = 0; a < 2; a++) { let d = mod(n[a] - wiped[a] + TN / 2, TN) - TN / 2; const s = Math.sign(d); for (; d; d -= s) { const c = mod(wiped[a] + (s > 0 ? 1 : 0), TN); for (let i = 0; i < TN; i++) track[a ? c * TN + i : i * TN + c] = 0; wiped[a] = mod(wiped[a] + s, TN); } }
   if (foot) { const k = Math.floor(walk.pace / 0.85); if (k !== stride && walk.grounded) { stride = k; if (audio) audio.step(Math.min(1, Math.hypot(walk.vx, walk.vz) / 5)); const c = Math.cos(walk.yaw), s = Math.sin(walk.yaw), o = k % 2 ? 0.13 : -0.13, x = walk.x - s * o, z = walk.z + c * o; // (footprints)
-    if (walk.under) { const ch = BANDS.filter((b) => walk.y - data.my >= b).length, a = Math.floor((near(x - MOUTH.x) + 246) * 4), b = Math.floor((near(z - MOUTH.z) + 128) * 4); if (a >= 0 && b >= 0 && a < TN && b < TN) { const i = (b * TN + a) * 4 + ch; caveTrack[i] = Math.max(caveTrack[i], 150); caveFresh = true; } } else { for (const f of [-0.06, 0.07]) { const i = tp(z + s * f) * TN + tp(x + c * f); track[i] = Math.max(track[i], 215); } fresh = true; } } return; }
+    if (walk.under) { const a = Math.floor((near(x - MOUTH.x) + 246) * 4), b = Math.floor((near(z - MOUTH.z) + 128) * 4); if (a >= 0 && b >= 0 && a < TN && b < TN) { const i = (b * TN + a) * 4; caveTrack[i] = Math.max(caveTrack[i], 150); caveFresh = true; } } else { for (const f of [-0.06, 0.07]) { const i = tp(z + s * f) * TN + tp(x + c * f); track[i] = Math.max(track[i], 215); } fresh = true; } } return; }
   if (!rover.grounded || Math.hypot(rover.vx, rover.vz) < 0.15) return;
   odo += 1; const c = Math.cos(rover.yaw), s = Math.sin(rover.yaw);
   if (rover.under) { // (the cave has its own map, kept for good: your tracks are your thread)
-    const ch = BANDS.filter((b) => rover.y - data.my >= b).length; for (const side of [-0.86, 0.86]) for (const w of [-0.1, 0.1]) { const x = Math.floor((near(rover.x - MOUTH.x) - c * 1.1 - s * (side + w) + 246) * 4), z = Math.floor((near(rover.z - MOUTH.z) - s * 1.1 + c * (side + w) + 128) * 4); if (x >= 0 && z >= 0 && x < TN && z < TN) caveTrack[(z * TN + x) * 4 + ch] = 220; } caveFresh = true; return;
+    for (const side of [-0.86, 0.86]) for (const w of [-0.1, 0.1]) { const x = Math.floor((near(rover.x - MOUTH.x) - c * 1.1 - s * (side + w) + 246) * 4), z = Math.floor((near(rover.z - MOUTH.z) - s * 1.1 + c * (side + w) + 128) * 4); if (x >= 0 && z >= 0 && x < TN && z < TN) caveTrack[(z * TN + x) * 4] = 220; } caveFresh = true; return;
   }
   for (const side of [-0.86, 0.86]) for (const f of [-1.1, -0.95]) for (const w of [-0.09, 0.03, 0.1]) { const x = tp(rover.x + c * f - s * (side + w)), z = tp(rover.z + s * f + c * (side + w)), o = z * TN + x; track[o] = Math.max(track[o], 200 + (odo % 3) * 25); }
   fresh = true;
