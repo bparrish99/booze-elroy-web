@@ -14,6 +14,9 @@ import STONE_N from "./museum/marble_01_nor_gl.jpg?url";
 import STONE_R from "./museum/marble_01_rough.jpg?url";
 import GRAN_C from "./museum/granite_tile_diff.jpg?url";
 import GRAN_N from "./museum/granite_tile_nor_gl.jpg?url";
+import VIEW0 from "./museum/hall-view-0.webp?url";
+import VIEW1 from "./museum/hall-view-1.webp?url";
+import VIEW2 from "./museum/hall-view-2.webp?url";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---- the plan (metres, the site's frame)
@@ -68,7 +71,7 @@ export function makeMuseumBuilt(root, X) {
     for (const s of [-1, 1]) { const vx = x + s * 0.6, vy = ct + 0.12; put("plain", at(new THREE.CylinderGeometry(0.3, 0.3, 1.28, 28), vx, vy, COLZ, 0, PI / 2), porch); // (the bolster, front to back)
       for (const f of [-1, 1]) put("plain", at(volute.clone(), vx, vy, COLZ + f * 0.645, s > 0 ? 0 : PI), porch); } // (the scroll on its face)
     bx("plain", x - 0.94, ct + 0.36, COLZ - 0.66, x + 0.94, ct + 0.44, COLZ + 0.66, porch); bx("plain", x - 0.78, EY0 - 0.16, COLZ - 0.78, x + 0.78, EY0, COLZ + 0.78, porch); // (the canalis between the scrolls; the abacus)
-    circles.push([x, COLZ, 0.82]); }
+    circles.push([x, COLZ, 0.66]); }
 
   // ---- the entablature over the portico: architrave in two fasciae, the frieze (carved below), the cornice with dentils; the portico's coffered ceiling
   const EX = 12.6; bx("stone", -EX, EY0, -0.5, EX, ARCH - 0.55, 4.3); bx("stone", -EX, ARCH - 0.55, -0.5, EX, ARCH, 4.4); bx("stone", -EX, ARCH, -0.5, EX, FRZ, 4.3, 0.97);
@@ -81,24 +84,26 @@ export function makeMuseumBuilt(root, X) {
       const g3 = new THREE.BoxGeometry(L, 0.08, 6.0); g3.rotateZ(-s * slope); g3.translate(s * (EX + 0.3) / 2, EY + (PED - EY) / 2 + 0.5, 1.95); put("roof", g3, 1); } }
 
   // ---- the main block's walls: the front behind the columns with its three doorways, the sides and back with tall windows; the entablature runs round it
-  const doors = [[0, 3.0, 5.6], [-6, 2.0, 4.6], [6, 2.0, 4.6]]; // (x, width, height)
+  const views = [], doors = [[0, 3.0, 5.6], [-6, 2.0, 4.6], [6, 2.0, 4.6]]; // (x, width, height)
   { const xs = [MAIN.x0, ...doors.flatMap(([x, w]) => [x - w / 2, x + w / 2]).sort((a, b) => a - b), MAIN.x1]; for (let i = 0; i < xs.length - 1; i++) { const a = xs[i], b = xs[i + 1], d = doors.find(([x, w]) => Math.abs(x - w / 2 - a) < 1e-6); if (d) bx("stone", a, PH + d[2], -0.6, b, EY, 0, porch); else bx("stone", a, PH, -0.6, b, EY, 0, porch); }
     // (the openings: walls either side and above; inside each, a dark vestibule, the reveals, the stone surround, a hood on the middle one, the bronze doors)
   }
   for (const [x, w, h] of doors) { const y = PH, x0 = x - w / 2, x1 = x + w / 2;
-    bx("dark", x0, y, -2.0, x1, y + h, -1.9, 0.3); bx("stone", x0 - 0.02, y, -1.9, x0, y + h, -0.6, 0.45); bx("stone", x1, y, -1.9, x1 + 0.02, y + h, -0.6, 0.45); // (the vestibule's back; the reveals, in shade)
+    const tr = w > 2.5 ? 1.3 : 1.0, dz = -0.55, leafH = h - tr, lw = w / 2, VZ = -2.4; // (the bronze leaves stand open: the owner, 2026-12-11, couldn't tell how to get in)
+    bx("stone", x0 - 0.02, y, VZ, x0, y + leafH, -0.6, 0.72); bx("stone", x1, y, VZ, x1 + 0.02, y + leafH, -0.6, 0.72); bx("stone", x0, y + leafH, VZ, x1, y + leafH + 0.05, -0.6, 0.6); bx("dark", x0, y + leafH + 0.05, -1.0, x1, y + h, -0.9, 0.3); bx("stone", x0 - 0.02, y + leafH, -0.9, x0, y + h, -0.6, 0.45); bx("stone", x1, y + leafH, -0.9, x1 + 0.02, y + h, -0.6, 0.45); bx("pave", x0, y - 0.02, VZ, x1, y + 0.012, 0, 0.8); // (the passage in: its sides, ceiling, floor; behind the transom, dark)
+    views.push([x, y, VZ + 0.01, w, leafH]); // (at its end, the hall itself)
     for (const s of [-1, 1]) bx("stone", s < 0 ? x0 - 0.42 : x1, y, 0, s < 0 ? x0 : x1 + 0.42, y + h + 0.42, 0.14, porch); bx("stone", x0 - 0.42, y + h, 0, x1 + 0.42, y + h + 0.42, 0.14, porch); // (the surround)
     if (w > 2.5) { bx("stone", x0 - 0.7, y + h + 0.42, -0.1, x1 + 0.7, y + h + 0.62, 0.55, porch); bx("stone", x0 - 0.9, y + h + 0.62, -0.1, x1 + 0.9, y + h + 0.9, 0.7, porch); for (const s of [-1, 1]) bx("stone", (s < 0 ? x0 - 0.62 : x1 + 0.42), y + h - 0.6, 0.14, (s < 0 ? x0 - 0.42 : x1 + 0.62), y + h + 0.42, 0.5, porch); } // (the hood on its consoles)
-    const tr = w > 2.5 ? 1.3 : 1.0, dz = -0.55, leafH = h - tr; // the bronze: two leaves, each a frame and three raised panels; a grille in the transom over dark glass
-    for (const s of [-1, 1]) { const a = s < 0 ? x0 : x, b = s < 0 ? x : x1; bx("bronze", a, y, dz - 0.06, b, y + leafH, dz, 1); const pw = (b - a) - 0.36; for (let p = 0; p < 3; p++) { const ph = (leafH - 0.18 * 4) / 3, py = y + 0.18 + p * (ph + 0.18); bx("bronze", a + 0.18, py, dz, a + 0.18 + pw, py + ph, dz + 0.035, 1); bx("bronze", a + 0.26, py + 0.08, dz + 0.035, a + 0.1 + pw, py + ph - 0.08, dz + 0.06, 1); }
-      put("polish", at(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 10), x - s * 0.12, y + leafH * 0.48, dz + 0.12), 1); for (const yy of [-0.45, 0.45]) bx("polish", x - s * 0.12 - 0.015, y + leafH * 0.48 + yy - 0.015, dz + 0.0, x - s * 0.12 + 0.015, y + leafH * 0.48 + yy + 0.015, dz + 0.12, 1); }
+    // the bronze: two leaves, each a frame and three raised panels, swung in flat against the sides; a grille in the transom over dark glass
+    for (const s of [-1, 1]) { const X = (d) => (s < 0 ? x0 + d : x1 - d), lb = (k, d0, yy0, u0, d1, yy1, u1) => bx(k, Math.min(X(d0), X(d1)), yy0, -0.62 - u1, Math.max(X(d0), X(d1)), yy1, -0.62 - u0, 1); lb("bronze", 0.02, y + 0.02, 0, 0.08, y + leafH - 0.03, lw); const pw = lw - 0.36; for (let p = 0; p < 3; p++) { const ph = (leafH - 0.18 * 4) / 3, py = y + 0.18 + p * (ph + 0.18); lb("bronze", 0.08, py, 0.18, 0.115, py + ph, 0.18 + pw); lb("bronze", 0.115, py + 0.08, 0.26, 0.14, py + ph - 0.08, 0.1 + pw); }
+      put("polish", at(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 10), X(0.2), y + leafH * 0.48, -0.62 - lw + 0.12), 1); for (const yy of [-0.45, 0.45]) lb("polish", 0.08, y + leafH * 0.48 + yy - 0.015, lw - 0.135, 0.2, y + leafH * 0.48 + yy + 0.015, lw - 0.105); }
     bx("bronze", x0, y + leafH, dz - 0.06, x1, y + leafH + 0.12, dz + 0.04, 1); bx("glass", x0, y + leafH + 0.12, dz - 0.1, x1, y + h, dz - 0.05, 1); const nb = Math.round(w / 0.22); for (let i = 1; i < nb; i++) { const bxx = x0 + w * i / nb; bx("bronze", bxx - 0.015, y + leafH + 0.12, dz - 0.05, bxx + 0.015, y + h, dz, 1); }
     put("bronze", at(new THREE.TorusGeometry(Math.min(0.42, tr * 0.36), 0.03, 8, 40), x, y + leafH + 0.12 + (tr - 0.12) / 2, dz - 0.02), 1); }
   bx("stone", MAIN.x0, PH, MAIN.z0, MAIN.x0 + 0.6, EY, -0.6, 0.86); bx("stone", MAIN.x1 - 0.6, PH, MAIN.z0, MAIN.x1, EY, -0.6, 0.86); bx("stone", MAIN.x0, PH, MAIN.z0, MAIN.x1, EY, MAIN.z0 + 0.6, 0.86); // (sides and back)
   bx("stone", MAIN.x0 + 0.6, EY - 0.6, MAIN.z0 + 0.6, MAIN.x1 - 0.6, EY, -0.6, 0.9); // (the roof, behind the parapet)
   const band = (x0, z0, x1, z1, y0, y1, out) => bx("stone", x0 - out, y0, z0 - out, x1 + out, y1, z1 + out, (x, y, z, nx, ny) => (ny < -0.5 ? 0.72 : 0.96));
   band(MAIN.x0, MAIN.z0, MAIN.x1, -0.5, ARCH, FRZ, 0.08); band(MAIN.x0, MAIN.z0, MAIN.x1, -0.5, FRZ, FRZ + 0.18, 0.2); band(MAIN.x0, MAIN.z0, MAIN.x1, -0.5, FRZ + 0.18, EY, 0.5); band(MAIN.x0, MAIN.z0, MAIN.x1, -0.5, EY, EY + 0.9, 0.0); // (round the block; a parapet over it)
-  band(MAIN.x0, MAIN.z0, MAIN.x1, MAIN.z1 - 0.5, PH, PH + 1.0, 0.12); // (a base course)
+  band(MAIN.x0, MAIN.z0, MAIN.x1, -3.2, PH, PH + 1.0, 0.12); // (a base course: round the sides and back, stopping behind the front wall: it ran across the doorways, a step three feet high)
   // windows: a dark pane, a bronze frame and mullions, a stone surround, sill and cornice; pilasters between, each with a little capital
   function windowOn(face, c, y0, w, h) { // face: [ox, oz, nx, nz] (a point on the wall and its outward normal), c: the window's centre along the wall
     const [ox, oz, nx, nz] = face, tx = -nz, tz = nx, P = (u, v, d) => [ox + tx * u + nx * d, v, oz + tz * u + nz * d], bb = (k, u0, v0, d0, u1, v1, d1, ao) => { const a = P(u0, v0, d0), b = P(u1, v1, d1); bx(k, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2]), ao); };
@@ -223,12 +228,14 @@ export function makeMuseumBuilt(root, X) {
     dark: hz(new THREE.MeshStandardMaterial({ color: 0x0b0a09, vertexColors: true, roughness: 0.9 })), glass: hz(new THREE.MeshStandardMaterial({ color: 0x23323a, vertexColors: true, metalness: 0.9, roughness: 0.07, envMapIntensity: 1.4, side: THREE.DoubleSide })),
     roof: hz(new THREE.MeshStandardMaterial({ color: 0x5c6468, vertexColors: true, metalness: 0.3, roughness: 0.65 })), hedge: hz(new THREE.MeshStandardMaterial({ color: 0x2b4a1c, vertexColors: true, roughness: 0.95 })) };
   for (const k of Object.keys(B)) if (B[k].length && M[k]) { const g = mergeGeometries(B[k]); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, M[k]); G.add(mesh); if (k === "pave") mesh.material.polygonOffset = true, mesh.material.polygonOffsetFactor = -1, mesh.material.polygonOffsetUnits = -2; }
+  views.forEach(([x, y, z, w, h], i) => { const t = ld.load([VIEW0, VIEW1, VIEW2][i]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(0.8, 0.75, 0.66) })); m.position.set(x, y + h / 2, z); G.add(m); }); // (through each open door, the great hall: pictures of it, taken from where you'd stand: scripts/hall-views.mjs; retake them when the hall changes)
   for (const [pl, t] of plaques) { pl.material = hz(new THREE.MeshStandardMaterial({ map: t, metalness: 0.85, roughness: 0.4 })); G.add(pl); }
 
-  // ---- walking: the podium only by its steps (its edges and balustrade a band you can't cross), the columns, the walls (the doors shut for now), the pedestals, planters, lamps
-  const R = 0.26, inPod = (a, b, m) => a > POD.x0 - m && a < POD.x1 + m && b > POD.z0 - m && b < POD.z1 + m, onSteps = (a, b) => a > STEPS.x0 + R && a < STEPS.x1 - R && b > POD.z1 - R && b < SZ1 + R;
+  // ---- walking: the podium only by its steps (its edges and balustrade a band you can't cross), the columns, the walls, the pedestals, planters, lamps
+  const R = 0.26, inPod = (a, b, m) => a > POD.x0 - m && a < POD.x1 + m && b > POD.z0 - m && b < POD.z1 + m, onSteps = (a, b) => a > STEPS.x0 + R && a < STEPS.x1 - R && b > POD.z1 - 0.6 && b < SZ1 + R; /* (right through the edge's band, 0.55 deep: stopping short of its inside left an invisible wall on the top step) */
   const onStair = (a, b) => b > STAIR.b0 + 0.2 && b < STAIR.b1 && Math.abs(a) < STAIR.hw + 0.3, stairY = (b) => { for (const [c0, c1, y] of STAIR.segs) if (b >= c0 && b < c1) return y; return STAIR.segs.at(-1)[2]; };
   function walk(x, z) { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz; if (onStair(a, b) && b > PLAZA.z1) return Math.abs(a) < STAIR.hw - R; /* (the stairs: between their cheek walls, on and off only at the ends) */ if (Math.abs(a) > 34 || b > 34 || b < -34) return null;
+    if (b < 0.35 && b > -1.9 && doors.some(([c, w]) => Math.abs(a - c) < w / 2 - 0.2 - R)) return true; // (through an open door)
     for (const q of solids) if (a > q[0] - R && a < q[2] + R && b > q[1] - R && b < q[3] + R) return false; for (const [cx, cz, r] of circles) if (Math.hypot(a - cx, b - cz) < r + R) return false;
     if (inPod(a, b, R) && !inPod(a, b, -0.55) && !onSteps(a, b)) return false; // (the edge: the balustrade inside it, the steps the only way up)
     if (inPod(a, b, -0.55) && (a < MAIN.x0 - 0.2 || a > MAIN.x1 + 0.2) && b > WING.z1 - 0.3) return false; // (the terrace in front of the wings: walled off by the balustrade's return; only the portico)
@@ -240,7 +247,10 @@ export function makeMuseumBuilt(root, X) {
   function frame(dt) { T += dt; const d = X.day ? X.day() : { lamps: 0, night: 0 }; flood.value = d.lamps * (0.45 + 0.55 * d.night); globeM.emissiveIntensity = 0.1 + 2.6 * d.lamps; for (const s of globes) { s.material.opacity = d.lamps * 0.55; s.scale.setScalar(1.1 + 0.5 * d.night); }
     for (const b of banners) b.g.rotation.x = 0.035 * Math.sin(T * 0.9 + b.ph) + 0.02 * Math.sin(T * 2.3 + b.ph * 2) - 0.02; }
   const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("at") : null, [qa, qb, qy, qp] = q ? q.split(",").map(Number) : [0, PLAZA.z1 - 2.5, 0, 0.1], [sx, sz] = toW(qa, qb);
-  const doorAt = (x, z, yaw) => { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz; if (b < 0 || b > 2.4 || Math.cos(yaw - Math.atan2(-SITE.fz, -SITE.fx)) < 0.4) return -1; return doors.findIndex(([dx2, w]) => Math.abs(a - dx2) < w / 2 + 0.5); }; // (on the portico, facing one of the doors, close: E goes in)
+  const doorAt = (x, z, yaw) => { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz; if (b < -2 || b > 4.6 || Math.cos(yaw - Math.atan2(-SITE.fz, -SITE.fx)) < 0.4) return -1; return doors.findIndex(([dx2, w]) => Math.abs(a - dx2) < w / 2 + 1); };
+  const round = (x, z, yaw, dt) => { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz, hx = Math.cos(yaw), hz2 = Math.sin(yaw), ha = hx * SITE.fz - hz2 * SITE.fx, hb = hx * SITE.fx + hz2 * SITE.fz;
+    for (const [cx, cz, r] of circles) { const u = a - cx, v = b - cz, d = Math.hypot(u, v); if (d > r + R + 0.08 || d < 1e-3) continue; const n = [u / d, v / d], into = -(ha * n[0] + hb * n[1]); if (into < 0.02) return null; const to = doors.reduce((m, [c]) => (Math.abs(c - cx) < Math.abs(m - cx) ? c : m), 99) - cx, side = into > 0.8 && cz === COLZ ? (-n[1] * to >= 0 ? 1 : -1) /* (head on: the side its door is on) */ : ha * -n[1] + hb * n[0] >= 0 ? 1 : -1, t = [-n[1] * side, n[0] * side], q = r + R + 0.03, m = 1.7 * dt, e = [cx + n[0] * q + t[0] * m, cz + n[1] * q + t[1] * m]; return toW(e[0], e[1]); } return null; }; // (walking straight into a column: round it, not stuck on it)
+  const through = (x, z) => { const dx = x - SITE.x, dz = z - SITE.z, a = dx * SITE.fz - dz * SITE.fx, b = dx * SITE.fx + dz * SITE.fz; return b < -0.9 && b > -2.5 ? doors.findIndex(([c, w]) => Math.abs(a - c) < w / 2) : -1; }, faceIn = Math.atan2(-SITE.fz, -SITE.fx); // (walked in through one: its number) // (on the portico, facing one of the doors, close: E goes in)
   const doorSpot = (a) => { const [x, z] = toW(a, 1.5); return { x, z, yaw: Math.atan2(SITE.fz, SITE.fx), y: TOP + PH }; }; // (just outside a door, facing the steps: coming out)
-  return { doorAt, doorSpot, doors: doors.map(([x]) => x), walk, floor, frame, group: G, top: TOP, start: { x: sx, z: sz, yaw: Math.atan2(-SITE.fz, -SITE.fx) + (qy || 0), pitch: qp ?? 0.1 } }; // (start: on the plaza, facing the steps; &at=across,toward-the-front,turn,pitch in the site's frame, for close-ups)
+  return { doorAt, through, round, faceIn, doorSpot, doors: doors.map(([x]) => x), walk, floor, frame, group: G, top: TOP, start: { x: sx, z: sz, yaw: Math.atan2(-SITE.fz, -SITE.fx) + (qy || 0), pitch: qp ?? 0.1 } }; // (start: on the plaza, facing the steps; &at=across,toward-the-front,turn,pitch in the site's frame, for close-ups)
 }
