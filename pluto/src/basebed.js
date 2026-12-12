@@ -10,7 +10,7 @@ import { plantKit } from "./plants.js";
 const PI = Math.PI;
 const WAL = [0.42, 0.25, 0.14], WALD = [0.26, 0.15, 0.08], BRASS = [0.85, 0.6, 0.28], DARK = [0.03, 0.028, 0.026], LEA = [0.5, 0.26, 0.14], LEA2 = [0.32, 0.17, 0.1];
 const LINEN = [0.8, 0.77, 0.72], DUV = [0.16, 0.2, 0.3], OCHRE = [0.6, 0.38, 0.12], WARM = [1, 0.78, 0.5];
-export function buildBed({ add, block, bulb, panel, seats, d }) {
+export function buildBed({ add, block, bulb, panel, seats, fish, d }) {
   const T = roomKit({ add, block, panel, seats }, d), { x, z, bay, bx, foot, card, face, screen, chair, mug, book } = T;
   const P = plantKit(add, 41), { R, mesh, leaf, tuft, stemmed } = P;
   const wood = (B, w, h, dp, a, b, y, t = WAL, o) => bx(B, w, h, dp, a, b, y, "walnut", t, o);
@@ -92,17 +92,17 @@ export function buildBed({ add, block, bulb, panel, seats, d }) {
     bx(B, 2 * aw, 0.07, b1 - b0, 0, (b0 + b1) / 2, y0 + 0.035, "paint", [0.62, 0.55, 0.42]); add(box(2 * aw, 0.012, 0.08, 0.004, 0.3), "glow", { at: B.at(0, (b0 + b1) / 2, y1 - 0.01), turn: B.turn, tint: [0.7, 0.95, 1.2], ghost: true }); bulb(...B.at(0, 0.3, y1 - 0.08), [0.03, 0.12, 0.22].map((v) => v * 0.25), 0.15);
     for (const y of [y0 + 0.005, y1 - 0.005]) bx(B, 2 * aw, 0.012, 0.014, 0, b1 + 0.01, y, "paint", DARK);
     foot(B, -1.16, 1.16, 0, 0.56);
-    const M = mesh(), tOf = Math.atan2(B.t[2], B.t[0]);
+    const M = mesh(), tOf = Math.atan2(B.t[2], B.t[0]), o0 = B.at(0, 0, 0), o1 = B.at(0, 1, 0), tank = { x: o0[0], z: o0[2], near: 13, o: [o0[0], o0[2]], t: [B.t[0], B.t[2]], n: [o1[0] - o0[0], o1[2] - o0[2]], a: [-aw + 0.01, aw - 0.01], b: [b0 + 0.02, b1 - 0.01], y: [y0 + 0.16, y1 - 0.08], fish: [] }; fish.push(tank);
     for (const [a, b, s, t] of [[-0.7, 0.2, 0.09, [0.3, 0.28, 0.26]], [-0.55, 0.32, 0.06, [0.42, 0.38, 0.33]], [0.5, 0.18, 0.12, [0.25, 0.24, 0.23]], [0.72, 0.3, 0.07, [0.4, 0.36, 0.3]], [0.1, 0.2, 0.05, [0.35, 0.32, 0.28]]]) M.put(ball(s, 10, 7), B.at(a, b, y0 + 0.07), t, [1.3, 0.9, 1]);
     for (const [a, b, h] of [[-0.85, 0.15, 0.5], [-0.62, 0.25, 0.35], [0.38, 0.14, 0.55], [0.62, 0.2, 0.4], [0.88, 0.3, 0.3], [-0.2, 0.13, 0.3]]) tuft(M, B.at(a, b, y0 + 0.07), 9, h, [0.12, 0.4, 0.12], { elev: 1.45, droop: 0.25, wid: 0.01, spread: 0.04 });
     // the lionfish: striped body, a fan of striped spines, broad pectoral fins
-    { const c = B.at(-0.1, 0.27, 1.25), yaw = tOf + 0.25, K = 1.6, f = [Math.cos(yaw), 0, Math.sin(yaw)], s = [-f[2], 0, f[0]], at = (u, v, w) => c.map((q, i) => q + f[i] * u + s[i] * w + (i === 1 ? v : 0) * 0 + (f[i] * u + s[i] * w + (i === 1 ? v : 0)) * (K - 1));
-      M.put(ball(0.05 * K, 14, 10), c, [0.7, 0.18, 0.1], [2.0, 1.1, 0.75], -yaw); for (let i = 0; i < 5; i++) M.put(ball(0.05 * K, 12, 8), at(-0.06 + i * 0.028, 0, 0), [0.92, 0.88, 0.8], [0.12, 1.08 - i * 0.07, 0.78 - i * 0.04], -yaw); M.put(ball(0.008 * K, 6, 4), at(0.082, 0.012, 0.022), DARK); M.put(ball(0.008 * K, 6, 4), at(0.082, 0.012, -0.022), DARK);
+    { const M = mesh(), c = B.at(-0.1, 0.27, 1.25), yaw = tOf + 0.25, K = 1.25, /* (it was 1.6: too long to turn round in there) */ f = [Math.cos(yaw), 0, Math.sin(yaw)], s = [-f[2], 0, f[0]], at = (u, v, w) => c.map((q, i) => q + f[i] * u + s[i] * w + (i === 1 ? v : 0) * 0 + (f[i] * u + s[i] * w + (i === 1 ? v : 0)) * (K - 1));
+      M.put(ball(0.05 * K, 14, 10), c, [0.7, 0.18, 0.1], [2.0, 1.1, 0.75], yaw); for (let i = 0; i < 5; i++) M.put(ball(0.05 * K, 12, 8), at(-0.06 + i * 0.028, 0, 0), [0.92, 0.88, 0.8], [0.12, 1.08 - i * 0.07, 0.78 - i * 0.04], yaw); M.put(ball(0.008 * K, 6, 4), at(0.082, 0.012, 0.022), DARK); M.put(ball(0.008 * K, 6, 4), at(0.082, 0.012, -0.022), DARK);
       for (let i = 0; i < 11; i++) { const u = 0.06 - i * 0.014; leaf(M, at(u, 0.04, 0), yaw + PI, 1.3 - i * 0.06, (0.09 + 0.02 * Math.sin(i)) * K, 0.004 * K, -0.2, i % 2 ? [0.9, 0.85, 0.78] : [0.55, 0.12, 0.08], { shape: "blade", fold: 0, n: 3 }); }
       for (const w of [-1, 1]) for (let i = 0; i < 7; i++) leaf(M, at(0.03, -0.01, w * 0.03), yaw + PI + w * (0.6 + i * 0.16), -0.25 + i * 0.03, 0.12 * K, 0.012 * K, 0.3, i % 2 ? [0.85, 0.8, 0.72] : [0.55, 0.15, 0.1], { shape: "long", fold: 0, n: 3 });
-      leaf(M, at(-0.1, 0, 0), yaw + PI, 0.1, 0.07 * K, 0.035 * K, 0, [0.6, 0.3, 0.2], { shape: "round", fold: 0, n: 3 }); }
-    for (let i = 0; i < 8; i++) { const a = -0.8 + i * 0.22 + 0.05 * Math.sin(i * 3), c = B.at(a, 0.2 + 0.18 * ((i * 5) % 3) / 2, 1.0 + ((i * 7) % 5) * 0.11), yaw = tOf + (i % 2 ? PI : 0) + 0.2 * Math.sin(i), col = i % 3 === 0 ? [0.1, 0.25, 0.85] : [0.95, 0.78, 0.08];
-      M.put(ball(0.022, 10, 8), c, col, [1.5, 1.2, 0.45], -yaw); leaf(M, [c[0] - Math.cos(yaw) * 0.03, c[1], c[2] - Math.sin(yaw) * 0.03], yaw + PI, 0, 0.03, 0.018, 0, col.map((v) => v * 0.8), { shape: "round", fold: 0, n: 2 }); }
+      leaf(M, at(-0.085, 0, 0), yaw + PI, 0.1, 0.07 * K, 0.035 * K, 0, [0.6, 0.3, 0.2], { shape: "round", fold: 0, n: 3 }); M.done("paint", { who: "lionfish", ghost: true }); tank.fish.push({ who: "lionfish", at: at(-0.04, 0, 0), yaw, r: 0.17, half: 0.185, lion: true }); }
+    for (let i = 0; i < 8; i++) { const M = mesh(), a = -0.8 + i * 0.22 + 0.05 * Math.sin(i * 3), c = B.at(a, 0.2 + 0.18 * ((i * 5) % 3) / 2, 1.0 + ((i * 7) % 5) * 0.11), yaw = tOf + (i % 2 ? PI : 0) + 0.2 * Math.sin(i), col = i % 3 === 0 ? [0.1, 0.25, 0.85] : [0.95, 0.78, 0.08];
+      M.put(ball(0.022, 14, 8), c, col, [1.5, 1.2, 0.45], yaw); leaf(M, [c[0] - Math.cos(yaw) * 0.022, c[1], c[2] - Math.sin(yaw) * 0.022], yaw + PI, 0, 0.038, 0.018, 0, col.map((v) => v * 0.8), { fold: 0, n: 4 }); for (const w of [-1, 1]) M.put(ball(0.0035, 6, 4), [c[0] + Math.cos(yaw) * 0.022 - Math.sin(yaw) * w * 0.008, c[1] + 0.004, c[2] + Math.sin(yaw) * 0.022 + Math.cos(yaw) * w * 0.008], DARK); M.done("paint", { who: "reef" + i, ghost: true }); tank.fish.push({ who: "reef" + i, at: c, yaw, r: 0.05, half: 0.055, slow: 0.8 }); }
     M.done();
     for (let i = 0; i < 9; i++) add(ball(0.004 + (i % 3) * 0.002, 6, 4), "glow", { at: B.at(0.75, 0.38, y0 + 0.12 + i * 0.07), tint: [0.4, 0.55, 0.6], ghost: true });
     // over it, an old star chart

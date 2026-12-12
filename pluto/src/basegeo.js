@@ -184,9 +184,9 @@ export function build() {
   // ---- the lab: its own file (baselab.js), a working geochemistry lab
   K.room = "lab"; buildLab({ add, block, bulb, panel, seats, d: DOMES[0] });
   // ---- the garden: its own file (basegarden.js), a bright hydroponics bay
-  K.room = "garden"; buildGarden({ add, block, bulb, panel, seats, d: DOMES[1] });
+  K.room = "garden"; K.fish = []; /* (the two tanks' fish: basefish.js moves them) */ buildGarden({ add, block, bulb, panel, seats, fish: K.fish, d: DOMES[1] });
   // ---- the bedroom: its own file (basebed.js), a captain's quarters
-  K.room = "bed"; buildBed({ add, block, bulb, panel, seats, d: DOMES[2] });
+  K.room = "bed"; buildBed({ add, block, bulb, panel, seats, fish: K.fish, d: DOMES[2] });
   // ---- the lounge: its own file (baselounge.js), a retro-future cocktail lounge; the machine stays here
   { K.room = "lounge";
     // the machine

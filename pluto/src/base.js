@@ -11,6 +11,7 @@ import { Rover } from "./rover.js";
 import { labArt } from "./labart.js";
 import { ground as groundAt } from "./charonground.js";
 import { makePortal } from "./portal.js";
+import { makeFish } from "./basefish.js";
 import SPR from "../../assets/sprites/spr16.png?inline";
 import BANNER from "../../assets/images/banner.png?inline";
 const PI = Math.PI, tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, picture = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
@@ -99,7 +100,8 @@ export async function makeBase(renderer) {
       e.y = Math.max(e.y, groundAt(e.x, e.z) + 0.6); aim.set(rover.x, chase.y + 1.5, rover.z); camera.up.set(0, 1, 0); }
     camera.position.copy(e); camera.lookAt(aim); camera.updateMatrixWorld(); rover.mesh.visible = P.view !== "in"; /* (hidden from the seat, as on Pluto: its mast was in the way) */ }
   let lean = 0; const LV = new THREE.Vector3(), LE = new THREE.Vector3(), LU = new THREE.Vector3(0, 1, 0), LM = new THREE.Matrix4(), LQ = new THREE.Quaternion(), LN = new THREE.Vector3(), LR = new THREE.Euler();
-  P.frame = (dt, k, camera, playing, sound) => { if (P.hissNow) { if (sound) sound.hiss(P.hissNow, 1); P.hissNow = 0; } if (P.outPending && P.canGetOut()) { P.outPending = false; P.getOut(); } if (P.drive) driving(dt, k, camera); else { if (P.sit) seated(dt, k); else P.move(dt, k, () => sound && sound.step(0.5)); P.look(dt, camera, playing); }
+  P.fish = makeFish(P, g.fish);
+  P.frame = (dt, k, camera, playing, sound) => { P.fish.frame(dt, me.x, me.z); if (P.hissNow) { if (sound) sound.hiss(P.hissNow, 1); P.hissNow = 0; } if (P.outPending && P.canGetOut()) { P.outPending = false; P.getOut(); } if (P.drive) driving(dt, k, camera); else { if (P.sit) seated(dt, k); else P.move(dt, k, () => sound && sound.step(0.5)); P.look(dt, camera, playing); }
     { const want = playing && P.atBarCab() ? 1 : 0; lean += Math.sign(want - lean) * Math.min(Math.abs(want - lean), dt * 1.6); if (lean > 0) { const q = smooth(0, 1, lean), sc = g.screen2, at = LV.set(...sc.at); LN.set(0, 0, 1).applyEuler(LR.set(-sc.lean, -Math.PI / 2 + sc.yaw, 0, "YXZ")); LE.copy(camera.position).lerp(LN.multiplyScalar(0.6).add(at), 0.65); LM.lookAt(LE, at, LU); LQ.setFromRotationMatrix(LM); camera.position.lerp(LE, q); camera.quaternion.slerp(LQ, q); camera.updateMatrixWorld(); } } /* (leaning in over the bar-top machine while it's played: up and over it, about 30 degrees off straight on (the owner: not "such a severe angle"), still on your stool) */ if (sound) sound.frame(0, 1);
     const c = Math.cos(rover.yaw), sn = Math.sin(rover.yaw), hx = Math.abs(c) * 1.35 + Math.abs(sn) * 1.05, hz = Math.abs(sn) * 1.35 + Math.abs(c) * 1.05; rs[0] = rover.x - hx; rs[1] = rover.z - hz; rs[2] = rover.x + hx; rs[3] = rover.z + hz; // (solid to you on foot)
     // the airlocks (the base's garage, the portal's bay): the air goes out (3 s) before the big door opens, and comes back (2.5 s) once it's shut; only one door open at a time
