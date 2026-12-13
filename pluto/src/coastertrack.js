@@ -3,7 +3,8 @@
 // In the bay between the cabana and the lighthouse (the beach's own coordinates). A double out-and-back, as compact as the real ones (the owner, after the first ride: no
 // "lazy meandering", two trips out instead of one, the lift "completely straight, with a chain"): out of the station, one tight turn, the lift, the turn at the top;
 // out toward the lighthouse along the sea side, a high turn back TOWARD THE BEACH (the owner: all of it inside one rectangle, nothing further out than the first drop),
-// back beside the lift over a hill; a turn, out and back again in the middle, inside the first; then home under it and through the lift's own timber.
+// back beside the lift over a hill; a turn, out and back again in the middle, inside the first, its two ways crossing in a long X (the owner: "right now, the coaster is all right turns"):
+// over a hill, round to the left, back under that hill; then home under the first trip and through the lift's own timber.
 const G = 9.81, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // [x, z, y]: what the curve is pulled toward (a cubic B-spline: dead straight wherever four in a row are, a little inside them in the bends and at the crests)
 export const PTS = [
@@ -13,11 +14,12 @@ export const PTS = [
   [-59.5, 69, 24.8], [-64, 69, 18.4], [-68.5, 69, 11], [-74, 69, 4.6], [-80.5, 69, 2], [-88, 69, 2], [-96, 69, 4.6], [-104.5, 69, 9.8], [-113, 69, 13.8], // out: THE first drop, steep (the owner: "more pronounced"), up to the far turn
   [-121, 68.4, 15], [-128.5, 65.4, 14.8], [-133, 59.5, 14.4], [-133, 52.5, 13.8], [-128.5, 47.4, 12.6], [-121, 45, 10.4], // round, toward the beach
   [-113, 45, 6.4], [-105, 45, 3.4], [-97, 45, 3.2], [-89, 45, 6.4], [-81, 45, 9.7], [-73, 45, 10.6], [-65.5, 45, 10], // back beside the lift: a drop, a hill
-  [-58.5, 45, 10], [-52.2, 47.6, 10.5], [-49.6, 54, 10.6], [-52.2, 60.4, 10.4], [-58.5, 63, 9.6], // the near turn
-  [-65, 63, 7.6], [-73, 63, 4.6], [-81, 63, 2.8], [-89, 63, 3.8], [-97, 63, 7.4], [-105, 63, 11], // out again, between
-  [-112.5, 63.4, 12.8], [-118, 61.7, 13.2], [-120.4, 57, 13.1], [-118, 52.3, 12.4], [-112.5, 50.8, 9.8], // the tight turn inside the first
-  [-105, 51, 5.6], [-97, 51, 2.9], [-89, 51, 3.8], [-81, 51, 4.6], [-73, 51.2, 3.2], // back: a hop
-  [-65.4, 49.6, 2.6], [-60.9, 43.6, 2.9], [-61.2, 36, 3], [-62.5, 29.4, 2.3], [-67.5, 24.2, 1.6], [-74.5, 23, 1.4] ]; // under it, through the lift, into the brakes
+  [-58.5, 45, 10], [-52.2, 47.3, 10.5], [-49.6, 53.4, 10.6], [-51.9, 59.6, 10.4], [-58, 62, 9.4], // the near turn
+  [-64.8, 61, 7.4], [-71.5, 59.3, 6.2], [-78.2, 57.6, 8.4], [-85, 55.9, 10.2], [-91.8, 54.2, 9.4], [-98.6, 52.5, 8.6], [-105.4, 51, 10], // out again, slanting across the middle: a hill right over the way back
+  [-112.2, 50.2, 11.9], [-118.2, 52, 12.8], [-120.8, 57, 12.8], [-118.4, 62.2, 11.8], [-112.4, 64.2, 9.4], // the far turn, to the LEFT
+  [-105.4, 62.8, 5.4], [-98.6, 60.8, 2.7], [-91.8, 58.8, 2.2], [-85, 56.8, 2.2], [-78.2, 54.8, 2.8], [-71.6, 52.8, 3.1], // and back, slanting the other way, under the hill
+  [-65, 49.4, 2.7],
+  [-60.9, 43.6, 2.9], [-61.2, 36, 3], [-62.5, 29.4, 2.3], [-67.5, 24.2, 1.6], [-74.5, 23, 1.4] ]; // under it, through the lift, into the brakes
 export const STEP = 0.25, CAR = 2.75, CARS = 4;
 export function makeTrack() {
   const N = PTS.length, at = (u) => { const i = Math.floor(u), t = u - i, b = [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], o = [0, 0, 0]; for (let k = 0; k < 4; k++) { const p = PTS[(i + k + N - 1) % N]; o[0] += p[0] * b[k]; o[1] += p[2] * b[k]; o[2] += p[1] * b[k]; } return o; };
