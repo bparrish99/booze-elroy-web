@@ -32,7 +32,7 @@ export function makeCoasterSound(ctx, to, { filt, gain, ease }) {
   load(idleU, (b) => (buf.idle = seam(level(b, 0.05), 1, b.duration - 0.3, 0.6))).catch(() => {});
   const play = (b, to, at0) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = b.from; s.loopEnd = b.to; s.connect(to); s.start(0, at0); return s; }; let lift = null, liftMe = false, idle = null, bar = 0; const drop = (s, sec) => s.stop(now() + sec);
   const once = (b, to, peak, at0 = 0, rate = 1, a = 0.01) => { if (!b) return null; const s = ctx.createBufferSource(), g = ctx.createGain(), t = now(); s.buffer = b; s.playbackRate.value = rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); s.connect(g); g.connect(to); s.start(t, at0); return s; };
-  const on = {}, keep = (n, to) => { if (!on[n] && buf[n]) on[n] = play(buf[n], to, rnd(buf[n].from, buf[n].to)); return on[n]; }; let braking = false, ran = false;
+  const on = {}, keep = (n, to) => { if (!on[n] && buf[n]) on[n] = play(buf[n], to, rnd(buf[n].from, buf[n].to)); return on[n]; }; let braking = false, ran = false, off = false;
   return { out, frame(dt, c, x, z, yaw) { const h = c.hear(x, z), d = h.d, fade = 1 / (1 + (d / 13) ** 1.25) /* (about -11 dB at 35 m, -20 at 80) */, v = h.v / 20, me = h.rider;
       ease(pan.pan, me ? 0 : clamp((h.dx * -Math.sin(yaw) + h.dz * Math.cos(yaw)) / Math.max(d, 6) * 0.75, -0.75, 0.75), 0.3); ease(far.frequency, me ? 5000 : 500 + 4500 / (1 + (d / 22) ** 1.4), 0.3);
       const k = v <= 0 ? 0 : v ** 1.4, W = keep("wheels", rollF), Ro = keep("roar", roarF), Wi = keep("wind", windF); /* (faster: louder, brighter, a little higher) */
@@ -40,6 +40,7 @@ export function makeCoasterSound(ctx, to, { filt, gain, ease }) {
       ease(windG.gain, me ? 0.9 * v ** 2 : 0, 0.25); ease(windF.frequency, 500 + 2200 * v, 0.3); if (Wi) ease(Wi.playbackRate, 0.8 + 0.3 * v, 0.3);
       if (h.braking && !braking) once(buf.brake, brakeF, 1, 0.1, 1, 0.4); /* (straight in the station, slowing: a soft hiss, swelling, gone as it stops) */ braking = h.braking; ease(brakeG.gain, braking ? (me ? 1.5 : 1.8 * fade) * Math.min(1, h.v / 3) : 0, 0.25);
       if (ran && !h.run) once(buf.air, airF, me ? 0.3 : 0.4 * fade, 0.15, 0.85, 0.06); /* (stopped: the air let go) */ ran = h.run;
+      if (h.off && !off) once(buf.air, airF, me ? 0.24 : 0.32 * fade, 0.15, 1.02, 0.05); /* (the brakes let go, a moment before it rolls out: the owner, 2026-12-13; a little shorter and lighter than when it stops) */ off = h.off;
       const ck = 1 / (1 + (h.lift / 7) ** 2); if (!idle && buf.idle && h.lift < 60) idle = play(buf.idle, idleF, 1); ease(idleG.gain, (me && h.climbing ? 0 : 0.5) * ck, 0.4); /* (the chain running empty, close by only) */
       if (lift && (!h.climbing || liftMe !== me)) { drop(lift, 2.5); lift = null; } /* (off the top: it fades with the gains) */ if (h.climbing && !lift) { const b = me ? buf.aboard : buf.ground; if (b) { lift = play(b, me ? aboardF : groundF, me ? AB.on : rnd(1.2, 8)); liftMe = me; } }
       ease(aboardG.gain, me && h.climbing ? 0.42 : 0, h.climbing ? 0.02 : 0.45); ease(groundG.gain, !me && h.climbing ? 2.2 * fade ** 1.35 : 0, 0.8); // (aboard: at once, with the clunk as the chain takes hold; from the sand it comes and goes gently)
