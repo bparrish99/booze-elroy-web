@@ -25,7 +25,7 @@ export const ISLE_GLSL = /* glsl */ `float isleH(vec2 p) { vec2 d = p - vec2(${I
 // ---- where things stand (the beach keeps its palms and boulders clear of them)
 export const PIER = { x: 28, z0: 19, /* (halfway down the beach; 6 was "too close to the cliff": the owner, 2026-12-12) */ ramp: 9, z2: 112.2, hw: 1.3, y: SEA + 1.9, head: { x0: 23.8, x1: 32.2, z0: 107, z1: 112.2 } };
 export const CAB = { x: -11.2, z: 14.8, fx: 0.24, fz: 0.97 }; // (the owner, 2026-12-10: in the view as you step out of the portal, to its right)
-export const keepClear = (x, z) => (Math.abs(x - PIER.x) < 5 && z < 125) || Math.hypot(x - CAB.x, z - CAB.z) < 8;
+export const keepClear = (x, z) => (Math.abs(x - PIER.x) < 5 && z < 125) || Math.hypot(x - CAB.x, z - CAB.z) < 8 || (x > -141 && x < -33 && z > 14.5); // (and the coaster's corner of the sand: beachcoaster.js)
 const HOME = { x: 29.4, z: 113.35, yaw: 0 }; // (the boat's berth: along the T's seaward face, port side to it)
 // a seeded random
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -190,7 +190,7 @@ export function makeExtras(root, X) { // X: what beach.js lends (U, hz, sandH, w
   const chop = (x, z, t) => { const w = (dx, dz, L, A, sp) => { const k = 2 * PI / L; return A * Math.sin((dx * x + dz * z) * k + t * sp * k); }; return w(0.1, -0.995, 26, 0.06, 2.9) + w(0.507, -0.862, 7.3, 0.045, 1.5) + w(-0.6, -0.8, 4.1, 0.03, 1.1); };
   const surface = (x, z, t) => waterH(x, z, t) + chop(x, z, t);
   const deckRect = (d, x, z, m) => { const [s, w] = d.to(x, z), ds = Math.max(0, -s, s - d.len), dw = Math.max(0, Math.abs(w) - d.hw); return Math.hypot(ds, dw) < m; };
-  function hitN(x, z, yaw) { const c = Math.cos(yaw), s = Math.sin(yaw); let n = 0; for (const o of [-2.1, 0, 2.1]) { const px = x + c * o, pz = z + s * o; let h = SEA - sandH(px, pz) < 0.45 || X.cliffOut(px, pz) < 4.5 || px < -360 || px > 900 || pz > 1500;
+  function hitN(x, z, yaw) { const c = Math.cos(yaw), s = Math.sin(yaw); let n = 0; for (const o of [-2.1, 0, 2.1]) { const px = x + c * o, pz = z + s * o; let h = SEA - sandH(px, pz) < 0.45 || X.cliffOut(px, pz) < 4.5 || X.blocks?.(px, pz) || px < -360 || px > 900 || pz > 1500;
       if (!h) for (const d of decks) if (deckRect(d, px, pz, 0.8)) { h = true; break; } if (!h) for (const [bx2, bz2, br] of boulders) if ((px - bx2) ** 2 + (pz - bz2) ** 2 < (br + 0.9) ** 2) { h = true; break; } n += h; } return n; }
   let stuckAt = 0; const hits = (x, z, yaw) => hitN(x, z, yaw) > stuckAt; // (already touching, anything no worse goes: the way out; it pinned at the pier's end before)
   const eye = V3(0, 0, 0), EYE = V3(-0.34, 1.42, 0.42), STERN = V3(-2.9, 0, 0); let T = 0, driven = false, eyeY = 0;
@@ -218,7 +218,7 @@ export function makeExtras(root, X) { // X: what beach.js lends (U, hz, sandH, w
     const e = Math.min(1, dt * 4); boat.y += (yT - boat.y) * e; boat.pitch += (pT - boat.pitch) * e; boat.roll += (rT - boat.roll) * e;
     mesh.position.set(boat.x, boat.y, boat.z); mesh.rotation.set(boat.roll, -boat.yaw, boat.pitch, "YXZ"); mesh.updateMatrixWorld(true);
     mesh.motor.rotation.y = boat.steer * 0.45; if (mesh.wheel) mesh.wheel.rotation.z = -boat.steer * 1.2;
-    { const F = mesh.flag, wx = -(boat.v * c), wz = -3 - boat.v * s, la = Math.atan2(wz, wx), loc = la + boat.yaw; F.fl.rotation.y = -loc; const P = F.pos; for (let i = 0; i <= F.N; i++) { const f = i / F.N, x = f * 0.42, y = (1 - f) * 0.09, fl = Math.sin(t * 9 - f * 6) * 0.04 * f; P.set([x, y + 0.0, fl, x, -y, fl], i * 6); } F.flag.geometry.attributes.position.needsUpdate = true; F.flag.geometry.computeVertexNormals(); } }
+    { const F = mesh.flag, wx = -(boat.v * c), wz = -3 - boat.v * s, la = Math.atan2(wz, wx), loc = la - boat.yaw; F.fl.rotation.y = -loc; const P = F.pos; for (let i = 0; i <= F.N; i++) { const f = i / F.N, x = f * 0.42, y = (1 - f) * 0.09, fl = Math.sin(t * 9 - f * 6) * 0.04 * f; P.set([x, y + 0.0, fl, x, -y, fl], i * 6); } F.flag.geometry.attributes.position.needsUpdate = true; F.flag.geometry.computeVertexNormals(); } }
   // the wake: a trail of points behind the stern, widening and fading, drawn as one strip of foam
   const WN = 120, wk = [], wpos = new Float32Array(WN * 2 * 3), wa = new Float32Array(WN * 2), ws = new Float32Array(WN * 2); let wkT = 0;
   const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.BufferAttribute(wpos, 3)); wg.setAttribute("aA", new THREE.BufferAttribute(wa, 1)); wg.setAttribute("aS", new THREE.BufferAttribute(ws, 1)); { const I = []; for (let i = 0; i < WN - 1; i++) { const a = i * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } wg.setIndex(I); }

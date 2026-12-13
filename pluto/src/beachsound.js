@@ -1,5 +1,6 @@
 // The beach beyond the portal (beach.js), heard: the surf in step with the waves you see (each one breaking, then its foam hissing away, and a soft wash running up the sand
 // later), a low roar of the sea further out, a light wind, now and then a gull far off. All synthesized; nothing hums. Louder near the water, from the sea's side.
+import { makeCoasterSound } from "./coastersound.js";
 export function makeBeachSound(ctx) {
   const sr = ctx.sampleRate, now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a);
   const all = ctx.createGain(); all.gain.value = 0; all.connect(ctx.destination); const pan = ctx.createStereoPanner(); pan.connect(all); const sea = ctx.createGain(); sea.connect(pan); // (the sea's voices, from its side)
@@ -38,6 +39,7 @@ export function makeBeachSound(ctx) {
   function chirp(c) { const t = now() + 0.02, p = ctx.createStereoPanner(), g = ctx.createGain(), o = ctx.createOscillator(), am = ctx.createOscillator(), amG = ctx.createGain(); p.pan.value = c.pan; o.type = "sine"; o.frequency.value = c.f; am.frequency.value = rnd(28, 40); amG.gain.value = 0.5;
     const tr = ctx.createGain(); tr.gain.value = 0.5; am.connect(amG); amG.connect(tr.gain); o.connect(g); g.connect(tr); tr.connect(p); p.connect(crF); /* (the trill: a tremolo after the envelope, so it's silent between chirps) */ g.gain.value = 0; const n = 3 + Math.floor(rnd(0, 3)), len = 0.055, gap = 0.07; let at = t;
     for (let i = 0; i < n; i++) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.5, at + 0.008); g.gain.setValueAtTime(0.5, at + len - 0.01); g.gain.linearRampToValueAtTime(0, at + len); at += len + gap; } o.start(t); am.start(t); o.stop(at + 0.05); am.stop(at + 0.05); }
+  let coaster = null;
   let lastK = null, lastRun = 0, gullT = rnd(6, 14), wasOn = false;
   return {
     frame(dt, on, B, x, z, yaw) { ease(all.gain, on ? 0.75 : 0, on ? 0.6 : 0.15); if (!on) { wasOn = false; return; } const w = B.waves(x), d = B.waterDist ? B.waterDist(x, z) : Math.max(0, w.shore - z), near = Math.max(0.12, Math.min(1, 1 - (d - 8) / 110)); // (how near the water: full within 8 m)
@@ -47,6 +49,7 @@ export function makeBeachSound(ctx) {
       const night = B.day ? B.day.night : 0; ease(windG.gain, (0.012 + 0.01 * Math.max(0, Math.sin(now() * 0.13) * Math.sin(now() * 0.071 + 1))) * (1 - 0.45 * night), 1); ease(windF.frequency, 380 + 160 * Math.sin(now() * 0.09), 1);
       { const b = B.boatSound ? B.boatSound() : null; if (b && (b.on || hull)) { const H = hullW(); ease(H.g.gain, b.on ? Math.min(0.1, b.speed * 0.022) : 0, 0.3); ease(H.f.frequency, 300 + b.speed * 70, 0.4);
         for (const [kind, k] of b.ev || []) oars(kind, k); if (b.bump > 0.05) thud(b.bump); } }
+      if (B.coaster) (coaster ||= makeCoasterSound(ctx, all, { white, brown, loop, filt, gain, ease })).frame(dt, B.coaster, x, z, yaw);
       if (B.fall) { const dx = B.fall.x - x, dz = B.fall.z - z, d = Math.hypot(dx, dz), k = Math.max(0, 1 - d / 140) ** 2 / (1 + d / 12); ease(fallG.gain, 0.5 * k, 0.4); ease(fallLo.gain, 0.6 * k, 0.4); ease(fPan.pan, Math.max(-0.8, Math.min(0.8, (dx * -Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(d, 1) * 0.8)), 0.2); }
       if ((gullT -= dt) < 0) { gullT = rnd(14, 40); if (Math.random() > night) gull(); } // (the gulls go quiet at night)
       { const inland = Math.max(0, Math.min(1, 1 - (z - 10) / 60)); ease(crG.gain, 0.05 * night * (0.35 + 0.65 * inland), 1.5); if (night > 0.05) for (const c of crickets) if ((c.next -= dt) < 0) { c.next = c.rate * rnd(0.8, 1.25) + (Math.random() < 0.08 ? rnd(1, 4) : 0); chirp(c); } } } };

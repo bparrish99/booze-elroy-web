@@ -41,7 +41,7 @@ export async function makeBase(renderer, gently = false) { // (gently: a bit a f
   // the sun's light on the rover out there: a small sky of its own, the sun, Pluto and the ground (the rest of the base is lit by its bake, not by lights)
   const sunEnv = (() => { const sc = new THREE.Scene(), b = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), side: THREE.BackSide }); sc.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16, 0, 2 * PI, PI / 2, PI / 2), b([0.05, 0.048, 0.045])), new THREE.Mesh(new THREE.SphereGeometry(91, 32, 16), b([0.002, 0.002, 0.003])));
     const at = (d, r, c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) })); m.position.set(...d.map((q) => q * 80)); sc.add(m); }; at(BG.SUNL, 4, [160, 150, 135]); at(BG.PLL, 12, [0.5, 0.45, 0.4]);
-    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(sc, 0.02).texture; pm.dispose(); return t; })();
+    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(sc, 0.02).texture; pm.dispose(); return t; })(); P.sunEnv = sunEnv; // (the parked ship's light too: voyage.js toBase)
   const dress = (e, k) => rover.mesh.traverse((q) => { if (q.material && q.material.isMeshStandardMaterial && q.material.envMap !== e) { q.material.envMap = e; q.material.envMapIntensity = k; q.material.needsUpdate = true; } });
   // the door: a panel that rolls up into a drum over the opening
   const door = new THREE.Mesh(new THREE.BoxGeometry(GA.dx1 - GA.dx0 + 0.3, GA.dh + 0.1, 0.1), new THREE.MeshStandardMaterial({ color: 0xc9cbce, roughness: 0.5, metalness: 0.3, envMap: P.env.garage, envMapIntensity: 1.6 })); door.position.set((GA.dx0 + GA.dx1) / 2, 0, GA.z1 - 0.1); P.scene.add(door);
