@@ -25,16 +25,18 @@
 
   // Pluto's beach (?panel, inside a frame; the author, 2026-12-12): the whole game on the glass panel: login, options, boards and all,
   // with the site's own saved settings. Only the background is the panel's own (none to start: the beach itself shows through the
-  // glass), kept apart from the site's; plain, since the glass draws the picture; no door to Pluto; its volume not saved
+  // glass), kept apart from the site's: you get there by way of the "pluto" background; from the umbrella (?panel=site) it's the site's
+  // background too, changed in either place (the author: "I'd like those to remain consistent"); plain, since the glass draws the picture; no door to Pluto; its volume not saved
   const PANEL = !CABINET && window !== window.top && new URLSearchParams(location.search).has("panel");
   if (PANEL) {
+    const SAME = new URLSearchParams(location.search).get("panel") === "site";
     const K = "booze-elroy-options", BG = "booze-elroy-panel-background", S = Storage.prototype, get = S.getItem, set = S.setItem;
     const mine = (s, k) => k === K && s === window.localStorage;
-    S.getItem = function (k) { const v = get.call(this, k); if (!mine(this, k)) return v; try { return JSON.stringify({ ...JSON.parse(v || "{}"), background: get.call(this, BG) || "none", crtEffect: false }); } catch { return v; } };
+    S.getItem = function (k) { const v = get.call(this, k); if (!mine(this, k)) return v; try { return JSON.stringify({ ...JSON.parse(v || "{}"), ...(SAME ? {} : { background: get.call(this, BG) || "none" }), crtEffect: false }); } catch { return v; } };
     S.setItem = function (k, v) {
       if (mine(this, k)) try {
-        const own = JSON.parse(get.call(this, K) || "{}"), c = JSON.parse(v); if (c.background) set.call(this, BG, c.background);
-        for (const n of ["background", "crtEffect"]) if (n in own) c[n] = own[n]; else delete c[n];
+        const own = JSON.parse(get.call(this, K) || "{}"), c = JSON.parse(v); if (c.background && !SAME) set.call(this, BG, c.background);
+        for (const n of SAME ? ["crtEffect"] : ["background", "crtEffect"]) if (n in own) c[n] = own[n]; else delete c[n];
         v = JSON.stringify(c);
       } catch { /* ignore */ }
       return set.call(this, k, v);
@@ -679,7 +681,8 @@
     const rs = document.getElementById("reset"), rsForm = rs.querySelector("form"), rsMsg = rs.querySelector(".msg");
     // typing into a dialog (reset, account), or the game popped out into its own window: no hotkeys, no game keys
     let poppedOut = false; // the game is playing in the pop-out window (below)
-    const dialogOpen = () => poppedOut || !!document.querySelector("dialog[open]");
+    let atBeach = false; // (the umbrella's beach is up over this page: below, BEACH)
+    const dialogOpen = () => poppedOut || atBeach || !!document.querySelector("dialog[open]");
     // the same dialog deletes an arena (cheat "delete" on an arena's page): rsMode "reset" | "arena"
     let rsMode = "reset";
     function openReset(mode) {
@@ -1052,6 +1055,44 @@
       popBtn.addEventListener("click", (e) => { e.preventDefault(); popOut(); popBtn.blur(); });
     }
     document.getElementById("popBack").addEventListener("click", () => { try { if (popWin) popWin.close(); } catch { /* ignore */ } setPoppedOut(null); });
+    // BEACH (the author, 2026-12-12): a little beach umbrella lower left on the title. Click it and "the booze elroy screen pulls back to become
+    // the beach scene": Pluto's beach on its own (pluto/src/shore.js), the same one, in a frame over this page, with the whole game on its glass
+    // panel; B there comes back ("push back into the plain website"). Nothing of it is loaded before the click; the title runs on while it gets
+    // ready, then stands still under it. Not on phones (no touch controls there), nor in a frame, the pop-out, or without WebGL 2
+    const umb = document.getElementById("umb"), BEACH = window === window.top && window.name !== POP_NAME && /^https?:$/.test(location.protocol) && !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    let beach = null, beachAsked = false;
+    const onTitle = () => core.g.scene.name === "attract" && !EL.active() && !document.querySelector("dialog[open]");
+    function syncUmb() { const show = BEACH && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); /* (no demo while it gets ready: it opens from the title) */ if (beachAsked && beach && beach.ready && onTitle()) openBeach(); }
+    const titleRect = () => { const r = canvas.getBoundingClientRect(); return { left: r.left + scr.x, top: r.top + scr.y, width: scr.w, height: scr.h }; };
+    function askBeach() {
+      if (beachAsked || atBeach || poppedOut) return;
+      if (core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); // (from the demo: its title)
+      beachAsked = true; umb.classList.add("busy");
+      // the beach starts in mouse look (the author: "the most striking experience"), but by the time it's ready the click is too old for the
+      // browser to hand the mouse over, unless it was a page that last let it go: so it's taken here for an instant and let go
+      if (!(beach && beach.ready)) try { const r = umb.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* ignore */ }
+      if (beach) return;
+      const el = document.createElement("iframe"); el.id = "beach"; el.title = "Booze Elroy, on the beach"; el.allow = "autoplay; fullscreen; gamepad; clipboard-write"; el.src = "/pluto/beach.html"; el.tabIndex = -1;
+      const b = beach = { el, ready: false, win: () => el.contentWindow }, t0 = performance.now();
+      const fail = () => { if (beach !== b) return; el.remove(); beach = null; beachAsked = false; umb.classList.remove("busy"); showToast("the beach is closed"); }; // (it couldn't be loaded: the title as it was, another click tries again)
+      const look = () => { if (beach !== b) return; const s = b.win() && b.win().__shore; if (s) { s.ready.then(() => { b.ready = true; }, fail); return; } if (performance.now() - t0 > 60000) { fail(); return; } setTimeout(look, 150); };
+      el.addEventListener("error", fail); document.body.appendChild(el); look();
+    }
+    function openBeach() {
+      beachAsked = false; umb.classList.remove("busy");
+      const b = beach; b.el.classList.add("on");
+      b.win().__shore.open({ rect: titleRect, screen: () => R.screen, background: () => core.g.currentBackground,
+        arrived() { atBeach = true; for (const k in down) down[k] = false; if (audio.ctx) audio.ctx.suspend().catch(() => {}); },
+        // on the way back: this page is the title again before it's seen, with whatever changed out there (login, options, best scores)
+        leaving() { const was = JSON.stringify(core.g.config); Object.assign(core.g.config, loadSaved() || {}); if (JSON.stringify(core.g.config) !== was) core.applyLooks(); ACC.reread(); try { setOg(localStorage.getItem("booze-elroy-og") === "1"); } catch { /* ignore */ } syncLook(); core.setScene("attract", true); /* (from the top: left standing where it was, it could slip into its demo on the way) */ last = performance.now(); acc = 0; atBeach = false; },
+        home() { b.el.classList.remove("on"); if (audio.ctx) audio.ctx.resume().catch(() => {}); window.focus(); } });
+    }
+    umb.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); }, true);
+    umb.addEventListener("click", (e) => { e.preventDefault(); askBeach(); umb.blur(); });
+    document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement === umb) document.exitPointerLock(); });
+    // B on the title (or its demo): the same (the author)
+    window.addEventListener("keydown", (e) => { if (e.code !== "KeyB" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || dialogOpen() || !umb.classList.contains("on")) return; e.preventDefault(); audio.unlock(); askBeach(); });
+    window.__beach = { get up() { return atBeach; }, get at() { return beach; }, ask: askBeach }; // tests
     // the look: clean (false, the default since 2026-12-05, the author: it was the CRT) -> CRT (true) -> 1982 living-room TV ("tv") ->
     // vector monitor ("vector") -> discarded -> clean. The C key or the TV button
     // (between mute and fullscreen; phones have no C). Not an option on the Options page (env.crtKey); saved at once, into the player's
@@ -1121,7 +1162,7 @@
 
     let last = performance.now(), acc = 0;
     function frame(now) {
-      if (poppedOut) { // playing in the pop-out window: stand still (and stay quiet: a key press could wake the audio)
+      if (poppedOut || atBeach) { // playing in the pop-out window, or on the beach: stand still (and stay quiet: a key press could wake the audio)
         if (audio.ctx && audio.ctx.state === "running") audio.ctx.suspend().catch(() => {});
         last = now; requestAnimationFrame(frame); return;
       }
@@ -1182,7 +1223,7 @@
         const html = rows.join("\n");
         if (html !== fpsHtml) { fpsEl.innerHTML = html; fpsHtml = html; }
       }
-      escBtn.classList.toggle("on", core.g.scene.name !== "attract");
+      escBtn.classList.toggle("on", core.g.scene.name !== "attract"); syncUmb();
       // achievements for what's on screen: a real game (not the demo / autoplay) just started with no ghosts; the
       // credits; intermission 3 (Mina's film) in a real game
       { const g = core.g, sn = g.scene.name, real = sn === "game" && !g.attract && !g.autoplay && !replay.playing(); // (a replay counts for nothing)

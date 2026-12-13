@@ -17,9 +17,9 @@ try {
   await site.evaluate((o) => { localStorage.setItem("booze-elroy-options", JSON.stringify(o)); localStorage.setItem("booze-elroy-volume", "15"); }, own);
   const saved = () => site.evaluate(() => JSON.parse(localStorage.getItem("booze-elroy-options")));
   const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  const open = async () => {
+  const open = async (q = "?panel") => {
     await p.goto(dev.url + "/robots.txt");
-    await p.evaluate((u) => { document.body.innerHTML = `<iframe id="m" src="${u}/?panel" style="width:500px;height:640px;border:0"></iframe>`; }, dev.url);
+    await p.evaluate((u) => { document.body.innerHTML = `<iframe id="m" src="${u}" style="width:500px;height:640px;border:0"></iframe>`; }, dev.url + "/" + q);
     await p.waitForFunction(() => { const w = document.getElementById("m").contentWindow; return w && w.__core && w.__core.g.scene; }, null, { timeout: 20000 });
   };
   const fr = () => p.frame({ url: /panel/ });
@@ -34,6 +34,12 @@ try {
   check(c.background === "stars" && c.mazeColor === 13 && c.crtEffect === false, `its own style keys work, C doesn't: ${JSON.stringify(c)}`);
   check(s.background === "ocean" && s.crtEffect === "vector" && s.mazeColor === 13, `the site keeps its background and look: ${JSON.stringify(s)}`);
   await open(); c = await cfg(); check(c.background === "stars", "the panel remembers its own background");
+  // from the umbrella (?panel=site): one background for both
+  await site.evaluate(() => localStorage.setItem("booze-elroy-panel-background", "stars"));
+  await open("?panel=site"); c = await cfg(); check(c.background === "ocean" && c.crtEffect === false, "from the umbrella: the site's background, plain");
+  await p.click("#m", { position: { x: 5, y: 600 } }); await fr().evaluate(() => window.__core.setScene("options")); await p.keyboard.press("="); await p.waitForTimeout(300);
+  c = await cfg(); s = await saved(); check(c.background !== "ocean" && s.background === c.background && s.crtEffect === "vector", `changed there, changed on the site: ${s.background}`);
+  await open();
   // the account: made here, known to the site
   await fr().evaluate(() => window.__core.setScene("options"));
   const box = await fr().evaluate(() => { const B = window.__R.accountBox(), r = document.getElementById("screen").getBoundingClientRect(); return B && { x: r.left + (B.x0 + B.x1) / 448 * r.width, y: r.top + (B.y0 + B.y1) / 576 * r.height }; });

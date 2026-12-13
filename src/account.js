@@ -199,6 +199,8 @@
       award,
       scenes: { profile },
       attach(h) { hooks = h; },
+      /** logged in or out in another page of the site meanwhile (the beach's panel): the same here */
+      reread() { let v = null; try { v = JSON.parse(storage.getItem(KEY)); } catch { /* ignore */ } if (!v || !v.token) v = null; if ((v && v.token) !== (me && me.token)) save(v); else if (me) loadAchievements(); },
       /** resolves once the earned achievements are known (or couldn't be loaded): award() before that could take an
        *  old one for new (the arena win checked at start-up, before the list came back) */
       ready: () => pending || Promise.resolve(),
