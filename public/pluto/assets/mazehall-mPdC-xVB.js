@@ -1,1 +1,0 @@
-export{t as makeMazeHall}from"./mazehall-BpAYP-UA.js";
