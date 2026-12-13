@@ -54,7 +54,7 @@
       if (v >= 0 && v <= 100) volume = v;
     } catch { /* ignore */ }
     let level = 1; // (Pluto's bar, where this page is the screen of a machine: silent until someone steps up to it)
-    window.__level = (v) => { level = v; syncMute(); };
+    window.__level = (v, pan, cut, echo) => { level = v; if (cut) audio.setPlace(pan || 0, cut, echo); syncMute(); }; // (and where its sound comes from: audio.js setPlace)
     const masterGain = () => muted ? 0 : level * (volume / 100) ** 2; // squared: the slider feels even to the ear
     const filmVolume = () => Math.max(0, Math.min(1, (core.g.config.volume || 0) / 10 * masterGain()));
     // maze editor test play (tools/maze-editor; localhost only): ?testmaze plays the maze the editor left in localStorage,

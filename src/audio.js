@@ -8,9 +8,46 @@
     // web edition: a master gain for the page's volume slider and mute button (the game's own volume logic stays per sound)
     const master = ctx ? ctx.createGain() : null;
     if (master) master.connect(ctx.destination);
+    // web edition: where this page is a screen in Pluto's world, its sound comes from there (setPlace): to one side, its highs lost on the way
+    let placed = null;
+    const speakers = () => (placed ? placed.lp : ctx.destination);
     // web edition: the game's own sounds go through gameBus (the master after it), so the cyber background can send them far off
     const gameBus = ctx ? ctx.createGain() : null;
     if (gameBus) gameBus.connect(master);
+    // the beach's cliff (the author, 2026-12-13: "flat, without any effects ... it would sound different here in this cliffside location"):
+    // one echo straight off the rock, and a soft tail rolling round the bay. Both out of what reaches the place's filter, so they follow the
+    // game's volume; echo: { t: its delay (s), g: how loud beside the direct sound, pan: where the rock is, tail: the tail's loudness }
+    function setEcho({ t, g, pan, tail }) {
+      const now = ctx.currentTime;
+      if (!placed.delay) {
+        const E = placed, filt = (type, f) => { const q = ctx.createBiquadFilter(); q.type = type; q.frequency.value = f; q.Q.value = 0.4; return q; };
+        E.delay = ctx.createDelay(1); E.delay.delayTime.value = t;
+        const rock = filt("lowpass", 2600), thin = filt("highpass", 180);
+        E.eg = ctx.createGain(); E.eg.gain.value = 0; E.ep = ctx.createStereoPanner();
+        E.lp.connect(E.delay); E.delay.connect(rock); rock.connect(thin); thin.connect(E.eg); E.eg.connect(E.ep); E.ep.connect(ctx.destination);
+        // the tail: a couple of seconds of ever duller, thinning reflections, a few of them standing out (the headlands, the boulders)
+        const sr = ctx.sampleRate, n = Math.floor(sr * 2.4), ir = ctx.createBuffer(2, n, sr);
+        for (let c = 0; c < 2; c++) {
+          const d = ir.getChannelData(c); let y = 0, sum = 0;
+          for (let i = 0; i < n; i++) {
+            const s = i / sr, a = Math.min(1, s / 0.05) * Math.exp(-s * 2.9);
+            y += ((Math.random() * 2 - 1) - y) * (0.1 + 0.5 * Math.exp(-s * 2.2)); d[i] = y * a;
+          }
+          for (const s of [0.07, 0.13, 0.21, 0.34, 0.52]) {
+            const at = Math.floor((s + Math.random() * 0.03) * sr), k = 0.9 * Math.exp(-s * 3);
+            for (let i = 0; i < sr * 0.004; i++) d[at + i] += (Math.random() * 2 - 1) * k * (1 - i / (sr * 0.004));
+          }
+          for (let i = 0; i < n; i++) sum += d[i] * d[i];
+          for (let i = 0; i < n; i++) d[i] /= Math.sqrt(sum);
+        }
+        const conv = ctx.createConvolver(), low = filt("highpass", 160); conv.normalize = false; conv.buffer = ir;
+        E.tg = ctx.createGain(); E.tg.gain.value = 0;
+        E.delay.connect(low); low.connect(conv); conv.connect(E.tg); E.tg.connect(ctx.destination);
+      }
+      placed.delay.delayTime.setTargetAtTime(Math.min(0.95, Math.max(0.005, t)), now, 0.25); // (slowly: a delay that jumps bends the pitch)
+      placed.eg.gain.setTargetAtTime(g, now, 0.1); placed.tg.gain.setTargetAtTime(tail, now, 0.1);
+      placed.ep.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.06);
+    }
     // web edition: the cyber background's sound (the author, 2026-12-05: "cyber city sounds / cyber police sirens / rain, and give
     // the game sounds some echo and distance that you might expect to hear coming out of a floating screen"). Built the first
     // time it's wanted. far: the game's sounds through a big outdoor space (thinner, quieter dry, a long reverb, a slapback echo
@@ -148,7 +185,7 @@
       // up to match, so they stay as loud as they were tuned
       const out = ctx.createGain(); out.gain.value = 0.2; // (0.3 was still a bit loud)
       const fx = ctx.createGain(); fx.gain.value = 2.8; fx.connect(master);
-      hp.connect(lp); lp.connect(honk); honk.connect(shaper); shaper.connect(wire); wire.connect(out); out.connect(ctx.destination);
+      hp.connect(lp); lp.connect(honk); honk.connect(shaper); shaper.connect(wire); wire.connect(out); out.connect(speakers());
       // noise for the cracks and hisses (a steady bed of pops was tried: "a geiger counter")
       const len = ctx.sampleRate * 2, noise = ctx.createBuffer(1, len, ctx.sampleRate), d = noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -280,7 +317,24 @@
       },
       // (darkstar's music: plays into the master gain, so the page's volume and mute apply; and the game's own samples)
       master: () => master, buffer: (name) => buffers[name] || null,
-      setMaster(v) { if (master) master.gain.value = v; },
+      setMaster(v) {
+        if (!master) return;
+        if (placed) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); // (smoothly, as you walk)
+        else master.gain.value = v;
+      },
+      /** a screen in Pluto's world: how far to the left / right it is (-1..1), and the highest pitch that gets to you (Hz) */
+      setPlace(pan, cut, echo) {
+        if (!ctx || !ctx.createStereoPanner) return;
+        if (!placed) {
+          const lp = ctx.createBiquadFilter(), p = ctx.createStereoPanner();
+          lp.type = "lowpass"; lp.Q.value = 0.3; lp.connect(p); p.connect(ctx.destination);
+          placed = { lp, p };
+          if (!ruinOn) { master.disconnect(); master.connect(lp); }
+        }
+        placed.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime, 0.06);
+        placed.lp.frequency.setTargetAtTime(Math.min(cut, ctx.sampleRate / 2 - 100), ctx.currentTime, 0.08);
+        if (echo) setEcho(echo);
+      },
       /** a scene's sound (cyber): amb, the scene whose surroundings play (or null); far, the scene the game's sounds come from */
       setScene(amb, far) {
         amb = amb && BUILD[amb] ? amb : null; far = far && BUILD[far] ? far : null;
@@ -303,7 +357,7 @@
         ruinOn = on;
         if (on && !ruin) ruin = buildRuin();
         master.disconnect();
-        master.connect(on ? ruin.input : ctx.destination);
+        master.connect(on ? ruin.input : speakers());
         if (on) dropouts();
         else {
           clearTimeout(dropTimer); const t = ctx.currentTime;
