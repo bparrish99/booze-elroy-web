@@ -25,8 +25,8 @@
 
   // Pluto's beach (?panel, inside a frame; the author, 2026-12-12): the whole game on the glass panel: login, options, boards and all,
   // with the site's own saved settings. Only the background is the panel's own (none to start: the beach itself shows through the
-  // glass), kept apart from the site's: you get there by way of the "pluto" background; from the umbrella (?panel=site) it's the site's
-  // background too, changed in either place (the author: "I'd like those to remain consistent"); plain, since the glass draws the picture; no door to Pluto; its volume not saved
+  // glass), kept apart from the site's; from the umbrella (?panel=site) it's the site's
+  // background too, changed in either place (the author: "I'd like those to remain consistent"); plain, since the glass draws the picture; its volume not saved
   const PANEL = !CABINET && window !== window.top && new URLSearchParams(location.search).has("panel");
   if (PANEL) {
     const SAME = new URLSearchParams(location.search).get("panel") === "site";
@@ -213,11 +213,16 @@
       delete: { scenes: ["arena"], run() { openReset("arena"); } }, // admin: delete the arena on screen (asks for the password)
       xyzzy: { scenes: [...CHEAT_SCENES, "arena"], run() { toggleFps(); } }, // test mode: frame rate, tiles, ghost targets and paths; Pro Mode always
       ogelroy: { scenes: [...CHEAT_SCENES, "arena"], run() { setOg(!ogOn); toast(ogOn ? "OG ELROY on\nthe original game" : "OG ELROY off"); } },
-      // where to start on Pluto: a menu of places (the author, 2026-12-11; it went straight into the bar before), for friends testing it
+      // where to start, past the umbrella: a menu of places (the author, 2026-12-11; it went straight into the bar before), for friends testing it
       ghostpen: { scenes: CHEAT_SCENES, run() { if (window === window.top) core.setScene("pluto"); } },
     };
-    // off to booze-elroy.com/pluto: a ticket in (without it, pluto/index.html sends you back here), and where to start (pluto/src/main.js PLACES)
-    function toPluto(place) { if (window !== window.top || !/^https?:$/.test(location.protocol)) return; try { sessionStorage.setItem("booze-elroy-ticket", "1"); if (place) sessionStorage.setItem("booze-elroy-place", place); else sessionStorage.removeItem("booze-elroy-place"); } catch { /* ignore */ } location.href = "/pluto/"; }
+    // to one of them: the beach's own places by way of the umbrella's frame (BEACH), the rest at booze-elroy.com/pluto: a ticket in (without it,
+    // pluto/index.html sends you back here), and where to start (pluto/src/main.js PLACES). Nothing else leads there by its address (2026-12-13)
+    function toPluto(place) {
+      if (window !== window.top || !/^https?:$/.test(location.protocol)) return;
+      if (place === "island" || place === "portal") { core.setScene("attract"); askBeach(place); return; }
+      try { sessionStorage.setItem("booze-elroy-ticket", "1"); if (place) sessionStorage.setItem("booze-elroy-place", place); else sessionStorage.removeItem("booze-elroy-place"); } catch { /* ignore */ } location.href = "/pluto/";
+    }
     function setOg(on) { ogOn = !!on; core.g.ogOn = ogOn; try { localStorage.setItem("booze-elroy-og", ogOn ? "1" : "0"); } catch { /* ignore */ } }
     // the frame-rate readout: off by default, remembered; counted in the frame loop, shown twice a second
     // test mode's training readout (the author, 2026-11-16; a new player wanted to learn the ghosts): the scatter / chase
@@ -400,7 +405,7 @@
     window.__core = core;
     window.__acc = ACC; // tests: log in / out without the dialog
 
-    const [spr16, spr8, text8, banner, bannerPluto] = await Promise.all(["spr16", "spr8", "text8", "banner", "banner_pluto"].map((n) => loadImg(A.images[n])));
+    const [spr16, spr8, text8, banner] = await Promise.all(["spr16", "spr8", "text8", "banner"].map((n) => loadImg(A.images[n])));
     const backgrounds = {};
     // the background pictures, a little brighter (the author, 2026-11-22: dark by design, but at the 25% they were baked at it
     // was hard to see what they were): drawn once more on top as light, so BG_BOOST times as bright; the plain colours stay
@@ -421,7 +426,7 @@
     };
     await audio.ready;
 
-    const R = BoozeRender.createRenderer(core, { sprites: { spr16, spr8, text8 }, banner, bannerPluto, backgrounds, video: videoEl });
+    const R = BoozeRender.createRenderer(core, { sprites: { spr16, spr8, text8 }, banner, backgrounds, video: videoEl });
     R.setDebug(fpsOn); // test mode: ghost targets and paths
     R.setReplay(() => replay.info()); // (replays: its label and the EXPERIMENTAL sticker)
     // the author's secret (2026-11-18): the olive in the title's martini, once the logo has settled, plays every replay
@@ -520,7 +525,6 @@
     window.__invaders = { active: () => EL.active(), open: () => startMini("invaders"), test: MINI.invaders.test };
     R.setLarry(() => startMini("invaders")); // (DJ LARRY on the credits: BOOZE INVADERS is his favourite game, the author)
     window.__lastcall = { active: () => EL.active(), open: () => startMini("lastcall"), test: MINI.lastcall.test };
-    if (window === window.top) R.setPluto(() => toPluto("")); // (Pluto, the O in the title's banner with the Pluto background)
     R.setMartini(() => startMini("lastcall")); // (the martini in the title's banner: LAST CALL, the author)
     // ?elroids / ?invaders: straight in (the author's shortcuts for trying them; Esc lands on the title)
     for (const name of Object.keys(MINI)) if (new URLSearchParams(location.search).has(name)) {
@@ -1060,12 +1064,12 @@
     // panel; B there comes back ("push back into the plain website"). Nothing of it is loaded before the click; the title runs on while it gets
     // ready, then stands still under it. Not on phones (no touch controls there), nor in a frame, the pop-out, or without WebGL 2
     const umb = document.getElementById("umb"), BEACH = window === window.top && window.name !== POP_NAME && /^https?:$/.test(location.protocol) && !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
-    let beach = null, beachAsked = false;
+    let beach = null, beachAsked = false, beachPlace = ""; // (beachPlace: straight to somewhere out there: the cheat "ghostpen")
     const onTitle = () => core.g.scene.name === "attract" && !EL.active() && !document.querySelector("dialog[open]");
     function syncUmb() { const show = BEACH && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); /* (no demo while it gets ready: it opens from the title) */ if (beachAsked && beach && beach.ready && onTitle()) openBeach(); }
     const titleRect = () => { const r = canvas.getBoundingClientRect(); return { left: r.left + scr.x, top: r.top + scr.y, width: scr.w, height: scr.h }; };
-    function askBeach() {
-      if (beachAsked || atBeach || poppedOut) return;
+    function askBeach(place = "") {
+      if (!BEACH || beachAsked || atBeach || poppedOut) return; beachPlace = place;
       if (core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); // (from the demo: its title)
       beachAsked = true; umb.classList.add("busy");
       // the beach starts in mouse look (the author: "the most striking experience"), but by the time it's ready the click is too old for the
@@ -1081,7 +1085,7 @@
     function openBeach() {
       beachAsked = false; umb.classList.remove("busy");
       const b = beach; b.el.classList.add("on");
-      b.win().__shore.open({ rect: titleRect, screen: () => R.screen, background: () => core.g.currentBackground,
+      b.win().__shore.open({ place: beachPlace, rect: titleRect, screen: () => R.screen, background: () => core.g.currentBackground,
         arrived() { atBeach = true; for (const k in down) down[k] = false; if (audio.ctx) audio.ctx.suspend().catch(() => {}); },
         // on the way back: this page is the title again before it's seen, with whatever changed out there (login, options, best scores)
         leaving() { const was = JSON.stringify(core.g.config); Object.assign(core.g.config, loadSaved() || {}); if (JSON.stringify(core.g.config) !== was) core.applyLooks(); ACC.reread(); try { setOg(localStorage.getItem("booze-elroy-og") === "1"); } catch { /* ignore */ } syncLook(); core.setScene("attract", true); /* (from the top: left standing where it was, it could slip into its demo on the way) */ last = performance.now(); acc = 0; atBeach = false; },

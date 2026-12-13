@@ -1153,11 +1153,7 @@
         // the martini (the author, 2026-11-22: LAST CALL, the third hidden game; the olive's replay loop was here until then),
         // clickable once the logo has come to rest: the glass sits at 162-190, 6-35 in the banner (the intro is drawn a tile higher: -8)
         if (martiniAction && Math.abs(bx - 12) < 0.5 && Math.abs(by - 97) < 0.5) martiniBox = { x0: 12 + 162, y0: 97 - 8 + 6, x1: 12 + 190, y1: 97 - 8 + 35, action: martiniAction, quiet: true }; // (quiet: no pointer cursor to give it away)
-        // the Pluto background: Pluto itself for the O in ELROY (tools/pluto-banner.mjs), and once the logo has settled, the door to
-        // booze-elroy.com/pluto (the author, 2026-12-11; it was the sun in the old photo's sky): quiet, and a mouse only (no touch controls there)
-        const pluto = plutoAction && g.currentBackground === "pluto" && assets.bannerPluto; // (no door, no Pluto in the banner: the game on Pluto's own beach)
-        if (pluto && martiniBox) plutoBox = { x0: 12 + 151, y0: 97 - 8 + 15, x1: 12 + 170, y1: 97 - 8 + 35, action: plutoAction, quiet: true, mouse: true };
-        ctx.drawImage(pluto || assets.banner, bx - (bw - assets.banner.width) / 2, by - (bh - assets.banner.height) / 2, bw, bh);
+        ctx.drawImage(assets.banner, bx - (bw - assets.banner.width) / 2, by - (bh - assets.banner.height) / 2, bw, bh);
         unclip();
         if (g.modeTimer < 560 && g.attractPac) {
           drawParticles();
@@ -1499,8 +1495,7 @@
     // web edition: "credits" on the title opens the credits; "pinback's picks" (the sign right of the menu) opens the picks
     const TITLE_LINKS = [{ x0: 76, y0: 276, x1: 148, y1: 288, scene: "credits" }];
     const creditsLinks = () => (g.scene.name === "credits" ? LINKS : g.scene.name === "attract" && g.state && g.state.showHelperText
-      ? [...TITLE_LINKS, ...(picksBox ? [picksBox] : []), ...(plutoBox ? [plutoBox] : []), ...(martiniBox ? [martiniBox] : [])] : g.scene.links || []);
-    let plutoBox = null, plutoAction = null;
+      ? [...TITLE_LINKS, ...(picksBox ? [picksBox] : []), ...(martiniBox ? [martiniBox] : [])] : g.scene.links || []);
     let martiniBox = null, martiniAction = null; // (the martini in the title's banner: see drawAttract)
 
     // "PINBACK'S PICKS" (the author, 2026-11-15; the one place the font leaves the grid): the game font, smaller, on a
@@ -1876,7 +1871,7 @@
     let drawCount = 0; const SHAKE_EVERY = 2, SHAKE_PX = 0.5; // (a new offset every other frame, half a pixel at most: the author tried 1, 2 and 3 frames and a whole pixel)
     function draw() {
       drawCount += 1; govern();
-      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; plutoBox = null; film = false; backdrop = null;
+      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; film = false; backdrop = null;
       if (masking || g.config.crtEffect === "vector") mctx.clearRect(0, 0, GW, GH);
       masking = g.config.crtEffect === "vector";
       const scene = g.scene.name;
@@ -1979,7 +1974,7 @@
     // with the game's font, so every look takes it
     function drawWith(paint, bgName) {
       drawCount += 1;
-      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; plutoBox = null; film = false; backdrop = null;
+      ctx.globalAlpha = 1; oyBlock = null; accountBox = null; picksBox = null; martiniBox = null; film = false; backdrop = null;
       if (masking || g.config.crtEffect === "vector") mctx.clearRect(0, 0, GW, GH);
       masking = g.config.crtEffect === "vector";
       clearScreen();
@@ -2021,7 +2016,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setPluto: (f) => { plutoAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }

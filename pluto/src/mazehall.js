@@ -3,6 +3,9 @@ import * as THREE from "three";
 import { makePlace, breath } from "./place.js";
 import * as MG from "./mazehallgeo.js";
 import { HALL, DOORS } from "./greathallgeo.js";
+import { BACK, PORT } from "./backroomgeo.js";
+import { surfMat, hexGeo } from "./vortex.js";
+import { makePortalSound } from "./portalsound.js";
 import { STATIONS } from "./mazetexts.js";
 import { makeShow } from "./hallshow.js";
 import { machineArt, machineGlass } from "./machine.js";
@@ -13,7 +16,7 @@ import KILL from "./museum/board256.png?url";
 import BANNER from "../../assets/images/banner.png?inline";
 import MBAKE from "./deep/mazehall-bake.bin?url";
 import DATA from "../../assets/data.json" with { type: "json" };
-const PI = Math.PI, SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif", SERIF = "Georgia,'Times New Roman',serif";
+const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif", SERIF = "Georgia,'Times New Roman',serif";
 const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; }, tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 // a museum placard: dark, a thin rule, the exhibit's name (no numbers: there's no order to see them in), the title in capitals, the text in a serif
 function placard(st, n, w = 1024, h = 731, big = false) { const [c, x] = canvas(w, h), m = w * 0.075; x.fillStyle = "#16171a"; x.fillRect(0, 0, w, h); x.strokeStyle = "rgba(255,255,255,0.18)"; x.lineWidth = 2; x.strokeRect(m * 0.45, m * 0.45, w - m * 0.9, h - m * 0.9);
@@ -36,7 +39,7 @@ function plan(K) { const S = 26, w = 28 * S + 480, h = 31 * S + 260, [c, x] = ca
 function sign(lines, w, h) { const [c, x] = canvas(w, h); x.fillStyle = "#0d0e10"; x.fillRect(0, 0, w, h); x.textAlign = "center"; x.textBaseline = "middle"; for (const [t, size, col, y] of lines) { x.fillStyle = col; x.font = `800 ${size}px ${SANS}`; x.fillText(t, w / 2, y * h); } return c; }
 export async function makeMazeHall(renderer) {
   const picture = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; }), [img, banner, kill, font] = await Promise.all([picture(SPR), picture(BANNER), picture(KILL), picture(FONT)]), pics = makePics(img, font), [mc, cc, jc] = machineArt(img, banner);
-  const L = MG.LOBBY, P = await makePlace(renderer, { gently: true, build: MG.build, bake: MBAKE, maps: { marquee: tex(mc), cab: tex(cc), panel: tex(jc) }, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2], hall: [HALL.xc + 5, 2.2, HALL.zc] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
+  const L = MG.LOBBY, P = await makePlace(renderer, { gently: true, build: MG.build, bake: MBAKE, maps: { marquee: tex(mc), cab: tex(cc), panel: tex(jc) }, probes: { maze: [14 * MG.T, 1.6, 11.5 * MG.T], lobby: [(L.x0 + L.x1) / 2, 1.6, (L.z0 + L.z1) / 2], hall: [HALL.xc + 5, 2.2, HALL.zc], back: [34.4, 1.6, BACK.zc] }, haze: [0.003, 0.003, 0.004], thick: 0.006 }), g = P.geo;
   const hang = (c, w, h, x, y, z, yaw, k = 0.78) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), color: new THREE.Color(k, k, k) })); m.position.set(x, y, z); m.rotation.y = yaw; P.scene.add(m); return m; };
   let nth = 0; for (const p of g.placards) { if (++nth % 4 === 0) await breath(); const st = STATIONS[p.s]; if (!st) continue; const pic = st.pic && drawPic(pics, st.pic), [big, bx] = canvas(896, 1088); bx.imageSmoothingEnabled = false; if (st.at === "board256") bx.drawImage(kill, 0, 0, 896, 1088);
     hang(st.at === "board256" ? pictured(st, 1680, 890, big, "The 256th board, as the arcade machine draws it", 560, 690) : pic ? pictured(st, 1513, 731, pic.c, pic.cap, 392, 500) : placard(st, true), p.w, p.hh, p.x + p.n[0] * 0.032, 1.5, p.z + p.n[1] * 0.032, Math.atan2(p.n[0], p.n[1])); }
@@ -44,7 +47,24 @@ export async function makeMazeHall(renderer) {
   hang(placard(STATIONS[0], null, 1400, 1000, true), 2.1, 1.5, L.x0 + 2.0, 1.75, L.z1 - 0.03, PI, 0.8); hang(plan(g), 2.1, 2.1 * (31 * 26 + 260) / (28 * 26 + 480), -2.2, 1.85, L.z1 - 0.03, PI, 0.8);
   hang(placard(STATIONS.at(-1), null), 1.4, 1.0, (L.x0 + L.x1) / 2, 1.6, L.z0 + 0.03, 0, 0.8);
   hang(sign([["THE MAZE", 150, "#f2efe8", 0.42], ["ENTER  ▸", 64, "#e9c32a", 0.8]], 1024, 512), 1.7, 0.85, -0.03, 2.35, (g.title.z2 + g.title.z3) / 2, -PI / 2, 0.85);
-  hang(sign([["EMPLOYEES", 112, "#f2efe8", 0.34], ["ONLY", 112, "#f2efe8", 0.7]], 768, 384), 0.56, 0.28, g.staff.x, g.staff.y, g.staff.z, -PI / 2, 0.8); // (on the right tunnel's locked door)
+  // ---- the right tunnel's door, AUTHORIZED PERSONNEL ONLY, and the room behind it (backroomgeo.js), where the portal stands (the owner, 2026-12-13)
+  const leaf = P.who.staff, onLeaf = (m) => leaf.add(m), SD = { k: 0, want: 0, idle: 0 }; P.staffDoor = SD;
+  onLeaf(hang(sign([["AUTHORIZED", 104, "#f2efe8", 0.24], ["PERSONNEL", 104, "#f2efe8", 0.52], ["ONLY", 104, "#f2efe8", 0.8]], 768, 448), 0.56, 0.327, g.staff.x, g.staff.y, g.staff.z, -PI / 2, 0.8)); onLeaf(hang(sign([["PLEASE KEEP", 110, "#f2efe8", 0.32], ["THIS DOOR CLOSED", 84, "#f2efe8", 0.7]], 1024, 360), 0.5, 0.176, g.staff.hx + 0.004, 1.5, g.staff.z, PI / 2, 0.8));
+  const light = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.008), new THREE.MeshBasicMaterial()); light.position.set(...g.reader); light.rotation.y = -PI / 2; P.scene.add(light);
+  const swing = (k) => { const q = k * k * (3 - 2 * k) * PI / 2 * 0.97, c = Math.cos(q), s = Math.sin(q), { hx, hz } = g.staff; leaf.rotation.y = q; leaf.position.set(hx - (hx * c + hz * s), 0, hz - (hz * c - hx * s)); light.material.color.setRGB(...(SD.want ? [0.1, 2.2, 0.2] : [2.2, 0.12, 0.06])); }; swing(0);
+  { const st = (t, W, H, col = "rgba(20,16,12,0.8)") => { const [c, x] = canvas(W, H); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = col; t.forEach(([w, size, y]) => { x.font = `800 ${size}px 'Arial Narrow',${SANS}`; x.fillText(w, W / 2, y * H, W * 0.94); }); return c; };
+    const paint = (c, w, h, x, y, z, yaw) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, color: new THREE.Color(0.5, 0.48, 0.45) })); m.position.set(x, y, z); m.rotation.y = yaw; P.scene.add(m); }; // (stenciled on: only the letters drawn)
+    for (const [i, c] of g.crates.entries()) paint(st(i === 0 ? [["THE ELROY", 88, 0.3], ["PROJECT", 88, 0.52], ["CHARON", 54, 0.78]] : i === 1 ? [["THE ELROY", 88, 0.36], ["PROJECT", 88, 0.62]] : [["THIS SIDE", 88, 0.36], ["UP", 110, 0.64]], 512, 512), c.s * 0.62, c.s * 0.62, c.x, c.y, c.z, 0);
+    hang(sign([["THE ELROY PROJECT", 70, "#0d0e10", 0.36], ["DO NOT UNPLUG", 52, "#a01008", 0.72]], 768, 256), 0.4, 0.133, g.unit.x - 0.001, g.unit.y, g.unit.z, -PI / 2, 0.62); }
+  const face = surfMat(0.34), disc = new THREE.Mesh(hexGeo(1), face); disc.material.side = THREE.DoubleSide; disc.scale.setScalar(PORT.r); disc.position.set(PORT.x, PORT.y, PORT.z); disc.rotation.y = PI / 2; disc.renderOrder = 2; P.scene.add(disc); face.uniforms.uOpen.value = 1;
+  const byDoor = () => Math.hypot(P.me.x - g.staff.hx, P.me.z - BACK.zc) < 1.7; let snd = null, T = 0;
+  P.shut = (x, z) => SD.k < 0.8 && x > g.staff.hx - 0.35 && x < BACK.x0 + 0.3 && Math.abs(z - BACK.zc) < 1; P.floor = (x, z) => (x > PORT.x0 - 0.1 && Math.abs(z - PORT.z) < PORT.half ? PORT.deck : 0);
+  P.staffOpen = (sound) => { if (SD.want) return; SD.want = 1; SD.idle = 0; if (sound) sound.clunk(0.25); };
+  P.inBack = () => P.on && P.me.x > g.staff.hx - 0.2; P.atPortal = () => P.me.x > PORT.x - 0.3 && Math.abs(P.me.z - PORT.z) < PORT.r && Math.cos(P.me.yaw) > 0; P.nearBack = () => Math.hypot(P.me.x - g.staff.hx, P.me.z - BACK.zc) < 9;
+  function backFrame(dt, sound) { T += dt; face.uniforms.uT.value = T; const w = 0.93 + 0.05 * Math.sin(T * 1.7) + 0.04 * Math.sin(T * 4.3 + 1); P.U.uG1.value.setScalar(w); // (its light on the room, never quite still)
+    SD.idle = byDoor() ? 0 : SD.idle + dt; if (SD.want && SD.k === 1 && SD.idle > 2.5) SD.want = 0; const was = SD.k; SD.k = clamp(SD.k + (SD.want ? dt / 1.1 : -dt / 2.2), 0, 1); if (SD.k !== was || !SD.said) { SD.said = true; swing(SD.k); if (SD.k === 0 && was > 0 && sound) sound.clunk(0.35); } // (the closer pulls it shut behind you)
+    if (sound && !snd && P.nearBack()) snd = makePortalSound(sound.ctx); if (snd) { const inB = P.me.x > g.staff.hx, d = Math.hypot(P.me.x - PORT.x, P.me.z - PORT.z), n = P.on && P.nearBack() ? (inB ? 0.55 : 0.5 * SD.k + 0.05) * clamp(1.15 - d / 12, 0.15, 1) : 0; snd.frame({ near: n, muffled: inB ? 0 : 1 - 0.7 * SD.k, rumble: 0.25, roar: 0.6, sizzle: 0.25, whine: 0, wf: 200, klaxon: 0, beams: 0 }); } }
+  P.hushBack = () => { if (snd) snd.frame({ near: 0, muffled: 1, rumble: 0, roar: 0, sizzle: 0, whine: 0, wf: 200, klaxon: 0, beams: 0 }); }; P.whoosh = () => snd && snd.whoosh();
   hang(sign([["◂  EXIT", 80, "#f2efe8", 0.5]], 1024, 256), 1.3, 0.325, -0.03, 2.55, (g.title.z0 + g.title.z1) / 2, -PI / 2, 0.85);
   hang(sign([["THE GREAT HALL", 60, "#f2efe8", 0.42], ["▸", 70, "#e9c32a", 0.8]], 1024, 384), 1.3, 0.49, L.x0 + 0.03, 2.2, (MG.GATE.z1 + L.z1) / 2, PI / 2, 0.8); // (in the lobby, beside the passage)
   // the great hall: THE MAZE over the passage, carved letters on its frieze, the statue's bronze plaque, PAC-MAN MUSEUM over the doors as you leave
@@ -58,10 +78,10 @@ export async function makeMazeHall(renderer) {
   // its materials got ready before they're needed, off to the side (compiled on first sight, the page froze for two seconds as you walked up to the museum)
   const ready = async () => { const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); const q = renderer.compileAsync(P.scene, new THREE.PerspectiveCamera()); renderer.setRenderTarget(old); await q; rt.dispose(); };
   await ready(); await P.reflectSlowly(); await ready();
-  P.start = (where) => { const at = new URLSearchParams(location.search).get("at"); if (at && where !== "door") { const [x, z, yaw] = at.split(",").map(Number); P.enter(x, z, yaw || 0); } else if (where === "door" || where === "hall") P.enter(HALL.x0 + 1.6, HALL.zc, 0); else P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); }; // (?hall, or in through the front doors: just inside them, facing the statue)
+  P.start = (where) => { if (where === "portal") { P.enter(PORT.x - 1.2, PORT.z, PI); P.me.y = PORT.deck; return; } /* (out of the portal, facing the door) */ const at = new URLSearchParams(location.search).get("at"); if (at && where !== "door") { const [x, z, yaw] = at.split(",").map(Number); P.enter(x, z, yaw || 0); } else if (where === "door" || where === "hall") P.enter(HALL.x0 + 1.6, HALL.zc, 0); else P.enter(L.x0 + 1.2, (L.z0 + L.z1) / 2 + 0.6, 0); }; // (?hall, or in through the front doors: just inside them, facing the statue)
   P.atDoors = () => P.me.x < HALL.x0 + 1.9 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2 + 0.4) && Math.cos(P.me.yaw - PI) > 0.4; // (facing the front doors, close: E goes out) // (&at=x,z,yaw: anywhere, for close-ups) // (?mazehall: in the lobby, facing the tunnel)
-  P.atStaffDoor = () => P.facing(g.staff.x, g.staff.z, 1.5, 0.6); // (locked: E only rattles it)
+  P.atStaffDoor = () => P.facing(g.staff.x, g.staff.z, 1.5, 0.6); // (E opens it, from either side; it shuts by itself)
   P.leaving = () => P.me.x < HALL.x0 + 0.36 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2) && Math.cos(P.me.yaw - PI) > 0.5; // (walked right up against one of the front doors: out you go)
-  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); if (sound) sound.frame(0.15, 0); };
+  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); backFrame(dt, sound); if (sound) sound.frame(0.15, 0); };
   return P;
 }

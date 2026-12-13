@@ -1,4 +1,4 @@
-// The road from the base's rover garage to VERSE PROJECT (the owner, 2026-12-10: "a little road, or at least path marked with 'runway lights'"): a strip of
+// The road from the base's rover garage to THE ELROY PROJECT (the owner, 2026-12-10: "a little road, or at least path marked with 'runway lights'"): a strip of
 // packed ground that darkens Charon's own (multiplied over it, so its texture and light stay), two faint ruts, soft edges, and blue edge lights on short posts
 // either side with a faint pool of light under each. In the base's frame; draped on the ground (charonground.js), a few cm above it.
 import * as THREE from "three";

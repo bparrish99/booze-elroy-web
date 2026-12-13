@@ -730,13 +730,14 @@
       gamepadpressed(button) { if (button === "b") core.setScene("attract", true); else menuPad(this, button); },
     };
 
-    // the cheat "ghostpen" (the author, 2026-12-11): where to start on Pluto (booze-elroy.com/pluto), for friends who'd rather not walk
-    // there every time; opts.toPluto(place) goes (its names: pluto/src/main.js PLACES)
-    const PLUTO = [["the start", ""], ["the rock", "rock"], ["bar", "inbar"], ["hangar", "hangar"], ["space station", "station"], ["lab", "lab"], ["mushroom cavern", "mushrooms"], ["charon base", "base"], ["verse", "verse"], ["beach", "beach"], ["island", "island"]];
+    // the cheat "ghostpen" (the author, 2026-12-11): where to start on the journey that begins at the umbrella (the beach, the museum, its
+    // portal, Charon, Pluto), for the author and friends testing it; opts.toPluto(place) goes (its names: pluto/src/main.js PLACES; "island" and
+    // "portal", the room behind the museum maze's staff door, are the beach's own: pluto/src/shore.js)
+    const PLUTO = [["island", "island"], ["museum portal", "portal"], ["elroy project", "project"], ["charon base", "base"], ["space station", "station"], ["hangar", "hangar"], ["bar", "inbar"], ["caves", ""], ["the rock", "rock"], ["lab", "lab"], ["mushroom cavern", "mushrooms"]];
     const plutoScene = {
       name: "pluto", menu: Object.assign([], { selectedItem: 1 }), decor: [], links: [],
       start() { leaveArena(); const m = PLUTO.map(([text, place], i) => ({ id: "x:" + text, text, x: 14 - text.length / 2, y: 7 + i * 2, action: () => opts.toPluto && opts.toPluto(place) })); m.push({ text: "Back", x: 12, y: 31, action() { core.setScene("attract", true); } }); this.menu = Object.assign(m, { selectedItem: 1 }); },
-      update() {}, status() { return "ok"; }, title() { return "start on pluto"; },
+      update() {}, status() { return "ok"; }, title() { return "start where?"; },
       keypressed(key) { if (key === "escape" || key === "backspace") { wakka(); core.setScene("attract", true); return; } menuKeys(this, key); },
       gamepadpressed(button) { if (button === "b") core.setScene("attract", true); else menuPad(this, button); },
     };

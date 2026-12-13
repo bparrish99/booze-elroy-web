@@ -32,7 +32,9 @@ export class Ship {
   canLand() { const p = this.onPad, d = p.distanceTo(this.P), y = this.flat.y - this.padY; return this.mode === "free" && d < 420 && y < 300 && this.speed < 170; }
   canDock() { const p = this.port(30), d = p.distanceTo(this.P); return this.mode === "free" && d < 300 && this.speed < 90 && V().copy(this.P).sub(STATION.at).applyQuaternion(STATION.q.clone().invert()).x > 40 && this.nose().dot(V().copy(STATION.at).sub(this.P).normalize()) > 0.5; }
   // the fastest it goes here: slower near the ground and near the station, faster and faster out in space
-  top(P = this.P, y = this.flat.y, hc = this.moon) { return Math.min(CRUISE, 300 + 0.12 * Math.max(0, y), 22 + 0.13 * Math.max(0, P.distanceTo(STATION.at) - 60), Math.min(260, 60 + this.at.r * 0.04) + 0.09 * Math.max(0, hc)); }
+  // coming in to one of the pads it slows by itself, as at the station (the owner, 2026-12-13: "otherwise the tendency is to just smash into them at full speed"); not when you're pointed away from it, so leaving is as quick as ever
+  ease(pad, P) { const d = pad.distanceTo(P), t = smooth(-0.3, 0.3, pad.sub(P).normalize().dot(this.nose(V()))); return 24 + 0.15 * Math.max(0, d - 110) + 400 * (1 - t) + (t < 0.01 ? CRUISE : 0); }
+  top(P = this.P, y = this.flat.y, hc = this.moon) { return Math.min(CRUISE, this.ease(this.onPad, P), this.ease(this.baseSpot(), P), 300 + 0.12 * Math.max(0, y), 22 + 0.13 * Math.max(0, P.distanceTo(STATION.at) - 60), Math.min(260, 60 + this.at.r * 0.04) + 0.09 * Math.max(0, hc)); }
   look() { let h = 1e12; for (const b of WORLDS) { const d = over(this.P, b); if (d < h) { h = d; this.at = b; } } return (this.moon = h); } // (which moon is nearest, and how high over its ground you are)
   // the jump drive: how fast here. It eases off by itself near anything
   jumpTop(P = this.P, y = this.flat.y, hc = this.moon) { const k = wide(P), n = this.top(P, y, hc), J = deep(P); return Math.min(J, Math.max(n, J / 19 * k), n + 0.17 * gap(P) * k); }

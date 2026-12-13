@@ -1,20 +1,20 @@
 // The portal installation brought to life (portalgeo.js: its shapes; the owner, 2026-12-10). It shares the base's scene, so the lounge sees it and the rover drives
 // there: makePortal adds its baked pieces to the base's scene and hands base.js its rover bay (an airlock like the garage's), where you can walk, its floors,
 // and what the rover hits. The control room's switch (lift the cover, throw it) starts the machine: klaxons and red light, the towers charging, the emitters
-// firing one by one, arcs off the towers, the ring spinning up, a boom, and the portal open; throw it again to shut it down. Walk through and you're elsewhere
-// (beach.js: a beach at sunset, the portal's far end set in a cliff; the owner, 2026-12-10); walking back into that end brings you back.
+// firing one by one, arcs off the towers, the ring spinning up, a boom, and the portal open; throw it again to shut it down. Its far end is in a room behind the
+// Pac-Man Museum's maze (backroom.js; since 2026-12-13, when the journey was turned round: it used to open on the beach), on the beach's own page: walking in sets
+// api.crossed and main.js goes there; coming the other way you step out of the ring (api.arrive).
 import * as THREE from "three";
 import { makePlace } from "./place.js";
 import * as PG from "./portalgeo.js";
 import { surfMat, hexGeo } from "./vortex.js";
-import { makeBeach, OFF } from "./beach.js";
 import PBAKE from "./deep/portal-bake.bin?url";
 const PI = Math.PI, R3 = Math.sqrt(3), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const { HX, HZ, FY, RH, AP, WT, TS, TZ0, TZ1, GT, DS, HS, DY, RI, RD, ZR, RY, BY, STAIR, SWITCH, EMIT, CAPS, CAPH, toBooth, fromBooth, BYAW, BOOTH, SC } = PG, B0 = BOOTH.s0, B1 = BOOTH.s1;
 export const T_START = 18, T_STOP = 7;
-export async function makePortal(renderer, base, pane) {
-  const P = await makePlace(renderer, { build: PG.build, bake: PBAKE, probes: { out: [HX - 32, FY + 4, HZ + 18], pbay: [HX, FY + 2.2, TZ0 + 9], hall: [HX, FY + 3.5, HZ + 2], booth: [...((p) => [p[0], FY + BY + 1.5, p[1]])(fromBooth(SC, 2.5))] }, thick: 0.0003, haze: [0, 0, 0], pane });
-  P.reflect(); const S = base.scene, me = base.me; for (const c of [...P.scene.children]) S.add(c); const U = P.U, who = P.who, env = P.env;
+export async function makePortal(renderer, base, pane, gently = false) {
+  const P = await makePlace(renderer, { gently, build: PG.build, bake: PBAKE, probes: { out: [HX - 32, FY + 4, HZ + 18], pbay: [HX, FY + 2.2, TZ0 + 9], hall: [HX, FY + 3.5, HZ + 2], booth: [...((p) => [p[0], FY + BY + 1.5, p[1]])(fromBooth(SC, 2.5))] }, thick: 0.0003, haze: [0, 0, 0], pane });
+  if (gently) { await P.warm(); await P.reflectSlowly(); } else P.reflect(); const S = base.scene, me = base.me; for (const c of [...P.scene.children]) S.add(c); const U = P.U, who = P.who, env = P.env;
   const std = (o, e = env.hall, k = 1.4) => new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.6, envMap: e, envMapIntensity: k, ...o }), basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), ...o }), add = (c, o = {}) => basic(c, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, ...o });
   const mats = (n) => (who[n] ? who[n].children.map((m) => m.material) : []), neonM = mats("neon"), slotM = mats("slot"), lensM = mats("lens"), capM = mats("cap"), lampG = mats("lamp");
   // ---- the rover bay: the big door's two halves slide apart along the gatehouse's face; the hatch's two halves slide into the wall
@@ -45,12 +45,11 @@ export async function makePortal(renderer, base, pane) {
   // ---- walking in here (base.js asks free / floor wherever zone() says so): the bay, the hatch, the hall and its control room, the place beyond the portal
   const R = 0.24, Rm = R + 0.02, bands = [[0, 2.2, 18.8, 1.15], [5, 2.7, 17.6, 1.4], [3, 4.0, 16.6, 3.8]]; // (flat, from, to, how far in: the racks, the power cabinets, the coolant tanks)
   const inHex = (x, z, m) => { for (let k = 0; k < 6; k++) { const a = (2 * k + 1) * PI / 6; if ((x - HX) * Math.cos(a) + (z - HZ) * Math.sin(a) > AP - m) return false; } return true; };
-  const zone = (x, z) => Math.hypot(x - HX, z - HZ) < RH + 1.5 || (Math.abs(x - HX) < 4 && z > TZ0 - 1 && z < TZ1 + 2) || (x > OFF.x - 400);
-  const where = (x, z) => (x > OFF.x - 400 ? "holo" : z > HZ + AP + 0.1 ? "bay" : "hall");
+  const zone = (x, z) => Math.hypot(x - HX, z - HZ) < RH + 1.5 || (Math.abs(x - HX) < 4 && z > TZ0 - 1 && z < TZ1 + 2);
+  const where = (x, z) => (z > HZ + AP + 0.1 ? "bay" : "hall");
   const stairW = (s, w) => s >= STAIR.s0 - 0.05 && s <= STAIR.s1 && w >= 0 && w <= STAIR.w, landW = (s, w) => s >= STAIR.s1 && s <= B0 && w >= 0 && w <= STAIR.land, boothW = (s, w) => s >= B0 && s <= B1 && w >= 0 && w <= 5.0;
   const st = { phase: "off", t: 0, cover: 0, lever: 0, open: 0 }; // (phase: off, armed (cover up), start, open, stop)
   function free(x, z, y) { const W = where(x, z);
-    if (W === "holo") return beach.free(x - OFF.x, z - OFF.z);
     if (W === "bay") { if (z < TZ0 + 0.05) return Math.abs(x - HX) < 0.98 - R && !bay.shut(x, z); if (!(x > HX - TS / 2 + Rm && x < HX + TS / 2 - Rm && z < TZ1 - 0.35)) return false; return !solids.B.some(([a, b, c, d]) => (x - clamp(x, a, c)) ** 2 + (z - clamp(z, b, d)) ** 2 < R * R); }
     // the hall: up in the control room or down on the floor
     const [s, w] = toBooth(x, z), up = y > FY + 1.6;
@@ -63,7 +62,7 @@ export async function makePortal(renderer, base, pane) {
     for (const [cx, cz] of CAPS) if (Math.hypot(x - cx, z - cz) < 1.7 + R) return false; for (const e of EMIT) if (e.foot && Math.hypot(x - e.foot[0], z - e.foot[2]) < 0.75 + R) return false;
     if (Math.abs(x - HX) < 8.3 && z < ZR + 0.05 + R) { if (st.phase === "open" && Math.abs(x - HX) < RI / 2 - R + 0.1 && z > ZR - RD + 0.3) return true; return false; } // (behind the ring's face: machinery; through it only while it's open)
     return true; }
-  function floor(x, z) { const W = where(x, z); if (W === "holo") return beach.floor(x - OFF.x, z - OFF.z); if (W === "bay") return FY;
+  function floor(x, z) { const W = where(x, z); if (W === "bay") return FY;
     const [s, w] = toBooth(x, z); if (stairW(s, w)) return FY + BY * clamp((s - STAIR.s0) / (STAIR.s1 - STAIR.s0), 0, 1); if (landW(s, w) || boothW(s, w)) return FY + BY;
     const dx = Math.abs(x - HX); if (z < ZR + 3.5 && dx < 7.9) return FY + (z < ZR + 2.9 && dx < 7.3 ? DY : z < ZR + 3.2 && dx < 7.6 ? 0.4 : 0.2); return FY; }
   // ---- the control room: the switch (its cover, its lever, a lamp), screens on the desk and the back wall
@@ -76,7 +75,7 @@ export async function makePortal(renderer, base, pane) {
   screenAt(SC - 3.0, 0.08, BY + 1.75, BYAW, 2.0, 1.15, 2); screenAt(SC, 0.08, BY + 1.75, BYAW, 2.0, 1.15, 0); screenAt(SC + 3.0, 0.08, BY + 1.75, BYAW, 2.0, 1.15, 1);
   const hist = new Array(120).fill(0);
   function drawScreens(charge, open, beams, phase) { const C = phase === "start" || phase === "stop" ? "#ffb020" : open > 0.5 ? "#4ef0ff" : "#3dff8a", red = "#ff3a2a";
-    { const { x, t } = scr[0], w = 512, h = 300; x.fillStyle = "#05080b"; x.fillRect(0, 0, w, h); x.fillStyle = "#4ef0ff"; x.font = "bold 22px Arial, sans-serif"; x.fillText("VERSE PROJECT", 20, 34); x.fillStyle = "#6a8090"; x.font = "15px monospace"; x.fillText("FIELD CONTROL  /  CHARON STATION 2", 20, 56);
+    { const { x, t } = scr[0], w = 512, h = 300; x.fillStyle = "#05080b"; x.fillRect(0, 0, w, h); x.fillStyle = "#4ef0ff"; x.font = "bold 22px Arial, sans-serif"; x.fillText("THE ELROY PROJECT", 20, 34); x.fillStyle = "#6a8090"; x.font = "15px monospace"; x.fillText("FIELD CONTROL  /  CHARON STATION 2", 20, 56);
       const label = phase === "off" ? "OFFLINE" : phase === "armed" ? "ARMED" : phase === "start" ? "POWERING UP" : phase === "open" ? "FIELD STABLE" : "SHUTTING DOWN"; x.fillStyle = phase === "start" ? (performance.now() % 600 < 300 ? red : "#ffb020") : C; x.font = "bold 44px Impact, 'Arial Black', sans-serif"; x.fillText(label, 20, 116);
       x.font = "16px monospace"; x.fillStyle = "#9fb4c0"; const rows = [["CAPACITOR BANK", Math.round(charge * 100) + "%"], ["EMITTERS", beams + " / 7"], ["APERTURE", open > 0.99 ? "OPEN" : open > 0 ? Math.round(open * 100) + "%" : "CLOSED"], ["CONTAINMENT", phase === "start" ? "RAMPING" : open > 0.5 ? "NOMINAL" : "STANDBY"]]; rows.forEach(([a, b], i) => { x.fillText(a, 20, 160 + i * 28); x.fillText(b, 300, 160 + i * 28); });
       x.fillStyle = "#1a2a33"; x.fillRect(20, 270, 470, 10); x.fillStyle = C; x.fillRect(20, 270, 470 * charge, 10); t.needsUpdate = true; }
@@ -101,11 +100,11 @@ export async function makePortal(renderer, base, pane) {
   const beacons = Array.from({ length: 6 }, (_, k) => { const a = k * PI / 3, x = HX + (RH - 1.4) * Math.cos(a), z = HZ + (RH - 1.4) * Math.sin(a), g = new THREE.Group(); g.position.set(x, FY + 13 - 1.85, z); const dome = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8, 0, 2 * PI, PI / 2, PI / 2).rotateX(PI), basic([0.25, 0.06, 0.02])); g.add(dome); const fan = new THREE.Group(); for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.55, 6, 16, 1, true).translate(0, -3, 0).rotateZ(s * PI / 2), add([1, 0.22, 0.03], { opacity: 0.18, side: THREE.DoubleSide, map: fade })); fan.add(c); } fan.visible = false; g.add(fan); S.add(g); return { dome, fan }; });
   const flash = document.createElement("div"); flash.style.cssText = "position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,#e8fbff 0%,#6fd8ff 45%,#1a4a8a 100%);opacity:0;z-index:5;transition:none"; document.body.appendChild(flash); let flashA = 0;
   // ---- the machine, as time goes by
-  const beach = await makeBeach(renderer), api = { place: P, beach, bay, solids, zone, free, floor, snd: null, shake: 0, jolt: 0, state: st, holo: false };
+  const api = { place: P, bay, solids, zone, free, floor, snd: null, shake: 0, jolt: 0, state: st, crossed: false };
   api.atSwitch = () => !base.drive && !base.sit && me.y > FY + 1.6 && api.inHall() && Math.hypot(sp[0] - me.x, sp[1] - me.z) < 1.5 && Math.cos(Math.atan2(sp[1] - me.z, sp[0] - me.x) - me.yaw) > 0.45;
   api.switchLabel = () => ({ off: "lift the switch's cover", armed: "throw the switch", open: "throw the switch: shut it down" })[st.phase] || "";
   api.press = () => { const n = api.snd; if (st.phase === "off") { st.phase = "armed"; if (n) n.click(); } else if (st.phase === "armed") { st.phase = "start"; st.t = 0; st.fired = 0; if (n) n.thrown(); } else if (st.phase === "open") { st.phase = "stop"; st.t = 0; if (n) n.thrown(); } };
-  api.inHall = () => !api.holo && where(me.x, me.z) === "hall" && zone(me.x, me.z); api.inside = () => !base.drive && zone(me.x, me.z);
+  api.inHall = () => where(me.x, me.z) === "hall" && zone(me.x, me.z); api.inside = () => !base.drive && zone(me.x, me.z);
   let T = 0, arcT = 0, drawT = 0, charge = 0, capK = 0, spinV = 0, crackT = 0, shown = "";
   api.frame = (dt) => { T += dt; const n = api.snd, onFoot = !base.drive, Wm = onFoot ? where(me.x, me.z) : "out", inHere = onFoot && zone(me.x, me.z);
     st.t += dt; let amb = 1, ambC = [0.82, 0.92, 1.05], alarm = 0, beamsOn = 0, open = 0, neonC = [0.16, 0.62, 0.85], target = 0, rumble = 0, whine = 0, wf = 120, klax = 0, roar = 0, sizz = 0;
@@ -133,14 +132,17 @@ export async function makePortal(renderer, base, pane) {
     // the switch, its lamp, the screens
     coverG.rotation.x = -st.cover * 1.9; lever.rotation.x = -0.6 + st.lever * 1.2; swLamp.material.color.setRGB(...(st.phase === "off" ? [1.6, 0.08, 0.04] : st.phase === "armed" ? (T % 0.6 < 0.3 ? [2.4, 1.2, 0.05] : [0.3, 0.15, 0.02]) : st.phase === "open" ? [0.1, 2, 0.3] : [2.4, 1.2, 0.05]));
     if ((drawT -= dt) < 0 && inHere) { drawT = 0.1; drawScreens(charge, open, beamsOn, st.phase); }
-    // walking through: in the ring's throat, past its face, while it's open; and back through the room's own ring
-    if (onFoot && st.phase === "open" && Wm === "hall" && Math.abs(me.x - HX) < RI / 2 && me.z < ZR - 0.25 && me.z > ZR - RD) go(true); else if (onFoot && api.holo && beach.backThrough(me.x - OFF.x, me.z - OFF.z)) go(false);
-    if (flashA > 0) { flashA = Math.max(0, flashA - dt * 1.6); flash.style.opacity = String(flashA * flashA); }
-    const inside = inHere && !api.holo; for (const b of beams) b.g.visible = b.g.visible && !api.holo;
+    // walking through: in the ring's throat, past its face, while it's open
+    if (onFoot && st.phase === "open" && Wm === "hall" && Math.abs(me.x - HX) < RI / 2 && me.z < ZR - 0.25 && me.z > ZR - RD) go();
+    if (flashA > 0 && !api.crossed) { flashA = Math.max(0, flashA - dt * 1.6); flash.style.opacity = String(flashA * flashA); }
+    const inside = inHere;
     // the sound: full in the hall, through the hatch from the bay (muffled), nothing outside or beyond the portal
-    if (n) { const bayK = Wm === "bay" ? (bay.lock.inner > 0.5 ? 0.6 : 0.18) : 0, near = api.holo ? 0 : Wm === "hall" ? 1 : onFoot ? bayK : base.drive && bay.inside(base.rover.x, base.rover.z, 0) ? 0.1 : 0; n.frame({ near, muffled: Wm === "hall" ? (me.y > FY + 1.6 ? 0.25 : 0) : 0.85, rumble, roar, sizzle: sizz, whine, wf, klaxon: klax, beams: beamsOn / 7 * (st.phase === "open" ? 0.45 : 1) }); }
+    if (n) { const bayK = Wm === "bay" ? (bay.lock.inner > 0.5 ? 0.6 : 0.18) : 0, near = Wm === "hall" ? 1 : onFoot ? bayK : base.drive && bay.inside(base.rover.x, base.rover.z, 0) ? 0.1 : 0; n.frame({ near, muffled: Wm === "hall" ? (me.y > FY + 1.6 ? 0.25 : 0) : 0.85, rumble, roar, sizzle: sizz, whine, wf, klaxon: klax, beams: beamsOn / 7 * (st.phase === "open" ? 0.45 : 1) }); }
     api.shake = inside ? (st.phase === "start" ? 0.0015 * sm(4, 15, st.t) + 0.006 * Math.exp(-((st.t - 15.1) ** 2) * 10) : st.phase === "open" ? 0.0006 : 0) : 0; shown = st.phase; void shown; };
-  function go(into) { const n = api.snd; if (n) n.whoosh(); flashA = 1; flash.style.opacity = "1"; if (into) { api.holo = true; beach.arrive(); const sp = beach.spawn; Object.assign(me, { x: OFF.x + sp.x, z: OFF.z + sp.z, y: beach.floor(sp.x, sp.z), yaw: sp.yaw, pitch: 0, vx: 0, vz: 0 }); } else { api.holo = false; Object.assign(me, { x: HX, z: ZR + 1.9, y: FY + DY, yaw: PI / 2, vx: 0, vz: 0 }); } } // (stepping through: a flash, and you're facing away from the way you came)
-  api.go = go; api.dispose = () => flash.remove();
+  const bright = () => { if (api.snd) api.snd.whoosh(); flashA = 1; flash.style.opacity = "1"; };
+  function go() { if (api.crossed) return; api.crossed = true; bright(); } // (stepping through: a flash, and voyage.js sees to the rest)
+  // out of the ring, the machine running, facing away from the way you came (quiet: put there without the flash)
+  api.arrive = (quiet) => { api.crossed = false; st.phase = "open"; st.t = 0; st.boomed = st.col = false; Object.assign(me, { x: HX, z: ZR + 1.9, y: FY + DY, yaw: PI / 2, pitch: 0, vx: 0, vz: 0 }); if (!quiet) bright(); };
+  api.dispose = () => flash.remove();
   return api;
 }

@@ -10,6 +10,7 @@ import { sheet, box, turned, ball, geo } from "./shapes.js";
 import { makeKit } from "./kit.js";
 import { STATIONS } from "./mazetexts.js";
 import { buildHall } from "./greathallgeo.js";
+import { buildBack, CUTS } from "./backroomgeo.js";
 const PI = Math.PI;
 export const ALBEDO = { marble: [0.78, 0.77, 0.73], leather: [0.3, 0.2, 0.14], walnut: [0.32, 0.22, 0.14], paint: [1, 1, 1], metal: [0.5, 0.5, 0.5], onyx: [0.03, 0.03, 0.035], glow: [0, 0, 0], glass: [0, 0, 0], cloth: [1, 1, 1] };
 export const T = 1.1, H = 3.4, h = T / 2; // (a tile, the ceiling, a half tile: the grid the walls are drawn on)
@@ -49,6 +50,8 @@ function rounded(C) { // corners -> points along the face, each with its normal 
   // long runs cut finer, for the light
   const F = []; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; F.push(p); const l = Math.hypot(q.x - p.x, q.z - p.z), n = Math.floor(l / 0.45); const nn = [(q.z - p.z) / (l || 1), -(q.x - p.x) / (l || 1)], dir = nn[0] * p.n[0] + nn[1] * p.n[1] > 0 ? nn : [-nn[0], -nn[1]]; for (let i = 1; i <= n; i++) F.push({ x: p.x + (q.x - p.x) * i / (n + 1), z: p.z + (q.z - p.z) * i / (n + 1), n: dir }); }
   return F; }
+// the right tunnel's end wall with a point at each side of its doorway (backroomgeo.js cuts it out)
+function doorway(F) { const E = W * T + h, O = []; F.forEach((p, k) => { O.push(p); const q = F[(k + 1) % F.length]; if (Math.abs(p.x - E) > 1e-6 || Math.abs(q.x - E) > 1e-6) return; const dn = q.z > p.z ? 1 : -1; for (const z of [...CUTS].sort((a, b) => (a - b) * dn)) if ((z - p.z) * dn > 1e-4 && (q.z - z) * dn > 1e-4) O.push({ x: E, z, n: [-1, 0] }); }); return O; }
 // a band along a loop: from y0 to y1, pushed out from the wall by d (the wall itself, its LED strips)
 function band(F, y0, y1, d = 0, rows = 1) { const pos = [], nor = [], idx = [], n = F.length; for (let r = 0; r <= rows; r++) for (const p of F) { pos.push(p.x + p.n[0] * d, y0 + (y1 - y0) * r / rows, p.z + p.n[1] * d); nor.push(p.n[0], 0, p.n[1]); }
   for (let r = 0; r < rows; r++) for (let k = 0; k < n; k++) { const a = r * n + k, b = r * n + (k + 1) % n, c = a + n, e = b + n; idx.push(a, e, b, a, c, e); } return geo(pos, nor, idx); }
@@ -82,7 +85,7 @@ export function ghostShape(R = 0.6, top = 1.45) { const pos = [], nor = [], idx 
   const g = geo(pos, nor, idx); g.computeVertexNormals(); return g; }
 // ---- everything
 export function build() {
-  const K = makeKit("maze"), { add, block, walk: room, bulb, panel } = K, LOOPS = loops().map(rounded), GREY = [0.3, 0.302, 0.315], BLUE = [0.1, 0.1, 2.3], PINK = [1.35, 0.22, 0.75], LOBBYW = [0.42, 0.4, 0.37];
+  const K = makeKit("maze"), { add, block, walk: room, bulb, panel } = K, LOOPS = loops().map(rounded).map(doorway), GREY = [0.3, 0.302, 0.315], BLUE = [0.1, 0.1, 2.3], PINK = [1.35, 0.22, 0.75], LOBBYW = [0.42, 0.4, 0.37];
   K.cell = cell; K.T = T; K.H = H; K.outlines = LOOPS; /* (the lobby's plan is drawn from them) */
   // which loop is the outside's, which the pen's (both drawn double in the arcade)
   for (const F of LOOPS) { const xs = F.map((p) => p.x), zs = F.map((p) => p.z); F.outer = Math.min(...xs) < 0.2 && Math.min(...zs) < 0.2; F.pen = !F.outer && Math.min(...xs) > PEN.x0 - T - 0.3 && Math.max(...xs) < PEN.x1 + T + 0.3 && Math.min(...zs) > PEN.z0 - T - 0.3 && Math.max(...zs) < PEN.z1 + T + 0.3; }
@@ -90,7 +93,7 @@ export function build() {
     const runs = []; let cur = null; for (const p of F) { const lob = p.x < -0.01 || (p.x < 0.05 && Math.abs(p.n[0]) > 0.7); if (!cur || cur.lob !== lob) runs.push((cur = { lob, P: [] })); cur.P.push(p); } if (runs.length > 1 && runs[0].lob === runs.at(-1).lob) { runs[0].P = [...runs.pop().P, ...runs[0].P]; } if (runs.length > 1) runs.forEach((r, i) => r.P.push(runs[(i + 1) % runs.length].P[0])); // (each piece runs on to the next one's first point: the stretch between them was left out, a see-through slit each side of the tunnel's mouth)
     for (const r of runs) { const P = r.P.length === F.length ? [...r.P] : r.P, closed = r.P.length === F.length; const open = (g) => g; void open;
       const seg = closed ? P : P; const bandO = (y0, y1, d, rows) => strip(seg, y0, y1, d, rows, closed), ledgeO = (y, d0, d1, up) => strip2(seg, y, d0, d1, up, closed);
-      add(bandO(0, H, 0, 9), "paint", { tint: r.lob ? LOBBYW : GREY, off: 0 });
+      add(bandO(0, H, 0, P.some((p) => Math.abs(p.x - W * T - h) < 1e-6) ? 13 : 9) /* (13: the doorway's height is a row's top) */, "paint", { tint: r.lob ? LOBBYW : GREY, off: 0 });
       if (r.lob) { add(bandO(0, 0.12, 0.012, 1), "paint", { tint: [0.06, 0.06, 0.065], off: 0 }); add(ledgeO(0.12, 0, 0.012, true), "paint", { tint: [0.06, 0.06, 0.065] }); continue; } // (the lobby: plain walls, a black skirting)
       const lines = F.outer || F.pen ? [0.07, 0.25] : [0.07]; for (const y of lines) { add(bandO(y - 0.018, y + 0.018, 0.006, 1), "glow", { tint: BLUE, ghost: true }); add(ledgeO(y + 0.03, 0, 0.035, false), "metal", { tint: [0.22, 0.22, 0.24], ghost: true }); add(ledgeO(y + 0.03, 0, 0.035, true), "metal", { tint: [0.22, 0.22, 0.24], ghost: true }); add(bandO(y + 0.03, y + 0.034, 0.035, 1), "metal", { tint: [0.22, 0.22, 0.24], ghost: true }); add(ledgeO(H - y - 0.03, 0, 0.035, false), "metal", { tint: [0.22, 0.22, 0.24], ghost: true }); add(bandO(H - y - 0.018, H - y + 0.018, 0.006, 1), "glow", { tint: BLUE, ghost: true }); }
       // their light, baked: a point every ~1.6 m along each strip
@@ -119,7 +122,7 @@ export function build() {
   // ---- downlights: recessed cans over the corridors, a little over two tiles apart
   function can(x, z) { add(turned([[0.11, 0], [0.11, 0.012], [0.085, 0.012], [0.085, 0]], 24), "metal", { at: [x, H - 0.012, z], tint: [0.35, 0.35, 0.36], ghost: true }); add(turned([[0, 0], [0.084, 0], [0.084, 0.002], [0, 0.002]], 20), "glow", { at: [x, H - 0.004, z], tint: [2.4, 2.25, 2], ghost: true }); }
   const lamps = []; { const spots = [...path.map(([i, j]) => [(i + 0.5) * T, (j + 0.5) * T]), ...[...Array(7).keys()].flatMap((a) => [...Array(6).keys()].map((b) => [LOBBY.x0 + 0.55 + a * 1.1, LOBBY.z0 + 0.55 + b * 1.1]))]; for (const [x, z] of spots) { if (lamps.some(([a, b]) => Math.hypot(a - x, b - z) < 2.4)) continue; lamps.push([x, z]); } }
-  { const x = W * T - 0.3, z = 14.5 * T; for (let i = lamps.length - 1; i >= 0; i--) if (Math.hypot(lamps[i][0] - x, lamps[i][1] - z) < 1.6) lamps.splice(i, 1); lamps.push([x, z]); } // (one over the locked door at the right tunnel's end)
+  { const x = W * T - 0.3, z = 14.5 * T; for (let i = lamps.length - 1; i >= 0; i--) if (Math.hypot(lamps[i][0] - x, lamps[i][1] - z) < 1.6) lamps.splice(i, 1); lamps.push([x, z]); } // (one over the door at the right tunnel's end)
   for (const [x, z] of lamps) { panel([x - 0.15, H - 0.02, z - 0.15], [0.3, 0, 0], [0, 0, 0.3], x < 0 ? [6.5, 6.0, 5.4] : [5.6, 5.3, 4.8]); can(x, z); }
   K.lamps = lamps;
   // ---- on the floor: the dots (painted, the arcade's dot colour, where every dot is), the four tiles ghosts can't turn up at, Pac-Man where he starts, the guide line and its arrows
@@ -132,13 +135,6 @@ export function build() {
   { const z = 14.5 * T, xs = [-1.6, 0.3, 2.1, 3.9, 5.6]; for (const x of xs) { add(turned([[0, 0], [0.17, 0], [0.17, 0.03], [0.03, 0.05], [0.025, 0.95], [0.045, 0.97], [0.04, 1.0], [0, 1.0]], 20), "metal", { at: [x, 0, z], tint: [0.75, 0.52, 0.2] }); add(ball(0.04, 14, 10), "metal", { at: [x, 1.02, z], tint: [0.75, 0.52, 0.2] }); }
     for (let k = 0; k + 1 < xs.length; k++) { const a = xs[k] + 0.04, b = xs[k + 1] - 0.04, pts = []; for (let q = 0; q <= 12; q++) { const t = q / 12; pts.push([a + (b - a) * t, 0.93 - 0.2 * Math.sin(PI * t), z]); } add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, 0.022, 8, false).deleteAttribute("uv"), "cloth", { tint: [0.35, 0.02, 0.03], ghost: true }); }
     block(xs[0] - 0.05, z - 0.06, xs.at(-1) + 0.05, z + 0.06); }
-  // ---- the right tunnel's end: a locked steel door, EMPLOYEES ONLY (the owner, 2026-12-12; its sign drawn by mazehall.js), with a lever handle, a card reader, a closer, a kick plate
-  { const x = W * T + h, z = 14.5 * T, FR = [0.1, 0.1, 0.108], ST = [0.62, 0.62, 0.64], w = 0.96, hh = 2.1; K.staff = { x: x - 0.076, z, y: 1.56 };
-    for (const s of [-1, 1]) add(box(0.1, hh + 0.08, 0.08, 0.006, 0.2), "paint", { at: [x - 0.05, (hh + 0.08) / 2, z + s * (w / 2 + 0.04)], tint: FR }); add(box(0.1, 0.08, w + 0.16, 0.006, 0.2), "paint", { at: [x - 0.05, hh + 0.04, z], tint: FR });
-    add(box(0.07, hh - 0.008, w - 0.008, 0.005, 0.15), "paint", { at: [x - 0.035, hh / 2 + 0.004, z], tint: [0.3, 0.33, 0.38] }); add(box(0.004, 0.26, w - 0.1, 0.001, 0.2), "metal", { at: [x - 0.072, 0.17, z], tint: ST }); // (the leaf, its kick plate)
-    const hz = z + w / 2 - 0.085; add(box(0.008, 0.2, 0.05, 0.003, 0.1), "metal", { at: [x - 0.074, 1.03, hz], tint: ST }); add(turned([[0, 0], [0.011, 0], [0.011, 0.05], [0, 0.05]], 14), "metal", { at: [x - 0.076, 1.05, hz], turn: [0, 0, PI / 2], tint: ST }); add(box(0.018, 0.02, 0.135, 0.008, 0.1, 2), "metal", { at: [x - 0.127, 1.05, hz - 0.052], tint: ST }); add(turned([[0, 0], [0.013, 0], [0.013, 0.006], [0, 0.006]], 16), "metal", { at: [x - 0.077, 0.96, hz], turn: [0, 0, PI / 2], tint: [0.5, 0.4, 0.2] }); // (the lever, its lock)
-    add(box(0.05, 0.06, 0.24, 0.006, 0.1), "metal", { at: [x - 0.096, hh - 0.08, z - 0.26], tint: [0.4, 0.4, 0.42] }); for (const y of [0.25, 1.05, 1.85]) add(turned([[0, 0], [0.011, 0], [0.011, 0.1], [0, 0.1]], 10), "metal", { at: [x - 0.078, y, z - w / 2 - 0.002], tint: ST }); // (the closer, the hinges)
-    add(box(0.025, 0.13, 0.08, 0.006, 0.1), "paint", { at: [x - 0.0125, 1.12, z + w / 2 + 0.135], tint: [0.025, 0.025, 0.028] }); add(box(0.003, 0.008, 0.03, 0.001, 0.1), "glow", { at: [x - 0.0262, 1.165, z + w / 2 + 0.135], tint: [2.2, 0.12, 0.06], ghost: true }); } // (the card reader, its light red)
   // ---- the energizers: four replicas in glass cases where they lie, against the outside wall; the fruit (cherries) in a case on the pen's back wall, where it appears
   K.cases = []; for (let j = 0; j < HT; j++) for (let i = 0; i < W; i++) if (MAP[j][i] === "`") { const side = i < W / 2 ? -1 : 1, x = (i + 0.5) * T + side * (T - 0.36), z = (j + 0.5) * T; K.cases.push({ x, z, side, n: K.cases.length });
     add(box(0.56, 0.95, 0.56, 0.01, 0.2), "paint", { at: [x, 0.475, z], tint: [0.05, 0.05, 0.055] }); add(box(0.5, 0.012, 0.5, 0.003, 0.3), "paint", { at: [x, 0.956, z], tint: [0.2, 0.2, 0.21] }); add(box(0.5, 0.5, 0.5, 0.003, 0.25), "glass", { at: [x, 1.215, z], ghost: true }); add(ball(0.17, 28, 18), "paint", { at: [x, 1.15, z], tint: DOTC() }); add(turned([[0, 0], [0.07, 0], [0.05, 0.02], [0.02, 0.03], [0, 0.03]], 16), "metal", { at: [x, 0.962, z], tint: [0.4, 0.4, 0.42] });
@@ -158,6 +154,8 @@ export function build() {
   // ---- the lobby: the passage to the great hall, the title and the plan of the maze on its walls (mazehall.js draws them)
   buildHall(K, { GATE, H, GX0: -GX * h }); // (the great hall, through the lobby's back wall)
   { const X0 = -GX * h; for (const q of K.parts) { if (q.room === "hall") continue; const g = q.g, P = g.attributes.position, I = g.index.array, keep = []; for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += P.getX(I[t + k]) / 3; cz += P.getZ(I[t + k]) / 3; } if (cx < X0 + 0.09 && cz > GATE.z0 + 0.03 && cz < GATE.z1 - 0.03) continue; keep.push(I[t], I[t + 1], I[t + 2]); } if (keep.length < I.length) g.setIndex(keep); } } // (the lobby's back wall, its strips and trim: gone where the passage goes through)
+  // ---- the right tunnel's end: the steel door AUTHORIZED PERSONNEL ONLY (the owner, 2026-12-12 / 13; it was locked, EMPLOYEES ONLY), and the room behind it, with the portal
+  buildBack(K, { x: W * T + h, ghostShape });
   K.title = { x: 0, z0: LOBBY.z0, z1: 14.5 * T - T, z2: 14.5 * T + T, z3: LOBBY.z1 };
   return K;
 }

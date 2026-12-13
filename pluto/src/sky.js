@@ -41,7 +41,7 @@ void main() {
   }
   gl_FragColor = vec4(col, 1.0);
 }` });
-  const g = new THREE.Group(), box = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), mat); box.frustumCulled = false; box.renderOrder = -10; g.add(box);
+  /* (a box: a sphere has a hairline crack where its ends meet, a dotted black line down the sky) */ const g = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(120, 120, 120), mat); box.frustumCulled = false; box.renderOrder = -10; g.add(box);
   let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const n = 5200, nAll = 10400, pos = new Float32Array(nAll * 3), col = new Float32Array(nAll * 4), CH = new THREE.Vector3(0.8, 0.165, -0.56).normalize(), v = new THREE.Vector3();
   for (let i = 0; i < nAll; i++) { // (the second half: the stars under the horizon, for the ship)

@@ -1,11 +1,11 @@
-// Beyond the portal (the owner, 2026-12-10): a beach at sunset. The portal's far end is set into a sandstone cliff; the sand runs down to the sea, the waves roll
+// The beach (the owner, 2026-12-10): a beach at sunset under a sandstone cliff, where the journey starts, by the umbrella on the game's title (shore.js; until
+// 2026-12-13 it was also beyond a portal on Charon, set in this cliff: that portal is in a back room of the museum now). The sand runs down to the sea, the waves roll
 // in and run up the beach, and on the sand a see-through glass panel (after The Witness's, larger) plays BOOZE ELROY with the world itself as its background:
 // the game's black is clear glass. Everything here is made as it's drawn (no bake): the sky, the sea and the sand are shaders sharing one clock and one sun;
 // the cliff and its boulders are faceted rock lit by that sun.
-// Its own scene, in its own coordinates: local x along the beach, local z out to sea (the cliff behind you at z 0, the portal in it at x 0); placed at
+// Its own scene, in its own coordinates: local x along the beach, local z out to sea (the cliff behind you at z 0); placed at
 // OFF in the base's frame, far from anything there, so nothing of the base answers where you walk. Deterministic shapes (a seeded random).
 import * as THREE from "three";
-import { surfMat, hexGeo } from "./vortex.js";
 import { SEA, ISLE, ISLE_GLSL, isleH, makeExtras, keepClear } from "./beachboat.js";
 import { foamTexture, FOAM } from "./beachfoam.js";
 import { BREAK, seaGrid, makeSpray } from "./beachbreak.js";
@@ -15,7 +15,7 @@ import { makeLighthouse } from "./beachlight.js";
 import { makeFall } from "./beachfall.js";
 import { makeMuseumBuilt } from "./beachmuseumbuilt.js";
 export { SEA };
-const PI = Math.PI, R3 = Math.sqrt(3), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const OFF = { x: 4000, z: 0 };
 export const PERIOD = 9, WAVE = 26;
 const SUN = new THREE.Vector3(0.42, 0.058, 0.906).normalize(); // (where the sun is as you arrive: the arrival view was composed for it)
@@ -38,7 +38,6 @@ const KEYS = [
   { e: 0.85, zen: [0.035, 0.115, 0.34], midA: [0.13, 0.26, 0.5], midS: [0.2, 0.32, 0.52], horA: [0.4, 0.5, 0.62], horS: [0.55, 0.62, 0.68], glow: [0.5, 0.48, 0.4], halo: [2.2, 2.1, 1.8], disc: [40, 38, 34], cldA: [0.9, 0.92, 0.97], cldS: [1.1, 1.1, 1.06], cldD: [0.38, 0.4, 0.48], sunC: [1.75, 1.68, 1.55], amb: [0.1, 0.12, 0.16], ambUp: [0.065, 0.085, 0.13], water: [1.25, 1.85, 2.0], foam: [1.0, 1.0, 1.0], lit: [1.12, 1.14, 1.16], glit: [3.0, 2.95, 2.7], star: [0, 0], env: 0.55 }];
 function palette(e) { let i = 0; while (i < KEYS.length - 2 && e > KEYS[i + 1].e) i++; const a = KEYS[i], b = KEYS[i + 1], t = clamp((e - a.e) / (b.e - a.e), 0, 1), f = t * t * (3 - 2 * t), o = {};
   for (const k in a) if (k !== "e") o[k] = Array.isArray(a[k]) ? a[k].map((v, j) => v + (b[k][j] - v) * f) : a[k] + (b[k] - a[k]) * f; return o; }
-export const RI = 2.4; // the portal's inner hexagon (sides), as wide as a doorway and then some
 const shoreZ = (x) => 34 + 5 * Math.sin(x * 0.025 + 1) + 2.5 * Math.sin(x * 0.061 + 2);
 function sandH0(x, z) { const v = z - shoreZ(x); let h = SEA - 0.035 * v - 0.03 * Math.max(v - 20, 0); h = Math.max(h, -15); h += 0.18 * Math.sin(x * 0.13 + z * 0.07) * Math.sin(z * 0.11 - x * 0.05) * clamp((-v - 6) / 14, 0, 1); const k = sm(12, 3, Math.hypot(x - POOL.x, z - POOL.z)); return h + (Math.min(h, SEA - 2.2) - h) * k; } // (the pool under the falls)
 export const sandH = (x, z) => Math.max(sandH0(x, z), isleH(x, z)); // (the island far out, beachboat.js, is part of the ground)
@@ -120,14 +119,13 @@ function resample(pts, step, closed) { const P = closed ? [...pts, pts[0]] : pts
 const cliffLine = resample(CLIFF, 0.7, false);
 for (let i = 0; i < cliffLine.length; i++) { const a = cliffLine[Math.max(0, i - 1)], b = cliffLine[Math.min(cliffLine.length - 1, i + 1)], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz); cliffLine[i].nx = -tz / l; cliffLine[i].nz = tx / l; }
 for (let i = 0; i < cliffLine.length; i++) { const a = cliffLine[Math.max(0, i - 3)], b = cliffLine[Math.min(cliffLine.length - 1, i + 3)], l = b.s - a.s, p = cliffLine[i], k = ((b.nx - a.nx) * p.nz - (b.nz - a.nz) * p.nx) / l; p.rc = k > 1e-3 ? 0.6 / k : 99; } for (const p of cliffLine) for (const q of cliffLine) p.rc = Math.min(p.rc, q.rc + 0.7 * Math.abs(p.s - q.s)); /* (eased along the line) */ // (how far in from an outside corner before its two sides would cross: the face rolling back at the top crossed there, a spike standing up: the owner)
-const PORTAL_S = (() => { let best = 0, d = 1e9; cliffLine.forEach((p) => { const q = Math.abs(p.x); if (q < d && Math.abs(p.z) < 3) { d = q; best = p.s; } }); return best; })();
+const MID_S = (() => { let best = 0, d = 1e9; cliffLine.forEach((p) => { const q = Math.abs(p.x); if (q < d && Math.abs(p.z) < 3) { d = q; best = p.s; } }); return best; })();
 const cliffTop = (s, x) => 26 + 6 * fbm2(s * 0.012, 3.3, 3) - 12 * sm(70, 110, x) * (1 - sm(140, 185, x)) - 4 * sm(128, 185, x) /* (smoothly: it jumped 12 m at the headland's tip: a shard of rock sticking up, a slab of land standing behind the falls; the owner, 2026-12-12) */ - 10 * sm(-150, -185, x);
 const ground = (x, z) => Math.max(sandH(x, z), SEA - 6);
 function cliffDisp(s, y, foot, top, seed = 0) { let d = 2.6 * fbm2(s * 0.07 + seed, y * 0.09, 4) + 0.9 * fbm2(s * 0.25 + seed * 3, y * 0.3, 2); const k = y / 2.7 + 0.35 * N2(s * 0.05, seed); d += 0.55 * Math.abs(((k % 1) + 1) % 1 - 0.5) * 2 - 0.3; // (ledges at the strata)
   d += 2.2 * Math.max(0, 1 - (y - foot) / 3.2) ** 1.5; d -= 3.2 * Math.max(0, (y - (top - 4)) / 4) ** 2; return d; }
 const FALL = (() => { let best = null, d = 1e9; for (const p of cliffLine) { const q = (p.x - 114) ** 2 + (p.z - 46) ** 2; if (q < d) { d = q; best = p; } } return best; })(); // (the cove's back wall, where the water comes down)
 const fallCut = (s, y, foot) => sm(4.5, 2.4, Math.abs(s - FALL.s)) * sm(foot - 2, foot + 1, y); // (the groove it has worn in the rock)
-let flatK = 1; function portalFlat(s, y, base) { const a = flatK * sm(7.5, 4.2, Math.abs(s - PORTAL_S)) * sm(base + 8.5, base + 6.0, y); return a; }
 // the rock's colours: banded sandstone, darker and wet toward the sea, a darker cap
 function rockColor(y, s, seed, top) { const band = Math.floor(y / 2.7 + 0.35 * N2(s * 0.05, seed) + 40), r = rng(band * 131 + seed * 7)(), base = r < 0.33 ? [0.62, 0.34, 0.19] : r < 0.66 ? [0.72, 0.44, 0.24] : [0.55, 0.31, 0.2], v = 0.88 + 0.24 * fbm2(s * 0.3, y * 0.3, 2), wet = sm(SEA + 1.6, SEA - 0.2, y), cap = sm(top - 2.5, top, y);
   return base.map((c, i) => c * v * (1 - 0.6 * wet) * (1 - 0.35 * cap) + [0.05, 0.07, 0.03][i] * cap); }
@@ -137,7 +135,7 @@ const mossK = (s, y, top) => { const u = Math.abs(s - FALL.s); return sm(17, 4, 
 function sheet(line, closed, topOf, seed, flatAt) { // the face, rows from under the sea to the top
   const NR = 64, cols = line.length + (closed ? 1 : 0), pos = [], col = [], idx = [], tops = [];
   for (let i = 0; i < cols; i++) { const p = line[i % line.length], top = topOf(p), foot = ground(p.x, p.z), yb = Math.min(foot, SEA) - 7;
-    for (let j = 0; j < NR; j++) { const y = yb + (top - yb) * (j / (NR - 1)) ** 0.92; let d = cliffDisp(p.s, y, foot, top, seed); if (flatAt) { const f = portalFlat(p.s, y, foot); d = d * (1 - f) - 0.6 * f; const g = fallCut(p.s, y, foot); d = Math.max(d * (1 - 0.7 * g) - 1.0 * g, -p.rc); }
+    for (let j = 0; j < NR; j++) { const y = yb + (top - yb) * (j / (NR - 1)) ** 0.92; let d = cliffDisp(p.s, y, foot, top, seed); if (flatAt) { const g = fallCut(p.s, y, foot); d = Math.max(d * (1 - 0.7 * g) - 1.0 * g, -p.rc); }
       const tj = 0.5 * N2(p.s * 0.2 + seed, y * 0.2); pos.push(p.x + p.nx * d - p.nz * tj, y - 1.7 * sm(4.5, 2, p.rc ?? 99) * Math.max(0, (y - top + 4) / 4) ** 2 /* (a sharp corner's tip eased down to the land behind it) */, p.z + p.nz * d + p.nx * tj); const wt = flatAt ? sm(10, 2.5, Math.abs(p.s - FALL.s)) * sm(top + 1, top - 2, y) : 0; col.push(...rockColor(y, p.s, seed, top).map((c, k) => c * (1 - 0.5 * wt) + [0.015, 0.05, 0.02][k] * wt * sm(SEA + 4, SEA + 1, y) + [0.02, 0.035, 0.01][k] * wt).map((c, k) => { const q = flatAt ? 0.85 * mossK(p.s, y, top) : 0; return c * (1 - q) + [0.07, 0.15, 0.03][k] * q; })); } // (dark and wet by the falls, mossy round about)
     tops.push([pos[pos.length - 3], pos[pos.length - 2], pos[pos.length - 1]]); }
   for (let i = 0; i < cols - 1; i++) for (let j = 0; j < NR - 1; j++) { const a = i * NR + j, b = (i + 1) * NR + j; idx.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -186,9 +184,7 @@ function skyJS(d, sun, P) { // the sky's colour that way (as skyBase in COMMON, 
   if (d.y < -0.02) { const k = P.amb[1] / 0.04; return [0.13 * Math.min(k, 2.2), 0.08 * Math.min(k, 2.4), 0.06 * Math.min(k, 2.8)]; } const h = Math.max(d.y, 0), sa = Math.max(d.dot(sun), 0), l = Math.hypot(d.x, d.z) || 1, sl = Math.hypot(sun.x, sun.z) || 1, az = clamp((d.x / l * sun.x / sl + d.z / l * sun.z / sl) * 0.5 + 0.5, 0, 1);
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), mid = mix(P.midA, P.midS, az * az), hor = mix(P.horA, P.horS, az ** 3);
   let c = mix(hor, mid, sm(0, 0.1, h)); c = mix(c, P.zen, sm(0.06, 0.55, h)); const g = 0.35 * sa ** 14, s2 = 0.9 * sa ** 60; return c.map((v, i) => v + P.glow[i] * g + P.halo[i] * s2); }
-// (portal false: the beach on its own, from the umbrella on the game's title (shore.js; the owner, 2026-12-12): the cliff unbroken, no way through it)
-export async function makeBeach(renderer, { portal = true } = {}) {
-  const gate = new THREE.Group(); flatK = portal ? 1 : 0;
+export async function makeBeach(renderer) {
   const scene = new THREE.Scene(), root = new THREE.Group(); root.position.set(OFF.x, 0, OFF.z); scene.add(root); const P0 = palette(SUN.y), V3 = (a) => new THREE.Vector3(...a), U = { uSun: { value: SUN.clone() }, uT: { value: 0 }, uMoon: { value: skyDir(PH0 - PI + MOON_LAG) }, uMoonK: { value: 1 } }; for (const k of ['zen', 'midA', 'midS', 'horA', 'horS', 'glow', 'halo', 'disc', 'cldA', 'cldS', 'cldD', 'sunC', 'amb', 'ambUp', 'water', 'foam', 'lit', 'glit']) U['u' + k[0].toUpperCase() + k.slice(1)] = { value: V3(P0[k]) }; // (the day's uniforms, shared by every shader here)
   // the haze of the sky over distance (as the sea's) on lit materials: from the island the beach is 650 m off
   const hz = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHW;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n{ vec4 hw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nhw = instanceMatrix * hw;\n#endif\n#ifdef USE_BATCHING\nhw = batchingMatrix * hw;\n#endif\nvHW = (modelMatrix * hw).xyz; }");
@@ -265,7 +261,7 @@ export async function makeBeach(renderer, { portal = true } = {}) {
   let cliffMesh = null; { const { g, tops } = sheet(cliffLine, false, (p) => cliffTop(p.s, p.x), 0, true); root.add(cliffMesh = new THREE.Mesh(g, rockM));
     void tops; if (CLIMB) { root.add(new THREE.Mesh(farCoastClimb(), rockM)); const landM = hz(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6 })); landM.side = THREE.DoubleSide; root.add(new THREE.Mesh(landCapClimb(), landM), new THREE.Mesh(country(), landM)); } else { root.add(new THREE.Mesh(landCap(), rockM)); root.add(new THREE.Mesh(farCoast(), rockM)); } }
   // boulders at the cliff's foot and in the surf, Witness-faceted
-  const boulders = []; { const r = rng(99), geo = new THREE.IcosahedronGeometry(1, 1); for (let i = 0; i < 46; i++) { const k = Math.floor(r() * cliffLine.length), p = cliffLine[k]; if (Math.abs(p.s - PORTAL_S) < 12) continue; const out = 1.5 + r() * (r() < 0.25 ? 14 : 4), x = p.x + p.nx * out, z = p.z + p.nz * out, s = 0.4 + r() * r() * 2.2;
+  const boulders = []; { const r = rng(99), geo = new THREE.IcosahedronGeometry(1, 1); for (let i = 0; i < 46; i++) { const k = Math.floor(r() * cliffLine.length), p = cliffLine[k]; if (Math.abs(p.s - MID_S) < 12) continue; const out = 1.5 + r() * (r() < 0.25 ? 14 : 4), x = p.x + p.nx * out, z = p.z + p.nz * out, s = 0.4 + r() * r() * 2.2;
       const g = geo.clone(), a = g.attributes.position; for (let j = 0; j < a.count; j++) { const f = 1 + 0.28 * N2(a.getX(j) * 1.7 + i, a.getY(j) * 1.7 + a.getZ(j)); a.setXYZ(j, a.getX(j) * f * (1 + r() * 0.15), a.getY(j) * f * 0.72, a.getZ(j) * f); } g.computeVertexNormals();
       const c = rockColor(ground(x, z) + 0.5, p.s, i, 99), col = []; for (let j = 0; j < a.count; j++) col.push(...c.map((v) => v * (0.85 + 0.3 * r()))); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
       const m = new THREE.Mesh(g, rockM); m.scale.set(s * (0.8 + r() * 0.6), s, s * (0.8 + r() * 0.6)); m.rotation.y = r() * 2 * PI; m.position.set(x, ground(x, z) + s * 0.25, z); if (!keepClear(x, z)) { root.add(m); boulders.push([x, z, s * 1.15]); } } } // (made all the same, so the rest come out as before; none where the pier and the cabana stand)
@@ -274,17 +270,7 @@ export async function makeBeach(renderer, { portal = true } = {}) {
   let metIn = 120 + 240 * Math.random(), met = null; const star = (dt, camera) => { const v = U.uMT.value; if (!met) { if (U.uStar.value.y < 0.5) return; metIn -= dt; if (metIn > 0) return; metIn = 300 + 420 * Math.random();
       const w = camera.getWorldDirection(new THREE.Vector3()), az = Math.atan2(w.z, w.x), sd = Math.random() < 0.5 ? -1 : 1, e0 = 0.42 + 0.22 * Math.random(), e1 = e0 - 0.12 - 0.2 * Math.random(), a0 = az - sd * (0.15 + 0.4 * Math.random()), a1 = a0 + sd * (0.65 + 0.35 * Math.random()), dir = (a, e, o) => o.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), b = dir(a1, e1, new THREE.Vector3()); dir(a0, e0, U.uMA.value); met = { t: 0, L: U.uMA.value.angleTo(b), D: 1.1 + 0.6 * Math.random() }; U.uMB.value.crossVectors(U.uMA.value, b).normalize(); }
     met.t += dt; const k = met.t / met.D; v.set(met.L * k, sm(0, 0.12, k) * sm(1.25, 0.85, k) * (0.75 + 0.5 * k)); if (k > 1.3) { met = null; v.y = 0; } };
-  // ---- the portal's far end: a hexagonal frame set into the cliff's flattened face, a stone step before it, the vortex inside
-  const PF = { y0: sandH(0, 1.2) + 0.22 }; PF.cy = PF.y0 + RI * R3 / 2;
-  const frameM = new THREE.MeshStandardMaterial({ color: 0x6e7076, roughness: 0.35, metalness: 0.85, envMapIntensity: 1.4 }), neonM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.6, 2.2), toneMapped: false });
-  { const hexPts = (r) => Array.from({ length: 6 }, (_, i) => new THREE.Vector2(Math.cos(i * PI / 3) * r, Math.sin(i * PI / 3) * r)), ring = (ri, ro, d) => { const sh = new THREE.Shape(hexPts(ro)); sh.holes.push(new THREE.Path(hexPts(ri))); return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1 }); };
-    const f = new THREE.Mesh(ring(RI + 0.05, RI + 0.75, 1.4), frameM); f.position.set(0, PF.cy, -1.0); gate.add(f); const n = new THREE.Mesh(ring(RI + 0.02, RI + 0.1, 0.02), neonM); n.position.set(0, PF.cy, 0.47); gate.add(n);
-    const thr = new THREE.Mesh(ring(RI - 0.05, RI + 0.06, 1.3), frameM); thr.position.set(0, PF.cy, -0.95); gate.add(thr); // (the frame's throat)
-    const step = new THREE.Mesh(new THREE.BoxGeometry(2 * RI + 1.6, 0.6, 2.0), new THREE.MeshStandardMaterial({ color: 0x8a6a52, roughness: 0.85, flatShading: true })); step.position.set(0, PF.y0 - 0.3, 0.55); gate.add(step);
-    for (const s of [-1, 1]) { const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 2, 0.5) })); lamp.position.set(s * (RI + 0.45), PF.cy + 0.2, 0.5); gate.add(lamp); } }
-  const vortex = new THREE.Mesh(hexGeo(1), surfMat(1)); vortex.scale.setScalar(RI); vortex.position.set(0, PF.cy, 0.0); vortex.material.uniforms.uOpen.value = 1; vortex.renderOrder = 4; gate.add(vortex);
   const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(160,230,255,0.9)"); gr.addColorStop(0.4, "rgba(80,170,255,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-  const pglow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35 })); pglow.scale.setScalar(14); pglow.position.set(0, PF.cy, 0.8); gate.add(pglow); if (portal) root.add(gate);
   // ---- palm trees (the owner, 2026-12-10: "swaying palm trees"): in clumps along the back of the beach, leaning seaward, ringed trunks, feathery fronds leaf by leaf,
   // coconuts, a few dead fronds hanging; they sway on the breeze (the whole tree a little from its foot, the crown more, every frond on its own beat), gusts rolling through
   const palms = []; let plantPalm = null, gatherPalms = null; {
@@ -308,7 +294,7 @@ export async function makeBeach(renderer, { portal = true } = {}) {
         P.push(a[0], a[1] - w, -w, a[0], a[1] + w, w, b[0], b[1] - w, -w, b[0], b[1] + w, w); const c = dead ? [0.3, 0.22, 0.12] : [0.2, 0.22, 0.1]; C.push(...c, ...c, ...c, ...c); I.push(k, k + 1, k + 3, k, k + 3, k + 2); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
     const spots = []; // clumps of 1-4 along the back of the sand, none by the portal or the panel
-    for (let c = 0; c < 5000 && spots.length < 90; c++) { const k = Math.floor(r() * cliffLine.length), p = cliffLine[k]; if (Math.abs(p.s - PORTAL_S) < 16 || p.x < -172 || p.x > 122) continue; const n = 1 + Math.floor(r() * r() * 4);
+    for (let c = 0; c < 5000 && spots.length < 90; c++) { const k = Math.floor(r() * cliffLine.length), p = cliffLine[k]; if (Math.abs(p.s - MID_S) < 16 || p.x < -172 || p.x > 122) continue; const n = 1 + Math.floor(r() * r() * 4);
       for (let i = 0; i < n; i++) { const out = 4 + r() * 15, sl = (r() - 0.5) * 9, x = p.x + p.nx * out - p.nz * sl, z = p.z + p.nz * out + p.nx * sl;
         if (x < -178 || x > 126 || keepClear(x, z) || Math.hypot(x + 9.6, z - 23.6) < 9.5 || Math.hypot(x, z) < 9 || sandH(x, z) < SEA + 0.35 || spots.some(([a, b]) => Math.hypot(x - a, z - b) < 2.6) || boulders.some(([a, b, rr]) => Math.hypot(x - a, z - b) < rr + 0.8)) continue;
         spots.push([x, z, p.nx, p.nz]); } }
@@ -361,13 +347,13 @@ export async function makeBeach(renderer, { portal = true } = {}) {
   // ---- walking here (local coordinates): the sand, a little way into the shallows, never into the rock; the portal's step
   const nearLine = (x, z) => { let best = null, d = 1e9; for (let i = 0; i < cliffLine.length; i += 2) { const p = cliffLine[i], q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < d) { d = q; best = i; } } for (let i = Math.max(0, best - 2); i <= Math.min(cliffLine.length - 1, best + 2); i++) { const p = cliffLine[i], q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < d) { d = q; best = i; } } return cliffLine[best]; };
   const toPanel = (x, z) => { const dx = x - panel.x, dz = z - panel.z; return [dx * panel.nz - dz * panel.nx, dx * panel.nx + dz * panel.nz]; }; // (across it, out from its face)
-  const R = 0.26, onStep = (x, z) => portal && Math.abs(x) < RI + 0.8 && z > -0.45 && z < 1.55;
+  const R = 0.26;
   const walks = CLIMB ? [light, extras, cab, museum] : [extras, cab, museum];
-  function free(x, z) { for (const e of walks) { const q = e.walk(x, z); if (q !== null) return q; } if (z < -30 || (z < 150 && (x < -186 || x > 132))) return false; /* (the decks and the cabana first; beyond the headlands only the island) */ if (onStep(x, z)) return z > (Math.abs(x) < RI - 0.4 ? 0.12 : 0.35); /* (into the frame's mouth, where the portal takes you back) */
-    const p = nearLine(x, z), out = (x - p.x) * p.nx + (z - p.z) * p.nz, foot = ground(p.x, p.z); if (out < cliffDisp(p.s, foot + 0.6, foot, cliffTop(p.s, p.x), 0) * (1 - portalFlat(p.s, foot + 0.6, foot)) + 0.6 + R) return false;
+  function free(x, z) { for (const e of walks) { const q = e.walk(x, z); if (q !== null) return q; } if (z < -30 || (z < 150 && (x < -186 || x > 132))) return false; /* (the decks and the cabana first; beyond the headlands only the island) */
+    const p = nearLine(x, z), out = (x - p.x) * p.nx + (z - p.z) * p.nz, foot = ground(p.x, p.z); if (out < cliffDisp(p.s, foot + 0.6, foot, cliffTop(p.s, p.x), 0) + 0.6 + R) return false;
     if (sandH(x, z) < SEA - 0.55) return false; for (const [bx, bz, br] of boulders) if (Math.hypot(x - bx, z - bz) < br + R) return false;
     const [u, w] = toPanel(x, z); if (Math.abs(u) < PB.w / 2 + R && Math.abs(w) < PB.d / 2 + R) return false; return true; }
-  floor = (x, z) => { if (extras.boating) return extras.eyeY - 1.66; for (const e of walks) { const q = e.floor(x, z); if (q !== null) return q; } return onStep(x, z) ? PF.y0 : Math.max(sandH(x, z), SEA - 0.55); };
+  floor = (x, z) => { if (extras.boating) return extras.eyeY - 1.66; for (const e of walks) { const q = e.floor(x, z); if (q !== null) return q; } return Math.max(sandH(x, z), SEA - 0.55); };
   // ---- what's asked of it each frame
   // ---- the day's clock (DAY seconds round; reset to the arrival's sunset each trip: arrive()); ?t=<minutes> starts that far in (for looking: ?beach&t=45 is about midnight)
   const day = (() => { let D = 0, lastE = 9, lastM = 9; const sun = new THREE.Vector3(), moon = new THREE.Vector3(), q = new URLSearchParams(location.search), t0 = q.has("t") ? +q.get("t") * 60 || 0 : 0;
@@ -387,7 +373,6 @@ export async function makeBeach(renderer, { portal = true } = {}) {
     face(me) { if (!me) { side = 1; turnGlass(1); } else side = toPanel(me.x - OFF.x, me.z - OFF.z)[1] < 0 ? -1 : 1; },
     steer(dt, k, me, playing) { const yaw = me.yaw; extras.steer(dt, k, me, OFF); if (playing) me.yaw = yaw; /* (played from the boat, it goes on as it was going, its way on it dying down by itself; your view is yours: it never turns to the game, nor with the boat, nor leans in: the owner, 2026-12-12) */ }, get boatTips() { return extras.boat.tips; },
     boatSound: () => extras.sound(), fall: fall.at, wish() { metIn = 0; }, /* (a shooting star now: for tests) */ waterDist(x, z) { /* how far from the surf (for its loudness): from the sand, to the water's edge; out at sea, past where the waves break (~18 m out), counted 2.4x, so they fade within ~50 m (out in the boat the surf was at full volume: the owner); the island only laps */ const sh = shoreZ(x), home = z < sh ? sh - z : 2.4 * Math.max(0, z - sh - 18), isle = 2.4 * Math.abs(Math.hypot(x - ISLE.x, z - ISLE.z) - ISLE.R) + 40; return Math.min(isle, home); }, glass: glassM, spawn: { x: 0, z: 2.6, yaw: PI / 2 }, sun: U.uSun.value, day, arrive: () => day.arrive(),
-    backThrough: (x, z) => portal && Math.abs(x) < RI - 0.5 && z < 0.4, // (walked back into the frame's mouth)
     atPanel(x, z, yaw, far = 26) { const [u, w0] = toPanel(x, z), w = Math.abs(w0) /* (either side of it) */; if (extras.boating) { if (w0 > 0 || w > 60 || Math.abs(u) > 13 + w * 0.6) return false; return Math.cos(Math.atan2(panel.z - z, panel.x - x) - yaw) > 0.85; } /* (from the boat, looking at it; looking away, E gets you out) */ if (w < 0.3 || w > far || Math.abs(u) > 13) return false; /* (far: further from a seat, the cabana's daybed and loungers: the owner, 2026-12-10, "how perfect") */ return Math.cos(Math.atan2(panel.z - z, panel.x - x) - yaw) > 0.55; },
     waves: (x) => ({ run: runup(x, T), shore: shoreZ(x), ...(() => { const k = Math.floor(swell(x, 22, T)), n = swell(x, 15 + brk(k, x, power(k, x)), T) >= k ? k : k - 1; return { broke: n, power: power(n, x) }; })() /* (the last wave to have broken, ~15 m out: its number and its strength) */ }), get time() { return T; },
     warm() { seaWaves.frame(T); }, /* (main.js warmBeach) */
@@ -397,6 +382,6 @@ export async function makeBeach(renderer, { portal = true } = {}) {
     frame(dt, camera) { T += dt; if (turned !== side) turnGlass(side > turned ? Math.min(side, turned + dt * 3.2) : Math.max(side, turned - dt * 3.2)); { const gust = 0.55 + 0.45 * Math.sin(T * 0.21) * Math.sin(T * 0.13 + 1.7); // the breeze off the sea (toward -z), gusts rolling along the beach
         for (const p of palms) { const g = gust * (0.8 + 0.2 * Math.sin(T * 0.5 - p.tree.position.x * 0.03)), w = g * (0.012 + 0.006 * Math.sin(T * 0.9 + p.ph)) + 0.004 * Math.sin(T * 1.7 + p.ph * 2);
           p.tree.rotation.x = -w; p.tree.rotation.z = 0.35 * w * Math.sin(T * 0.4 + p.ph); p.crown.rotation.x = -w * 2.5; p.crown.rotation.z = 0.02 * g * Math.sin(T * 0.8 + p.ph);
-          for (const f of p.fronds) f.tilt.rotation.z = f.base + f.amp * g * Math.sin(T * f.sp + f.ph) + 0.4 * f.amp * Math.sin(T * f.sp * 2.7 + f.ph * 3); } palmsMove(); } star(dt, camera); U.uT.value = T; seaWaves.frame(T); spray.frame(T, Math.min(dt, 0.05), camera.position.x - OFF.x); day.frame(dt); extras.frame(dt); light.frame(dt, T, camera); cab.frame(dt, T); museum.frame(dt); vortex.material.uniforms.uT.value = T; skyBox.position.copy(camera.position); pglow.material.opacity = 0.3 + 0.06 * Math.sin(T * 2.3); } };
+          for (const f of p.fronds) f.tilt.rotation.z = f.base + f.amp * g * Math.sin(T * f.sp + f.ph) + 0.4 * f.amp * Math.sin(T * f.sp * 2.7 + f.ph * 3); } palmsMove(); } star(dt, camera); U.uT.value = T; seaWaves.frame(T); spray.frame(T, Math.min(dt, 0.05), camera.position.x - OFF.x); day.frame(dt); extras.frame(dt); light.frame(dt, T, camera); cab.frame(dt, T); museum.frame(dt); skyBox.position.copy(camera.position); } };
   return api;
 }

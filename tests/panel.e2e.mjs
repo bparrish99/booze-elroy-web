@@ -1,5 +1,5 @@
 // End-to-end: ?panel, the whole game on the glass panel of Pluto's beach (inside a frame): the site's own settings and login, its
-// background kept apart (none to start), no door to Pluto, the site's volume untouched.
+// background kept apart (none to start), the site's volume untouched.
 //   node tests/panel.e2e.mjs
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,9 +46,6 @@ try {
   check(!!box, "the login corner is there"); await p.waitForTimeout(300);
   const off = await p.locator("#m").boundingBox(); await p.mouse.click(off.x + box.x, off.y + box.y); await p.waitForTimeout(300);
   check(await fr().evaluate(() => !!document.querySelector("#account[open]")), "login opens its dialog"); await p.keyboard.press("Escape");
-  // Pluto behind the title: no door there
-  await fr().evaluate(() => { const k = window.__core; k.g.config.background = "pluto"; k.applyLooks("background"); k.setScene("attract"); }); await p.waitForTimeout(6500);
-  check(await fr().evaluate(() => window.__core.g.scene.name === "attract" && !window.__R.creditsLinks().some((l) => l.mouse)), "no door to Pluto on Pluto");
   check(await site.evaluate(() => localStorage.getItem("booze-elroy-volume")) === "15", "the site's saved volume untouched");
   check(!errs.length, "no page errors" + (errs.length ? ": " + errs.join("; ") : ""));
 } finally { await b.close(); await dev.stop(); rmSync(blobsDir, { recursive: true, force: true }); }
