@@ -242,7 +242,7 @@ let chase = null, glide = 0, at = null, bob = 0, rockSeen = false; const V = () 
 function view(dt) {
   if (foot) { walk.yaw += look.x; walk.pitch -= look.y; look.x = look.y = 0; eye.set(walk.x, walk.eye(dt), walk.z); const p = Math.cos(walk.pitch); aim.set(p * Math.cos(walk.yaw), Math.sin(walk.pitch), p * Math.sin(walk.yaw)); hatL += ((hat ? 1 : 0) - hatL) * Math.min(1, dt * 6); shared.uHat.value.set(aim.x, aim.y, aim.z, hatL < 0.01 ? 0 : hatL); hatLight.intensity = 18 * hatL; hatLight.target.position.copy(aim); aim.add(eye); roll.set(0, 1, 0); chase = null; glide += ((playing ? 1 : 0) - glide) * Math.min(1, dt * 2.2); camera.up.copy(roll); cam.copy(eye); camera.position.set(0, 0, 0); camera.lookAt(aim.sub(eye)); camera.updateMatrixWorld(); return; }
   shared.uHat.value.w = hatLight.intensity = 0;
-  if (!look.drag && Math.hypot(rover.vx, rover.vz) > 2) { look.t += dt; if (look.t > 1.2) { look.x *= Math.exp(-dt * 1.6); look.y *= Math.exp(-dt * 1.6); } }
+  if (!look.drag && !playing /* (nothing moves your view while you play: the owner, 2026-12-12) */ && Math.hypot(rover.vx, rover.vz) > 2) { look.t += dt; if (look.t > 1.2) { look.x *= Math.exp(-dt * 1.6); look.y *= Math.exp(-dt * 1.6); } }
   const B = rover.basis(m4).elements;
   if (inside) { const ph = -look.y * 0.8, yw = look.x, f = V().set(Math.cos(ph) * Math.cos(yw), Math.sin(ph) - 0.015, Math.cos(ph) * Math.sin(yw)).applyMatrix4(m4); bob += (rover.y - bob) * Math.min(1, dt * 14); if (Math.abs(bob - rover.y) > 0.3) bob = rover.y + Math.sign(bob - rover.y) * 0.3;
     eye.set(rover.x + B[4] * 1.75 - B[0] * 0.15, bob + B[5] * 1.75 - B[1] * 0.15, rover.z + B[6] * 1.75 - B[2] * 0.15); aim.copy(eye).add(f); roll.set(B[4], B[5] + 0.6, B[6]).normalize(); chase = null;
