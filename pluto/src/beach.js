@@ -142,9 +142,9 @@ function sheet(line, closed, topOf, seed, flatAt) { // the face, rows from under
     tops.push([pos[pos.length - 3], pos[pos.length - 2], pos[pos.length - 1]]); }
   for (let i = 0; i < cols - 1; i++) for (let j = 0; j < NR - 1; j++) { const a = i * NR + j, b = (i + 1) * NR + j; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return { g, tops }; }
-// PUT AWAY (the owner, 2026-12-12: "this will require some iteration ... leave it commented out"): the stairs up the cliff, the cottage and the lighthouse you can go into, the country
-// inland. Only on the dev server, http://localhost:5180/beach.html?climb; a build leaves all of it out. To bring it back for everyone: CLIMB = true. (beachlightwalk.js, beachclimb.js, lighthousegeo.js, keeperpics.js)
-const CLIMB = import.meta.env.DEV && new URLSearchParams(location.search).has("climb"), PATCH = { x0: -207, x1: -138, z0: 15, z1: 87 }; /* (as beachclimb.js's) */
+// The steps up the cliff, the cottage and the lighthouse you can go into, the country inland (beachlightwalk.js, beachclimb.js, beachcarve.js, lighthousegeo.js, keeperpics.js): put away
+// 2026-12-12, on for everyone since 2026-12-13 (the owner). false is the beach as it was without them; the dev server's ?noclimb shows that.
+const CLIMB = !(import.meta.env.DEV && new URLSearchParams(location.search).has("noclimb")), PATCH = { x0: -207, x1: -138, z0: 15, z1: 87 }; /* (as beachclimb.js's) */
 let rimL = null; function rimAt(x, z) { // [how far out from the cliff's line, the face's last few meters as sheet() lays them, rolling back over the edge: [out, height] from the top down]
   rimL ||= cliffLine.map((p) => { const top = cliffTop(p.s, p.x), foot = ground(p.x, p.z), o = []; for (let k = 0; k < 12; k++) { const y = top - k * 0.36, g = fallCut(p.s, y, foot); o.push([Math.max(cliffDisp(p.s, y, foot, top, 0) * (1 - 0.7 * g) - g, -p.rc), y - 1.7 * sm(4.5, 2, p.rc) * Math.max(0, (y - top + 4) / 4) ** 2]); } return { x: p.x, z: p.z, o }; });
   const l = rimL; let k = 0, d = 1e9; for (let i = 0; i < l.length - 1; i++) { const a = l[i], b = l[i + 1], wx = x - a.x, wz = z - a.z; if (wx * wx + wz * wz > (Math.sqrt(d) + 1.5) ** 2) continue; const ux = b.x - a.x, uz = b.z - a.z, t = clamp((wx * ux + wz * uz) / (ux * ux + uz * uz), 0, 1), q = (wx - ux * t) ** 2 + (wz - uz * t) ** 2; if (q < d) { d = q; k = i + t; } }

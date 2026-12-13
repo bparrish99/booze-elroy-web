@@ -1,0 +1,1 @@
+export{t as makeMazeHall}from"./mazehall-BIe6J4Wj.js";
