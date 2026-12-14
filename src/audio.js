@@ -279,10 +279,29 @@
       }
       dropTimer = setTimeout(dropouts, 250);
     }
+    // the sirens clicked each time round (the author, 2026-12-14; 3 and 4 the most): the files' ends don't quite meet, and the
+    // browser's resampling to the sound card's rate spoils the edges too. So, once decoded: the edges dropped, the loop's length
+    // picked (within a wave or two) where the end runs into the beginning in step, and the two
+    // blended over a millisecond and a half (the siren's pace stays within about 2% of the file's).
+    function seamless(buf) {
+      const x = buf.getChannelData(0), sr = buf.sampleRate, edge = Math.ceil(sr * 0.0005), fade = Math.round(sr * 0.0015);
+      const longest = x.length - 2 * edge - fade, shortest = longest - Math.round(sr * 0.005);
+      let len = longest, best = Infinity;
+      for (let n = longest; n >= shortest; n--) {
+        let d = 0;
+        for (let i = 0; i < fade; i++) { const e = x[edge + i] - x[edge + n + i]; d += e * e; }
+        if (d < best) { best = d; len = n; }
+      }
+      const out = ctx.createBuffer(1, len, sr), y = out.getChannelData(0);
+      y.set(x.subarray(edge, edge + len));
+      for (let i = 0; i < fade; i++) { const k = 0.5 - 0.5 * Math.cos(Math.PI * i / fade); y[i] = k * y[i] + (1 - k) * x[edge + len + i]; }
+      return out;
+    }
     const ready = ctx ? Promise.all(Object.keys(buffersB64).map(async (name) => {
       try {
         const bin = Uint8Array.from(atob(buffersB64[name]), (c) => c.charCodeAt(0));
-        buffers[name] = await ctx.decodeAudioData(bin.buffer);
+        const buf = await ctx.decodeAudioData(bin.buffer);
+        buffers[name] = /^siren/.test(name) ? seamless(buf) : buf;
       } catch (e) { console.warn("audio decode failed", name, e); }
     })) : Promise.resolve();
 

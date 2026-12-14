@@ -174,3 +174,31 @@ test("NEAT: Jetpack speeds up as the original does", () => {
   assert.deepEqual(a.slice(0, 35), b.slice(0, 35)); // (to the first dot exactly; after it NEAT's own dot pause shifts it a frame now and then)
   a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= 0.0161, "frame " + i + ": " + v + " vs " + b[i]));
 });
+
+// the siren (2026-12-14): the ROM steps it up at 128, 64, 32 and 16 of 244 left, energizers counted; every maze the same shares; OG its own
+const SIRENS = [1, 2, 3, 4, 5], sirenOn = (g) => SIRENS.filter((i) => g.sounds["siren" + i].isPlaying()).join();
+function sirenGame(exact, name) {
+  const core = create(DATA, { rng: () => 0.5, isDown: (q) => q === "left", noAutoplay: true, exact: () => exact, ...(name ? { testMaze: name } : {}) });
+  core.init(); core.g.autoplay = false; core.g.attract = false; core.setScene("game");
+  for (let f = 0; core.g.mode !== "normal" && f < 2000; f++) core.update();
+  return core;
+}
+test("exact: the siren steps up as the dot is eaten that the arcade's does", () => {
+  for (const [exact, at] of [[true, [128, 64, 32, 16]], [false, [150, 100, 40, 20]]]) at.forEach((n, k) => {
+    const core = sirenGame(exact), g = core.g, p = g.chars.pac, left = () => g.dots.length + (exact ? g.powers.length : 0);
+    const near = g.dots.filter((d) => d.y === Math.floor(p.y / 8) && d.x < p.x / 8), rest = g.dots.filter((d) => !near.includes(d));
+    const want = n + 3 - (exact ? g.powers.length : 0);
+    g.dots.splice(0, g.dots.length, ...near, ...rest.slice(0, Math.max(0, want - near.length))); if (near.length > want) g.dots.splice(0, near.length - want);
+    core.resyncLoops(); assert.equal(left(), n + 3); assert.equal(sirenOn(g), String(k + 1));
+    const seen = {}; for (let f = 0; f < 200 && left() > n - 1; f++) { core.update(); seen[left()] = sirenOn(g); }
+    assert.deepEqual(seen, { [n + 3]: String(k + 1), [n + 2]: String(k + 1), [n + 1]: String(k + 1), [n]: String(k + 2), [n - 1]: String(k + 2) });
+  });
+});
+test("exact: every maze's siren steps at the arcade maze's shares of its own dots", () => {
+  for (const name of Object.keys(DATA.mazes)) {
+    const core = sirenGame(true, name), g = core.g, total = g.exactBoardTotal, steps = [];
+    assert.equal(g.currentMaze, name);
+    let was = "1"; while (g.dots.length > 1) { g.dots.pop(); core.resyncLoops(); const s = sirenOn(g); if (s !== was) { steps.push(g.dots.length + g.powers.length); was = s; } }
+    assert.deepEqual(steps, [128, 64, 32, 16].map((n) => Math.round(total * n / 244)), name);
+  }
+});

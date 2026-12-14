@@ -380,11 +380,16 @@
     };
 
     // ------------------------------------------------------------------ globals from main.lua
+    // the dots left at which the siren steps up, 5 to 2. EXACT (the author, 2026-12-14): the ROM's (0x0E6C; Plus's the same), 116, 180,
+    // 212 and 228 of the arcade maze's 244 eaten, energizers counted: 16, 32, 64, 128 left; every other maze the same shares of its own total.
+    // Sound only. The original's (OG ELROY) are each maze's sirenTriggers, its plain dots alone
+    const SIREN_LEFT = [16, 32, 64, 128];
+    const sirenTriggers = () => exact() ? SIREN_LEFT.map((n) => Math.round(g.exactBoardTotal * n / 244)) : getCurrentMaze().sirenTriggers;
     const playSiren = () => {
       if (g.config.ghostCount === 0) return;
-      const triggers = getCurrentMaze().sirenTriggers;
+      const triggers = sirenTriggers(), left = elroyLeft();
       for (let i = 1; i <= triggers.length; i++) {
-        if (g.dots.length <= triggers[i - 1]) { g.sounds["siren" + (6 - i)].play(); return; }
+        if (left <= triggers[i - 1]) { g.sounds["siren" + (6 - i)].play(); return; }
       }
       g.sounds.siren1.play();
     };
@@ -496,7 +501,7 @@
         if (g.wakka) { g.sounds.wakka2.play(); g.wakka = false; } else { g.sounds.wakka1.play(); g.wakka = true; }
         const cm = maze.getMaze(g.currentMaze);
         let found = false;
-        for (const v of cm.sirenTriggers) if (v === g.dots.length) { found = true; break; }
+        for (const v of sirenTriggers()) if (v === elroyLeft()) { found = true; break; }
         if (found && !g.sounds.dead.isPlaying() && !g.sounds.scared.isPlaying()) { stopSiren(); playSiren(); }
         if (!exact()) for (const v of cm.fruitTriggers) if (g.dots.length === v) { g.fruitTimer = 9 * 60 + rand(0, 60); break; } // (EXACT: checked once a frame, below)
         g.starvation = 0;
@@ -523,7 +528,7 @@
 
     // fixed visiting order for g.chars (see header)
     const charKeys = () => g.charOrder;
-    // the dots left that Elroy goes by (EXACT: the energizers still on the board count too, as the arcade's 244 less those eaten)
+    // the dots left that Elroy and the siren go by (EXACT: the energizers still on the board count too, as the arcade's 244 less those eaten)
     const elroyLeft = () => g.dots.length + (exact() ? g.powers.length : 0);
 
     // ------------------------------------------------------------------ characters
