@@ -82,6 +82,6 @@ export async function makeMazeHall(renderer) {
   P.atDoors = () => P.me.x < HALL.x0 + 1.9 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2 + 0.4) && Math.cos(P.me.yaw - PI) > 0.4; // (facing the front doors, close: E goes out) // (&at=x,z,yaw: anywhere, for close-ups) // (?mazehall: in the lobby, facing the tunnel)
   P.atStaffDoor = () => P.facing(g.staff.x, g.staff.z, 1.5, 0.6); // (E opens it, from either side; it shuts by itself)
   P.leaving = () => P.me.x < HALL.x0 + 0.36 && DOORS.some((d) => Math.abs(P.me.z - d.z) < d.w / 2) && Math.cos(P.me.yaw - PI) > 0.5; // (walked right up against one of the front doors: out you go)
-  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); backFrame(dt, sound); if (sound) sound.frame(0.15, 0); };
+  P.frame = (dt, k, camera, playing, sound) => { P.move(dt, k, () => sound && sound.step(0.32)); P.look(dt, camera, playing); backFrame(dt, sound); if (sound) sound.frame(0.15, 0, true); };
   return P;
 }

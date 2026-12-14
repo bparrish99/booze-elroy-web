@@ -141,7 +141,7 @@ function pollPad(dt) {
   if (started && !pad.wait) { const lx = dz(p.axes[2]), ly = dz(p.axes[3]); if ((lx || ly) && trip.at === "fly") { const k = trip.star.looking || trip.star.S.mode !== "free" ? 1 : 5; trip.glance(lx * 2.4 * k * dt, ly * 1.6 * k * dt); } else if (lx || ly) { look.x += lx * 2.4 * dt; look.y = Math.max(-1.1, Math.min(1.1, look.y + ly * 1.6 * dt)); look.t = 0; } }
   pad.was = b;
 }
-const wake = () => { if (!started) return; if (audio && audio.ctx.state === "suspended") audio.ctx.resume(); for (const o of (gw().__wall || { outs: [] }).outs) if (o.ctx.state === "suspended") o.ctx.resume(); };
+const wake = () => { if (!started || asleep) return; if (audio && audio.ctx.state === "suspended") audio.ctx.resume(); for (const o of (gw().__wall || { outs: [] }).outs) if (o.ctx.state === "suspended") o.ctx.resume(); };
 addEventListener("keydown", wake, true); addEventListener("pointerdown", wake, true); // (browsers keep the sound off until a key or click: a gamepad doesn't count)
 let taught = false; function teach() { if (taught) return; taught = true; $("controls").classList.add("on"); setTimeout(() => $("controls").classList.remove("on"), 10000); } // (how the rover drives, the first time you sit in it)
 function start() { if (started) return; started = true; cover.classList.add("gone"); lights = true; litAt = performance.now(); grab(); $("controls").classList.toggle("gp", usePad); setTimeout(() => { if (!trip.at && !(bar && bar.on) && !foot) teach(); }, 3000); audio = makeAudio(); canvas.focus(); for (const o of (gw().__wall || { outs: [] }).outs) o.ctx.resume(); }

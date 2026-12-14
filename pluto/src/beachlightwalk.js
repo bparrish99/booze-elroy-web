@@ -89,7 +89,7 @@ export function makeLighthouse(root, X, renderer, scene) { // X: what beach.js l
       if (hz1 > HOUSE.z - BODY && hz1 < 3.45) { if (dx < HOUSE.door[1] - BODY) return [open(1) || hz1 > 3.12, hz1 < 3.0 ? hY : HP[1] + 0.286]; return [false, 0]; } if (hz1 >= 3.45) { if (dx < 1.1 && hz1 < 4.23) return [true, HP[1] + 0.286]; if (dx < 1.365 && hz1 < 4.745) return [true, HP[1] + 0.12]; }
       else { if (Math.abs(hx1) < HOUSE.x - BODY && hz1 > -HOUSE.z + BODY && hz1 <= HOUSE.z - BODY) return [!place || !place.geo.solid.some(([a0, b0, c0, d0]) => (hx1 - clamp(hx1, a0, c0)) ** 2 + (hz1 - clamp(hz1, b0, d0)) ** 2 < 0.2 * 0.2), hY]; return [false, 0]; } }
     const c = climb.deck(x, z, Y); if (c) return c; if (x > -140 || x < -206 || z < 25 || z > 90) return null; const g = climb.yardH(x, z); if (Y < g - 2.2 || Y < 8) return null; return [climb.yard(x, z), g]; }
-  const seats = [climb.seat]; { for (const [x, z, yaw, e, p] of LG.seatsOf()) { const [a, b] = ofH(x, z); seats.push([a, b, yaw - th, HP[1] + HOUSE.floor + e, p]); } }
+  const seats = [climb.seat]; { for (const [x, z, yaw, e, p, ...lie] of LG.seatsOf()) { const [a, b] = ofH(x, z); seats.push([a, b, yaw - th, HP[1] + HOUSE.floor + e, p, ...lie]); } }
   // what the beach's sound asks: how far inside you are (the sea muffled), how near the fire, how high in the wind; a door, once
   const snd = { inside: 0, fire: 0, high: 0, door: 0 }, day1 = new THREE.Color(1.15, 0.62, 0.36), day2 = new THREE.Color(0.95, 1.05, 1.15);
   function within(dt, camera, T) { const x = camera.position.x - X.off.x, z = camera.position.z - X.off.z; feet = camera.position.y - 1.66; const far = Math.hypot(x - LIGHT.x, z - LIGHT.z - 4), dY = X.day(), [r, , , , px, pz] = polar(x, z), y = feet - y0, [hx1, hz1] = toH(x, z);

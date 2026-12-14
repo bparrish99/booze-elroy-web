@@ -46,7 +46,7 @@ export async function makePortal(renderer, base, pane, gently = false) {
   const R = 0.24, Rm = R + 0.02, bands = [[0, 2.2, 18.8, 1.15], [5, 2.7, 17.6, 1.4], [3, 4.0, 16.6, 3.8]]; // (flat, from, to, how far in: the racks, the power cabinets, the coolant tanks)
   const inHex = (x, z, m) => { for (let k = 0; k < 6; k++) { const a = (2 * k + 1) * PI / 6; if ((x - HX) * Math.cos(a) + (z - HZ) * Math.sin(a) > AP - m) return false; } return true; };
   const zone = (x, z) => Math.hypot(x - HX, z - HZ) < RH + 1.5 || (Math.abs(x - HX) < 4 && z > TZ0 - 1 && z < TZ1 + 2);
-  const where = (x, z) => (z > HZ + AP + 0.1 ? "bay" : "hall");
+  const where = (x, z) => (!zone(x, z) && !bay.inside(x, z) ? "out" : z > HZ + AP + 0.1 ? "bay" : "hall"); /* (out: the whole rest of the base used to count as the hall, so the open portal roared in every room of it at full strength: the owner, 2026-12-14) */
   const stairW = (s, w) => s >= STAIR.s0 - 0.05 && s <= STAIR.s1 && w >= 0 && w <= STAIR.w, landW = (s, w) => s >= STAIR.s1 && s <= B0 && w >= 0 && w <= STAIR.land, boothW = (s, w) => s >= B0 && s <= B1 && w >= 0 && w <= 5.0;
   const st = { phase: "off", t: 0, cover: 0, lever: 0, open: 0 }; // (phase: off, armed (cover up), start, open, stop)
   function free(x, z, y) { const W = where(x, z);
