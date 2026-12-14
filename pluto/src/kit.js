@@ -12,7 +12,7 @@ export function makeKit(first) {
     if (o.uvOwn && g.attributes.uv) uv.set(g.attributes.uv.array); // (a picture card brings its own)
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); K.parts.push({ g, mat, who: o.who || "", tint: t, room: o.room || K.room, ghost: !!o.ghost }); return g;
   };
-  K.block = (x0, z0, x1, z1) => K.solid.push([x0, z0, x1, z1]); K.walk = (...r) => K.rooms.push(r);
+  K.block = (x0, z0, x1, z1, turned) => K.solid.push(turned ? [x0, z0, x1, z1, turned] : [x0, z0, x1, z1]); /* (turned: the true shape of something standing at an angle, [middle x, z, along x, z, half length, half depth]; place.js free) */ K.walk = (...r) => K.rooms.push(r);
   K.bulb = (x, y, z, c, r = 0.06, group = 0) => K.lights.push({ at: [x, y, z], r, c, group }); K.panel = (o, u, v, c, group = 0) => K.lights.push({ o, u, v, c, group });
   return K;
 }
