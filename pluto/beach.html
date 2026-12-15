@@ -14,6 +14,17 @@ kbd{display:inline-block;font:inherit;line-height:1.25;color:#1c1003;background:
 /* (one look for every instruction on the whole journey, the beach's: large and clear; the same here and in index.html: the owner, 2026-12-13) */
 #hint{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;box-sizing:border-box;padding:12px 22px;border-radius:14px;background:rgba(10,6,16,.72);text-align:center;font-size:clamp(17px,1.65vw,28px);line-height:1.6;color:#fff;opacity:0;transition:opacity .5s;pointer-events:none;bottom:30px;text-wrap:balance}#hint.on{opacity:1}#hint.on.rest{opacity:0;transition:opacity 1.5s}.say{display:inline-block;white-space:nowrap;margin:0 .7em}
 #tip{position:fixed;display:none;z-index:8;max-width:min(260px,calc(100vw - 32px));padding:8px 11px;background:#000;color:#ffd400;border:2px solid #2121de;border-radius:6px;font:14px/1.4 "Courier New",monospace;pointer-events:none;white-space:pre-line}
+/* (the plinth's controls, large: shore.js; the owner, 2026-12-14) */
+#ctl{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;display:none;width:min(460px,92vw);box-sizing:border-box;padding:22px 26px 18px;border-radius:14px;background:linear-gradient(#26272c,#17181c);border:3px solid #0b0c0f;box-shadow:0 0 0 2px #4a4c52 inset,0 12px 40px rgba(0,0,0,.6);color:#c9cbd1;font:600 15px/1.4 ui-sans-serif,system-ui,sans-serif;letter-spacing:.08em}
+#ctl.on{display:block}#ctl h2{margin:0 0 16px;font-size:14px;color:#8d9098;letter-spacing:.2em;text-align:center}
+#ctl .row{display:flex;align-items:center;gap:14px;margin:14px 0}#ctl .row span:first-child{width:150px}#ctl input[type=range]{flex:1;accent-color:#ffd400}#ctl output{width:38px;text-align:right;color:#ffd400}
+#ctl button.pw{display:flex;align-items:center;gap:10px;font:inherit;letter-spacing:inherit;color:#c9cbd1;background:#0c0c0e;border:2px solid #4a4c52;border-radius:8px;padding:6px 14px;cursor:pointer}#ctl .led{width:12px;height:12px;border-radius:50%;background:#5a1a1a}#ctl.lit .led{background:#5dff7a;box-shadow:0 0 8px #5dff7a}
+#ctl .foot{margin-top:16px;text-align:center;font-size:13px;color:#8d9098;letter-spacing:.04em}
 </style></head><body>
 <canvas id="view" tabindex="0"></canvas><div id="dark"></div><div id="warp"></div><div id="port"></div><div id="hint"></div><div id="tip"></div>
+<div id="ctl"><h2>PANEL</h2><div class="row"><span>POWER</span><button class="pw" id="ctlOn"><i class="led"></i><b id="ctlOnT">ON</b></button></div>
+<div class="row"><span>BRIGHTNESS</span><input type="range" id="ctlBright" min="0" max="200" step="5"><output id="ctlBrightV"></output></div>
+<div class="row"><span>TRANSPARENCY</span><input type="range" id="ctlClear" min="0" max="100" step="5"><output id="ctlClearV"></output></div>
+<div class="row"><span>VOLUME</span><input type="range" id="ctlVol" min="0" max="200" step="5"><output id="ctlVolV"></output></div>
+<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> close</div></div>
 <script type="module" src="/src/shore.js"></script></body></html>
