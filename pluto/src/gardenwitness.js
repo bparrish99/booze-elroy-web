@@ -5,7 +5,7 @@
 // The game's 224 x 288 screen stands on a plane D0 ahead of the spot, PS meters a pixel, its middle at eye height.
 import * as THREE from "three";
 const PI = Math.PI;
-export const SPOT = { x: -22, z: 87.5, yaw: PI }; // (a point of the woods' path, gardenwoods.js; looking west into a glade, away from the house and the rest of the path)
+export const SPOT = { x: -22, z: 87.5, yaw: 2.15 }; // (a point of the woods' path, gardenwoods.js; looking BACK the way you came, 40 degrees off the path to its left: walking up, the figures are beside you, seen side-on, nothing; past the spot, turn around and they start to form (the owner))
 export const EYE = 1.66, D0 = 10, PS = 2 * D0 * Math.tan(29 * Math.PI / 180) / 288; /* (the screen 58 degrees tall: the view is 62) */
 // READY in a Classic game: each character's middle on the game's screen and its sprite (Y yellow, R red, P pink, C cyan, O orange, W eye white, B pupil)
 export const CHARS = {
@@ -83,7 +83,7 @@ export function makeWitness(scene, ground, decoys = []) {
   for (const [x, z] of decoys) { const t = R(2.4, 17), ps = PS * t / D0, a = R(0, 2 * PI), f = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), rt = new THREE.Vector3(-f.z, 0, f.x), hy = R(0.5, 1.3) + R(0, 1) * R(0, 1) * 3, n = Math.round(R(5, 30)), main = MAIN[Math.floor(rnd() * MAIN.length)], eyes = rnd() < 0.25;
     const cells = [[0, 0]], has = new Set(["0,0"]); while (cells.length < n) { const [cx, cy] = cells[Math.floor(rnd() * cells.length)], [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(rnd() * 4)], k = (cx + dx) + "," + (cy + dy); if (!has.has(k)) { has.add(k); cells.push([cx + dx, cy + dy]); } }
     const g0 = ground(x, z), heads = cells.map(([cx, cy]) => { const P = new THREE.Vector3(x, g0 + hy, z).addScaledVector(rt, cx * ps).add(new THREE.Vector3(0, -cy * ps, 0)).addScaledVector(f, -ps * R(-1, 1) * 0.6), c = eyes && rnd() < 0.2 ? (rnd() < 0.6 ? "W" : "B") : main; return { P, r: ps * 0.82, d: f.clone().negate(), face: f, c: COL[c] }; });
-    if (heads.some((h) => { const q = scr(h.P); return q && q[0] > 78 && q[0] < 146 && q[1] > 96 && q[1] < 236; })) continue; /* (none of them where a figure is, from the spot: they'd blur its edge) */ const pt = { heads, t, jx: R(-0.15, 0.15), jz: R(-0.15, 0.15), lv: [] }; for (let k = 0; k < 20; k++) pt.lv.push([R(0, 1), R(0, 2 * PI), R(0.3, 0.55)]); const b = build(pt); if (nearView(x, z, 1.5) && hits(pt, [...segsOf(b.st), ...b.lf.flatMap(leafSegs)])) continue; /* (nor a stem or leaf across one) */ for (const h of heads) dBlooms.push(h); for (const st of b.st) dStems.push(st); for (const l of b.lf) dLeaves.push(l); }
+    if (heads.some((h) => { const q = scr(h.P); return q && q[0] > -20 && q[0] < 244 && q[1] > -20 && q[1] < 308; })) continue; /* (none of them anywhere on the game's screen, from the spot: they'd blur a figure, then clutter the game) */ const pt = { heads, t, jx: R(-0.15, 0.15), jz: R(-0.15, 0.15), lv: [] }; for (let k = 0; k < 20; k++) pt.lv.push([R(0, 1), R(0, 2 * PI), R(0.3, 0.55)]); const b = build(pt); if (nearView(x, z, 1.5) && hits(pt, [...segsOf(b.st), ...b.lf.flatMap(leafSegs)])) continue; /* (nor a stem or leaf across one) */ for (const h of heads) dBlooms.push(h); for (const st of b.st) dStems.push(st); for (const l of b.lf) dLeaves.push(l); }
   // the blooms: one instanced mesh, each facing the spot (so its outline is round from there)
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), Cc = new THREE.Color();
   const meshes = (blooms, stems, leaves, group) => {
@@ -104,9 +104,11 @@ export function makeWitness(scene, ground, decoys = []) {
     vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform sampler2D uArt; uniform float uFade; varying vec2 vU; void main() { vec2 t = (floor(vU * vec2(224.0, 288.0)) + 0.5) / vec2(224.0, 288.0); vec3 c = texture2D(uArt, t).rgb; float a = max(c.r, max(c.g, c.b)); if (a < 0.01) discard; float al = smoothstep(0.0, 0.12, a); gl_FragColor = vec4(pow(c, vec3(2.2)) / max(al, 0.01) * 0.85, al * uFade); }" })); /* (the game's colors are sRGB: into the renderer's linear light, or Pinky comes out white) */
   ov.position.copy(V).addScaledVector(F, D0); ov.lookAt(V); ov.renderOrder = 999; ov.frustumCulled = false; ov.visible = false; scene.add(ov);
+  // a veil over the whole view, under the game's picture: the wood dimmed a little so the game reads clearly against it (the owner)
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(224 * PS * 8, 288 * PS * 8), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); veil.position.copy(ov.position); veil.quaternion.copy(ov.quaternion); veil.renderOrder = 998; veil.frustumCulled = false; veil.visible = false; scene.add(veil);
   const api = { V, group, count: blooms.length, decoys: dBlooms.length, covered, ov,
     setGame(tx) { ov.material.uniforms.uArt.value = tx; },
-    show(k) { ov.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; },
+    show(k) { veil.material.opacity = 0.45 * k; veil.visible = k > 0.001; ov.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; },
     // where the screen lies in the window (for the page under it: clicks), with the view locked straight at it
     glassAt(w, h) { const b = h * Math.tan(29 * PI / 180) / Math.tan(31 * PI / 180), a = b * 224 / 288; return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b }; },
     // how near the shape is to forming: the eye's distance from the spot (meters) and the view's angle off it (radians)
