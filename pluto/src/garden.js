@@ -8,6 +8,7 @@ import { Sky } from "three/addons/objects/Sky.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { stepLength } from "./world.js";
 import { surfMat, hexGeo } from "./vortex.js";
+import { makeWitness, inView, SPOT } from "./gardenwitness.js";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const DAY = 5400;
 // ---- the plan
@@ -178,7 +179,7 @@ export async function makeGarden(renderer) {
     const n = Math.round(area * b.n * 1.6); for (let i = 0; i < n; i++) { const x = R(b.x0, b.x1), z = R(b.z0, b.z1), patch = fbm(x * 0.55 + 9, z * 0.55), c = b.pal[Math.floor(patch * b.pal.length * 1.6) % b.pal.length], kind = b.kinds[Math.floor(fbm(x * 0.4 - 4, z * 0.4) * b.kinds.length * 1.7) % b.kinds.length]; const shade = R(0.82, 1.08); lists[kind].push([x, b.y, z, R(0, 6.3), R(1.15, 1.7) * (kind === "bush" ? R(0.8, 1.2) : 1), c.map((v) => v * shade)]); } }
   // grass tufts along the lawns' edges, so the lawns aren't bare paint
   for (let k = 0; k < 4; k++) { const A = WALLS[k], y = -DROP * (k + 1); for (let i = 0; i < 1600; i++) { const s = rnd() < 0.5 ? -1 : 1, x = s * R(KEEP, SIDE - 0.8), z = R(A + 3, WALLS[k + 1] - 2); lists.tuft.push([x, y, z, R(0, 6.3), R(0.7, 1.4), [1, 1, 1]]); } }
-  for (let i = 0; i < 9000; i++) { const x = R(-BOT.x, BOT.x), z = R(44, BOT.z1 - 2); if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.6) continue; lists.tuft.push([x, natural(x, z) - 0.01, z, R(0, 6.3), R(0.7, 1.5), [1, 1, 1]]); }
+  for (let i = 0; i < 9000; i++) { const x = R(-BOT.x, BOT.x), z = R(44, BOT.z1 - 2); if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.6 || inView(x, z)) continue; lists.tuft.push([x, natural(x, z) - 0.01, z, R(0, 6.3), R(0.7, 1.5), [1, 1, 1]]); }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S3 = new THREE.Vector3(), P3 = new THREE.Vector3(), Y = V3(0, 1, 0), Cc = new THREE.Color(), insts = [];
   for (const k of kinds) { const L = lists[k]; if (!L.length) continue; const im = new THREE.InstancedMesh(shapes[k], k === "tuft" ? swayed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 1.4) : flowerM, L.length); L.forEach(([x, y, z, a, s, c], i) => { Q.setFromAxisAngle(Y, a); P3.set(x, y, z); S3.setScalar(s); M4.compose(P3, Q, S3); im.setMatrixAt(i, M4); im.setColorAt(i, Cc.setRGB(...c)); }); im.receiveShadow = true; im.castShadow = k === "bush"; im.frustumCulled = false; scene.add(im); insts.push(im); }
   // ---- trees: cypresses flanking the stair at each level, blossom trees on the lawn and the plaza, woods round it all
@@ -202,10 +203,15 @@ export async function makeGarden(renderer) {
     sp.forEach(([a, b, d], i) => { const X = i * 64; x.save(); x.translate(X, 0); x.fillStyle = b; x.beginPath(); x.moveTo(2, 32); x.bezierCurveTo(10, 0, 56, -4, 62, 14); x.bezierCurveTo(60, 30, 40, 34, 36, 34); x.bezierCurveTo(52, 40, 54, 62, 34, 62); x.bezierCurveTo(18, 62, 8, 48, 2, 32); x.fill(); x.fillStyle = a; x.beginPath(); x.moveTo(6, 32); x.bezierCurveTo(14, 6, 52, 4, 56, 16); x.bezierCurveTo(54, 28, 38, 30, 32, 33); x.bezierCurveTo(48, 40, 48, 58, 32, 58); x.bezierCurveTo(20, 58, 10, 46, 6, 32); x.fill(); x.fillStyle = d; for (const [px, py] of [[52, 14], [46, 10], [40, 54]]) { x.beginPath(); x.arc(px, py, 2.2, 0, 7); x.fill(); } x.restore(); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const flies = []; const spots = [...lists.daisy, ...lists.cosmos, ...lists.lily, ...lists.globe].filter((_, i) => i % 7 === 0); for (let i = 0; i < 70; i++) { const sp = i % 4, g = new THREE.Group(), mats = []; for (const q of [-1, 1]) { const geo = new THREE.PlaneGeometry(0.1, 0.1); geo.translate(0.05, 0, 0); const uv = geo.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setX(j, (sp + (q > 0 ? uv.getX(j) : 1 - uv.getX(j))) / 4); geo.rotateX(-PI / 2); if (q < 0) geo.scale(-1, 1, 1); const m = new THREE.MeshStandardMaterial({ map: wingTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.7 }); mats.push(m); const w = new THREE.Mesh(geo, m); w.userData.q = q; g.add(w); } const body = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.04, 5).rotateX(PI / 2), new THREE.MeshStandardMaterial({ color: 0x1a1410 })); g.add(body);
     const s = spots[Math.floor(rnd() * spots.length)]; g.position.set(s[0], s[1] + 0.5, s[2]); scene.add(g); flies.push({ g, to: V3(s[0], s[1] + 0.4, s[2]), v: V3(), rest: 0, ph: R(0, 10), hz: R(9, 13), home: s }); }
+  const witness = makeWitness(scene, natural); /* (the illusion on the bottom lawn: gardenwitness.js) */
   // ---- you
   const me = { x: 0, z: -HH + 2, y: 0, yaw: PI / 2, pitch: 0, vx: 0, vz: 0, step: 0, bob: 0 }, eye = V3(0, 0, 0), RAD = 0.24;
   const free = (x, z) => { const h = stand(x, z); if (h === null) return null; for (const [dx, dz] of [[RAD, 0], [-RAD, 0], [0, RAD], [0, -RAD]]) { const q = stand(x + dx, z + dz); if (q === null || Math.abs(q - h) > 0.5) return null; } return h; };
-  const api = { scene, me, U, TUNE, flies, on: false, crossed: false, solid, sky, stand,
+  // the illusion's lock (the owner: "the view HAS to be locked for the ghosts to be in the right place"): free -> lock (the view eased onto the spot) -> game (the maze in over
+  // the flowers, then the flowers out once the game's own sprites stand at READY) -> unlock (all of it back) -> free, armed again only once you've stepped away
+  const W = { st: "free", t: 0, armed: true, from: null, maze: 0, flowers: 1, began: false }, fwd = V3(0, 0, 0);
+  const api = { scene, me, U, TUNE, flies, witness, SPOT, W, on: false, gmode: null, cabReady: false,
+    wantGame: () => W.st === "game", locked: () => W.st !== "free", glassAt: (w, h) => witness.glassAt(w, h), setGame: (tx) => witness.setGame(tx), crossed: false, solid, sky, stand,
     enter(x = 0, z = -HH + 2.2, yaw = PI / 2) { Object.assign(me, { x, z, yaw, pitch: 0, vx: 0, vz: 0, y: 0 }); api.on = true; api.crossed = false; T = DAY * 0.375; reflectSky(); envT = 0; }, /* (each trip in, mid-afternoon) */
     move(dt, k) { const c = Math.cos(me.yaw), s = Math.sin(me.yaw), l = Math.max(1, Math.hypot(k.go, k.side)), v = (k.fast ? 6.6 : 2.1) / l, ax = (c * k.go - s * k.side) * v, az = (s * k.go + c * k.side) * v, e = 1 - Math.exp(-dt * 11); me.vx += (ax - me.vx) * e; me.vz += (az - me.vz) * e;
       const nx = me.x + me.vx * dt, nz = me.z + me.vz * dt, h0 = me.y; let w = 0, h = free(nx, me.z); if (h !== null && Math.abs(h - h0) < 0.5) { w += (nx - me.x) ** 2; me.x = nx; } else me.vx = 0; h = free(me.x, nz); if (h !== null && Math.abs(h - h0) < 0.5) { w += (nz - me.z) ** 2; me.z = nz; } else me.vz = 0;
@@ -227,6 +233,13 @@ export async function makeGarden(renderer) {
     // butterflies
     for (const f of flies) { const p = f.g.position; if (f.rest > 0) { f.rest -= dt; const o = 0.6 + 0.6 * Math.sin(fT * 1.6 + f.ph); for (const w of f.g.children) if (w.userData.q) w.rotation.z = w.userData.q * o; if (f.rest <= 0) { const s = spots[Math.floor(Math.random() * spots.length)]; if (Math.hypot(s[0] - p.x, s[2] - p.z) < 25) f.to.set(s[0], s[1] + 0.38 * s[4], s[2]); else f.to.set(p.x + Math.random() * 6 - 3, p.y + 0.6, p.z + Math.random() * 6 - 3); f.v.y = 0.6; } continue; }
       const d = f.to.clone().sub(p), L = d.length(); if (L < 0.05) { f.rest = 2 + Math.random() * 7; continue; } const want = d.multiplyScalar(Math.min(1.4, L * 2.2) / L); want.x += Math.sin(fT * 2.3 + f.ph) * 0.9; want.z += Math.cos(fT * 1.9 + f.ph * 1.3) * 0.9; want.y += Math.sin(fT * 4.1 + f.ph) * 0.8; f.v.lerp(want, Math.min(1, dt * 3)); p.addScaledVector(f.v, dt); f.g.rotation.y = Math.atan2(-f.v.z, f.v.x) - PI / 2; const fl = Math.sin(fT * f.hz * 2 * PI + f.ph); for (const w of f.g.children) if (w.userData.q) w.rotation.z = w.userData.q * (0.15 + 1.1 * (fl * 0.5 + 0.5)); }
-    if (k) api.move(dt, k); api.look(camera); if (api.inPortal()) api.crossed = true; };
+    if (W.st === "free") { if (k) api.move(dt, k); api.look(camera); fwd.set(Math.cos(me.pitch) * Math.cos(me.yaw), Math.sin(me.pitch), Math.cos(me.pitch) * Math.sin(me.yaw)); const [d, a] = witness.off(camera.position, fwd);
+      if (!W.armed && d > 0.4) W.armed = true; if (W.armed && d < 0.07 && a < 0.12 && Math.hypot(me.vx, me.vz) < 1.5) { W.st = "lock"; W.t = 0; W.from = { x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch }; W.armed = false; me.vx = me.vz = 0; } }
+    else { me.bob = 0; if (W.st === "lock") { W.t = Math.min(1, W.t + dt / 0.9); const e = sm(0, 1, W.t), f = W.from; let dy = SPOT.yaw - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); me.x = f.x + (SPOT.x - f.x) * e; me.z = f.z + (SPOT.z - f.z) * e; me.yaw = f.yaw + dy * e; me.pitch = f.pitch * (1 - e); if (W.t >= 1) { W.st = "game"; W.t = 0; W.began = false; } }
+      else if (W.st === "game") { W.maze = Math.min(1, W.maze + dt / 1.6); if (W.began && /^(ready|normal)$/.test(api.gmode || "")) W.flowers = Math.max(0, W.flowers - dt / 1.2); }
+      else if (W.st === "unlock") { W.maze = Math.max(0, W.maze - dt / 1.2); W.flowers = Math.min(1, W.flowers + dt / 1.2); if (!W.maze && W.flowers === 1) W.st = "free"; }
+      const f = stand(me.x, me.z); if (f !== null) me.y = f; api.look(camera); }
+    witness.show(W.maze); witness.fade(W.flowers); if (api.inPortal()) api.crossed = true; };
+  api.endGame = () => { if (W.st === "game") { W.st = "unlock"; W.began = false; } };
   return api;
 }
