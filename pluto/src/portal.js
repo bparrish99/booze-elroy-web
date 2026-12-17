@@ -70,6 +70,34 @@ export async function makePortal(renderer, base, pane, gently = false) {
   const lever = new THREE.Group(); piv.add(lever); { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.16, 10).translate(0, 0.08, 0), std({ color: 0xc8ccd2, metalness: 0.9, roughness: 0.25 }, env.booth)), knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), std({ color: 0xcc1a10, roughness: 0.35, metalness: 0.1 }, env.booth)); knob.position.y = 0.16; lever.add(rod, knob); lever.rotation.x = -0.6; }
   const coverG = new THREE.Group(); coverG.position.set(0, 0.0, 0.13); piv.add(coverG); { const c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.26).translate(0, 0.1, -0.13), new THREE.MeshStandardMaterial({ color: 0xff2a10, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.55, envMap: env.booth, envMapIntensity: 2, depthWrite: false })); coverG.add(c); }
   const swLamp = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), basic([2, 0.1, 0.05])); swLamp.position.set(0.22, 0.02, -0.12); piv.add(swLamp);
+  // ---- the destination panel (the owner, 2026-12-17): on the desk right of the switch, a small sloped console with a green monochrome screen showing where the portal
+  // goes (a palm tree: the beach; a flower: the botanical garden) and a big round button under it. It only changes while the portal is dark (its ring green; red while running)
+  const DESTS = ["beach", "garden"]; st.dest = "beach"; st.flick = 1;
+  const PS = SC + 0.72, pp = fromBooth(PS, SWITCH.w + 0.02), pnl = new THREE.Group(); pnl.position.set(pp[0], FY + BY + 1.0, pp[1]); pnl.rotation.y = BYAW + PI; S.add(pnl); // (between the switch and the desk's right-hand monitor)
+  const pnlM = std({ color: 0x30343b, roughness: 0.5, metalness: 0.4 }, env.booth), face = new THREE.Group(); face.position.set(0, 0.06, 0.1); face.rotation.x = -0.62; pnl.add(face);
+  { const sh = new THREE.Shape([[0.1, 0], [0.1, 0.06], [-0.074, 0.304], [-0.15, 0.29], [-0.15, 0]].map(([z, y]) => new THREE.Vector2(z, y))), w = new THREE.ExtrudeGeometry(sh, { depth: 0.4, bevelEnabled: false }); w.rotateY(-PI / 2).translate(0.2, 0, 0); pnl.add(new THREE.Mesh(w, pnlM)); // (its side: a wedge under the sloped face)
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.31, 0.03), pnlM); f.position.set(0, 0.15, -0.012); face.add(f); const bez = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.21, 0.012), std({ color: 0x050607, roughness: 0.3, metalness: 0.2 }, env.booth)); bez.position.set(0, 0.2, 0.004); face.add(bez); }
+  const dsp = canvasTex(192, 144), dspM = basic([1.3, 1.3, 1.3], { map: dsp.t }), dspQ = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.18), dspM); dspQ.position.set(0, 0.2, 0.0115); face.add(dspQ);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.18), new THREE.MeshStandardMaterial({ color: 0x0a120c, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18, envMap: env.booth, envMapIntensity: 2.2, depthWrite: false })); glass.position.set(0, 0.2, 0.0125); face.add(glass);
+  const ringM = basic([0.1, 2, 0.3]), btnM = std({ color: 0xd8dcd2, roughness: 0.35, metalness: 0.1 }, env.booth, 1.2), btn = new THREE.Group(); btn.position.set(0, 0.06, 0); face.add(btn);
+  { const r = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 8, 32), ringM); r.position.z = 0.002; btn.add(r); const k = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.022, 24).rotateX(PI / 2), btnM); k.position.z = 0.011; btn.add(k); btn.key = k; }
+  const pnlAt = new THREE.Vector3(); face.updateWorldMatrix(true, false); pnlAt.set(0, 0.15, 0).applyMatrix4(face.matrixWorld);
+  // the pictures: drawn as phosphor strokes, glowing, on scanlines; a change rolls the picture in from a line, like an old monitor warming
+  function drawDest(k, rolled) { const { x, t } = dsp, w = 192, h = 144, G = "#5dff7e"; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#020803"; x.fillRect(0, 0, w, h);
+    const sq = sm(0, 1, rolled); x.save(); x.translate(w / 2, h / 2); x.scale(Math.max(0.02, sm(0.35, 1, sq)), Math.max(0.015, sm(0, 0.5, sq))); x.translate(-w / 2, -h / 2);
+    x.strokeStyle = G; x.fillStyle = G; x.lineCap = x.lineJoin = "round"; x.shadowColor = "#3dff6a"; x.shadowBlur = 7 * k; x.globalAlpha = 0.55 + 0.45 * k; x.lineWidth = 2.6;
+    if (st.dest === "beach") { // a palm on a little island, the sea's swell under it
+      x.beginPath(); x.moveTo(48, 118); x.quadraticCurveTo(96, 104, 144, 118); x.stroke(); for (const [a, b] of [[24, 128], [62, 132], [104, 128], [146, 132]]) { x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + 10, b - 5, a + 20, b); x.quadraticCurveTo(a + 30, b + 5, a + 40, b); x.stroke(); }
+      x.beginPath(); x.moveTo(88, 112); x.bezierCurveTo(92, 88, 104, 64, 100, 42); x.stroke(); for (let y = 102; y > 48; y -= 9) { const f = (112 - y) / 70, cx = 89 + 13 * f * f + 2; x.beginPath(); x.moveTo(cx - 3, y); x.lineTo(cx + 3, y - 1.5); x.stroke(); }
+      for (const [dx, dy, ex, ey] of [[-34, -14, -44, 14], [-26, -22, -20, -6], [6, -24, 30, -4], [34, -10, 40, 18], [-4, -24, -16, -26], [12, -20, 46, -16]]) { x.beginPath(); x.moveTo(100, 42); x.quadraticCurveTo(100 + dx, 42 + dy, 100 + ex, 42 + ey); x.stroke(); }
+      x.beginPath(); x.arc(97, 47, 3, 0, 2 * PI); x.arc(104, 48, 3, 0, 2 * PI); x.fill(); }
+    else { // a flower: five petals, a stem, two leaves
+      x.beginPath(); x.moveTo(96, 126); x.bezierCurveTo(92, 104, 100, 84, 96, 62); x.stroke(); x.beginPath(); x.moveTo(95, 108); x.quadraticCurveTo(70, 100, 66, 84); x.quadraticCurveTo(86, 88, 95, 108); x.stroke(); x.beginPath(); x.moveTo(97, 96); x.quadraticCurveTo(120, 90, 126, 74); x.quadraticCurveTo(106, 78, 97, 96); x.stroke();
+      for (let i = 0; i < 5; i++) { const a = -PI / 2 + i * 2 * PI / 5; x.save(); x.translate(96, 44); x.rotate(a); x.beginPath(); x.ellipse(15, 0, 12, 7.5, 0, 0, 2 * PI); x.stroke(); x.restore(); } x.beginPath(); x.arc(96, 44, 6, 0, 2 * PI); x.fill();
+      x.beginPath(); x.moveTo(60, 126); x.lineTo(132, 126); x.stroke(); }
+    x.restore(); x.shadowBlur = 0; x.globalAlpha = 1; x.fillStyle = "rgba(0,0,0,0.42)"; for (let y = 0; y < h; y += 3) x.fillRect(0, y, w, 1);
+    const v = x.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.66); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.7)"); x.fillStyle = v; x.fillRect(0, 0, w, h); t.needsUpdate = true; }
+  let dspT = 0, dspK = -1, push = 0; drawDest(1, 1);
   const scr = [0, 1, 2].map(() => canvasTex(512, 300)), screenAt = (s, w, y, yaw, sw, sh, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), basic([1.25, 1.25, 1.25], { map: scr[k].t })), p = fromBooth(s, w); m.position.set(p[0], FY + y, p[1]); m.rotation.y = yaw; S.add(m); return m; };
   for (const [s, k] of [[SC - 1.6, 0], [SC + 1.6, 1]]) { const p = fromBooth(s, 4.62), body = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.62, 0.06), std({ color: 0x15171b, roughness: 0.5, metalness: 0.3 }, env.booth)), stand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.08), body.material); body.position.set(p[0], FY + BY + 1.36, p[1]); body.rotation.y = BYAW; const q = fromBooth(s, 4.66); stand.position.set(q[0], FY + BY + 1.1, q[1]); S.add(body, stand); screenAt(s, 4.585, BY + 1.36, BYAW + PI, 0.9, 0.54, k); }
   screenAt(SC - 3.0, 0.08, BY + 1.75, BYAW, 2.0, 1.15, 2); screenAt(SC, 0.08, BY + 1.75, BYAW, 2.0, 1.15, 0); screenAt(SC + 3.0, 0.08, BY + 1.75, BYAW, 2.0, 1.15, 1);
@@ -101,7 +129,10 @@ export async function makePortal(renderer, base, pane, gently = false) {
   const flash = document.createElement("div"); flash.style.cssText = "position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,#e8fbff 0%,#6fd8ff 45%,#1a4a8a 100%);opacity:0;z-index:5;transition:none"; document.body.appendChild(flash); let flashA = 0;
   // ---- the machine, as time goes by
   const api = { place: P, bay, solids, zone, free, floor, snd: null, shake: 0, jolt: 0, state: st, crossed: false };
-  api.atSwitch = () => !base.drive && !base.sit && me.y > FY + 1.6 && api.inHall() && Math.hypot(sp[0] - me.x, sp[1] - me.z) < 1.5 && Math.cos(Math.atan2(sp[1] - me.z, sp[0] - me.x) - me.yaw) > 0.45;
+  const aim = (x, z) => (Math.hypot(x - me.x, z - me.z) < 1.5 ? Math.cos(Math.atan2(z - me.z, x - me.x) - me.yaw) : -2), up = () => !base.drive && !base.sit && me.y > FY + 1.6 && api.inHall(); // (the switch and the panel a metre apart: whichever you face more squarely)
+  api.atSwitch = () => up() && aim(sp[0], sp[1]) > 0.45 && aim(sp[0], sp[1]) >= aim(pnlAt.x, pnlAt.z); api.atPanel = () => up() && aim(pnlAt.x, pnlAt.z) > 0.45 && aim(pnlAt.x, pnlAt.z) > aim(sp[0], sp[1]);
+  api.panelLabel = () => "change destination"; api.panelAt = pnlAt; api.dest = () => st.dest;
+  api.pressPanel = () => { const n = api.snd; push = 1; if (n) n.click(); if (st.phase !== "off" && st.phase !== "armed") return "shut the portal down first"; st.dest = DESTS[(DESTS.indexOf(st.dest) + 1) % DESTS.length]; st.flick = 0; return ""; };
   api.switchLabel = () => ({ off: "lift the switch's cover", armed: "throw the switch", open: "throw the switch: shut it down" })[st.phase] || "";
   api.press = () => { const n = api.snd; if (st.phase === "off") { st.phase = "armed"; if (n) n.click(); } else if (st.phase === "armed") { st.phase = "start"; st.t = 0; st.fired = 0; if (n) n.thrown(); } else if (st.phase === "open") { st.phase = "stop"; st.t = 0; if (n) n.thrown(); } };
   api.inHall = () => where(me.x, me.z) === "hall" && zone(me.x, me.z); api.inside = () => !base.drive && zone(me.x, me.z);
@@ -132,6 +163,8 @@ export async function makePortal(renderer, base, pane, gently = false) {
     // the switch, its lamp, the screens
     coverG.rotation.x = -st.cover * 1.9; lever.rotation.x = -0.6 + st.lever * 1.2; swLamp.material.color.setRGB(...(st.phase === "off" ? [1.6, 0.08, 0.04] : st.phase === "armed" ? (T % 0.6 < 0.3 ? [2.4, 1.2, 0.05] : [0.3, 0.15, 0.02]) : st.phase === "open" ? [0.1, 2, 0.3] : [2.4, 1.2, 0.05]));
     if ((drawT -= dt) < 0 && inHere) { drawT = 0.1; drawScreens(charge, open, beamsOn, st.phase); }
+    { const live = st.phase === "off" || st.phase === "armed"; ringM.color.setRGB(...(live ? [0.1, 2, 0.3] : [1.8, 0.08, 0.04])); push = Math.max(0, push - dt * 6); btn.key.position.z = 0.011 - 0.007 * Math.sin(PI * Math.min(1, push * 1.2));
+      if (st.flick < 1) st.flick = Math.min(1, st.flick + dt / 0.45); const k = 0.93 + 0.07 * Math.sin(T * 9.3) * Math.sin(T * 3.1); if (inHere && ((dspT -= dt) < 0 || st.flick < 1)) { dspT = 0.12; if (st.flick < 1 || Math.abs(k - dspK) > 0.02) { dspK = k; drawDest(k, st.flick); } } }
     // walking through: in the ring's throat, past its face, while it's open
     if (onFoot && st.phase === "open" && Wm === "hall" && Math.abs(me.x - HX) < RI / 2 && me.z < ZR - 0.25 && me.z > ZR - RD) go();
     if (flashA > 0 && !api.crossed) { flashA = Math.max(0, flashA - dt * 1.6); flash.style.opacity = String(flashA * flashA); }
@@ -142,7 +175,7 @@ export async function makePortal(renderer, base, pane, gently = false) {
   const bright = () => { if (api.snd) api.snd.whoosh(); flashA = 1; flash.style.opacity = "1"; };
   function go() { if (api.crossed) return; api.crossed = true; bright(); } // (stepping through: a flash, and voyage.js sees to the rest)
   // out of the ring, the machine running, facing away from the way you came (quiet: put there without the flash)
-  api.arrive = (quiet) => { api.crossed = false; st.phase = "open"; st.t = 0; st.boomed = st.col = false; Object.assign(me, { x: HX, z: ZR + 1.9, y: FY + DY, yaw: PI / 2, pitch: 0, vx: 0, vz: 0 }); if (!quiet) bright(); };
+  api.arrive = (quiet, from = "beach") => { api.crossed = false; st.dest = from; st.flick = 1; st.phase = "open"; st.t = 0; st.boomed = st.col = false; Object.assign(me, { x: HX, z: ZR + 1.9, y: FY + DY, yaw: PI / 2, pitch: 0, vx: 0, vz: 0 }); if (!quiet) bright(); };
   api.dispose = () => flash.remove();
   return api;
 }
