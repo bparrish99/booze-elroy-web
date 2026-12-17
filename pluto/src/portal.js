@@ -184,6 +184,7 @@ export async function makePortal(renderer, base, pane, gently = false) {
   function go() { if (api.crossed) return; api.crossed = true; bright(); } // (stepping through: a flash, and voyage.js sees to the rest)
   // out of the ring, the machine running, facing away from the way you came (quiet: put there without the flash)
   api.arrive = (quiet, from = "beach") => { api.crossed = false; st.dest = from; st.flick = 1; st.phase = "open"; st.t = 0; st.boomed = st.col = false; Object.assign(me, { x: HX, z: ZR + 1.9, y: FY + DY, yaw: PI / 2, pitch: 0, vx: 0, vz: 0 }); if (!quiet) bright(); };
+  api.fade = (dt) => { api.crossed = false; if (flashA > 0) { flashA = Math.max(0, flashA - dt * 1.6); flash.style.opacity = String(flashA * flashA); } }; // (gone on to the garden: its flash fades there)
   api.dispose = () => flash.remove();
   return api;
 }
