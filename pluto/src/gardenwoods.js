@@ -3,7 +3,7 @@
 // further along the lawn. Off the path the wood is thick (you can't leave it). Somewhere along it, in a glade to one side, is the illusion
 // (gardenwitness.js SPOT is a point of the path); nothing of it lines up from the house, the lawn or anywhere else on the path.
 import * as THREE from "three";
-import { SPOT, nearView } from "./gardenwitness.js";
+import { SPOT, nearView, glade } from "./gardenwitness.js";
 const PI = Math.PI;
 export const WOODS = { x: 56, z1: 120 }; // (as wide as the bottom lawn; the hills rise beyond both)
 export const edge = (x) => Math.abs(x) < 4 ? 46.4 : 47.4 + 1.2 * Math.sin(x * 0.13) + 0.8 * Math.sin(x * 0.31 + 1); /* (right at the foot of the terraces: the owner, "can't the walk just start right at the bottom?"; the stairs land at 44.8) */ // (the lawn's south edge, where the trees begin)
@@ -33,7 +33,7 @@ export function makeWoods(scene, ground, noisy, R) {
   ribbon(HALF + 0.12, 0.045, edgeM); ribbon(HALF, 0.06, pathM); disc(START, START.r + 0.12, 0.05, edgeM); disc(START, START.r, 0.065, pathM); disc(END, END.r + 0.12, 0.045, edgeM); disc(END, END.r, 0.06, pathM);
   // trees: tall trunks, crowns high up (you see between them, under the canopy), spaced like a real wood; a few placed to hide the glade from behind the spot
   const trees = [], room = (x, z, d) => trees.every((t) => Math.hypot(t[0] - x, t[1] - z) > d);
-  for (let i = 0; i < 9000 && trees.length < 760; i++) { const x = R(-WOODS.x, WOODS.x), z = R(edge(x) + 0.5, WOODS.z1); const s = R(0, 1) < 0.12 ? R(1.4, 1.75) : R(0.6, 1.2); const ax = (x - SPOT.x) * Math.cos(SPOT.yaw) + (z - SPOT.z) * Math.sin(SPOT.yaw); if (onPath(x, z, 1.5 + 0.5 * s) || nearView(x, z, ax < 13 ? 0.9 + 0.3 * s : 4.2 * s) || !room( /* (close beside the sight lines where the crowns stand above the figures: a bare lane pointed at them) */x, z, R(2.6, 3.4) + 1.6 * s - 1.2)) continue; /* (big old trees among younger ones, spaced unevenly) */ trees.push([x, z, s]); }
+  for (let i = 0; i < 9000 && trees.length < 760; i++) { const x = R(-WOODS.x, WOODS.x), z = R(edge(x) + 0.5, WOODS.z1); const s = R(0, 1) < 0.12 ? R(1.4, 1.75) : R(0.6, 1.2); const ax = (x - SPOT.x) * Math.cos(SPOT.yaw) + (z - SPOT.z) * Math.sin(SPOT.yaw); if ((glade(x, z, 1.5 * s) && (R(0, 1) > 0.1 || nearView(x, z, 4.2 * s))) || onPath(x, z, 1.5 + 0.5 * s) || nearView(x, z, ax < 13 ? 0.9 + 0.3 * s : 4.2 * s) || !room( /* (close beside the sight lines where the crowns stand above the figures: a bare lane pointed at them) */x, z, R(2.6, 3.4) + 1.6 * s - 1.2)) continue; /* (big old trees among younger ones, spaced unevenly) */ trees.push([x, z, s]); }
   const crownG = (() => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.24 * (Math.sin(x * 4.1 + z * 2.3) * Math.cos(y * 3.7 - x * 1.9) * 0.5) + 0.1 * Math.sin(x * 9 + y * 7 + z * 5); p.setXYZ(i, x * k, y * k * (y < 0 ? 0.65 : 1), z * k); } g.computeVertexNormals(); return g; })();
   const trunkG = new THREE.CylinderGeometry(0.62, 1, 1, 9, 6).translate(0, 0.5, 0), limbG = new THREE.CylinderGeometry(0.45, 1, 1, 6).translate(0, 0.5, 0);
   const barkM = noisy(new THREE.MeshStandardMaterial({ color: 0x5e4e40, roughness: 0.95 }), 0.32, 4), leafM = noisy(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 0.4, 2.6);
@@ -48,14 +48,11 @@ export function makeWoods(scene, ground, noisy, R) {
   // THICKETS (the owner: "filled with lots of tall bushes and foliage ... so it too feels like a bit of a maze, and you can't just see across the whole forest"):
   // clumps of shrubs head-high and over, each a few lumpy masses of leaves, solid (you go round them); never on the path, never in front of the figures
   const sh = [], free = (x, z, r) => trees.every((t) => Math.hypot(t[0] - x, t[1] - z) > r * 0.7 + 0.4) && sh.every((b) => Math.hypot(b[0] - x, b[1] - z) > (r + b[2]) * 0.62);
-  for (let i = 0; i < 30000 && sh.length < 1100; i++) { const x = R(-WOODS.x, WOODS.x), z = R(edge(x) + 0.8, WOODS.z1), r = R(0.9, 1.9); if (onPath(x, z, r + 0.55) || nearView(x, z, r + 0.6) || !free(x, z, r)) continue; sh.push([x, z, r, R(1.7, 3.2)]); }
+  for (let i = 0; i < 30000 && sh.length < 1100; i++) { const x = R(-WOODS.x, WOODS.x), z = R(edge(x) + 0.8, WOODS.z1), r = R(0.9, 1.9); if (onPath(x, z, r + 0.55) || nearView(x, z, r + 0.6) || glade(x, z, r + 1) || !free(x, z, r)) continue; sh.push([x, z, r, R(1.7, 3.2)]); }
   const bm = new THREE.InstancedMesh(crownG, leafM, sh.length * 3); let nb = 0;
   for (const [x, z, r, h] of sh) { const y = ground(x, z), base = [R(0.045, 0.07), R(0.1, 0.15), R(0.03, 0.05)];
     for (let k = 0; k < 3; k++) { const rr = r * R(0.6, 0.85), a = R(0, 2 * PI), o = k ? r * 0.45 : 0; bm.setMatrixAt(nb, M.compose(P.set(x + Math.cos(a) * o, y + h * (0.35 + 0.22 * k) , z + Math.sin(a) * o), Q.setFromAxisAngle(S.set(0, 1, 0), R(0, 6)), S.set(rr, h * (0.42 - 0.07 * k), rr))); const q = R(0.85, 1.15) * (1 + 0.1 * k); bm.setColorAt(nb++, C.setRGB(base[0] * q, base[1] * q, base[2] * q)); }
     for (let a2 = -1; a2 <= 1; a2++) for (let b2 = -1; b2 <= 1; b2++) { const k = (Math.floor(x / CELL) + a2) + "," + (Math.floor(z / CELL) + b2); if (!trunks.has(k)) trunks.set(k, []); trunks.get(k).push([x, z, r * 0.75]); } }
-  // the canopy closed over the figures' glade (a hole of sky over it was a beacon): leaves only, high enough that from the spot they stay above Blinky's head
-  const fx = Math.cos(SPOT.yaw), fz = Math.sin(SPOT.yaw), over = []; for (let a = 4; a <= 31; a += 2.6) for (const side of [-1, 1]) { const r = R(2.4, 3.4), x = SPOT.x + fx * a - fz * side * R(0.5, 2.5), z = SPOT.z + fz * a + fx * side * R(0.5, 2.5); over.push([x, ground(SPOT.x, SPOT.z) + 1.66 + 0.2 * a + r * 0.62 + 1.2, z, r]); }
-  const om = new THREE.InstancedMesh(crownG, leafM, over.length); over.forEach(([x, y, z, r], i) => { om.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(S.set(0, 1, 0), R(0, 6)), S.set(r, r * 0.6, r))); om.setColorAt(i, C.setRGB(R(0.055, 0.075), R(0.12, 0.16), R(0.035, 0.05))); }); om.castShadow = om.receiveShadow = true; om.frustumCulled = false; scene.add(om);
   bm.count = nb; bm.castShadow = bm.receiveShadow = true; bm.frustumCulled = false; scene.add(bm);
   return { trees, shrubs: sh };
 }
