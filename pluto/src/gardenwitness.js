@@ -5,7 +5,7 @@
 // The game's 224 x 288 screen stands on a plane D0 ahead of the spot, PS meters a pixel, its middle at eye height.
 import * as THREE from "three";
 const PI = Math.PI;
-export const SPOT = { x: -22, z: 87.5, yaw: 2.15 }; // (a point of the woods' path, gardenwoods.js; looking BACK the way you came, 40 degrees off the path to its left: walking up, the figures are beside you, seen side-on, nothing; past the spot, turn around and they start to form (the owner))
+export const SPOT = { x: 6, z: 107.5, yaw: -0.977 }; /* (moved to the walk's long stretch across the top, heading west: the afternoon sun behind you, full on the figures' faces; the owner: "in shadow, which made them dull") */ // (a point of the woods' path, gardenwoods.js; looking BACK the way you came, 40 degrees off the path to its left: walking up, the figures are beside you, seen side-on, nothing; past the spot, turn around and they start to form (the owner))
 export const EYE = 1.66, D0 = 10, PS = 2 * D0 * Math.tan(29 * Math.PI / 180) / 288; /* (the screen 58 degrees tall: the view is 62) */
 // READY in a Classic game: each character's middle on the game's screen and its sprite (Y yellow, R red, P pink, C cyan, O orange, W eye white, B pupil)
 export const CHARS = {
@@ -31,6 +31,8 @@ export function nearView(x, z, m) { const dx = x - SPOT.x, dz = z - SPOT.z, a = 
 // an open meadow round the figures reaching to the walk on the side you come from; no trees or thickets in it, wildflowers and lookalikes all through it
 export const GLADE = { x: SPOT.x + F.x * 12 - RT.x * 3, z: SPOT.z + F.z * 12 - RT.z * 3, a: 16, b: 13 };
 export function glade(x, z, m = 0) { const dx = x - GLADE.x, dz = z - GLADE.z, u = (dx * F.x + dz * F.z) / (GLADE.a + m), v = (dx * RT.x + dz * RT.z) / (GLADE.b + m); return u * u + v * v < 1; }
+// would something this tall, here, throw the afternoon's shadow into the glade? (the sun at the trip's arrival: garden.js sunDir at DAY * 0.375, 34 degrees up)
+const SHD = { x: 0.858, z: -0.514 }; export function shades(x, z, h) { for (let k = 0; k <= h * 1.5; k += 1.5) if (glade(x + SHD.x * k, z + SHD.z * k, -2)) return true; return false; }
 export function lowEnough(x, z, h) { const dx = x - SPOT.x, dz = z - SPOT.z, a = dx * F.x + dz * F.z; if (a < 0.3) return true; return (EYE - h) / a >= 0.33 || (a > 6 && h <= 0.45); }
 export function inView(x, z) { const dx = x - SPOT.x, dz = z - SPOT.z, a = dx * F.x + dz * F.z; if (a < 0.5 || a > 26) return false; const s = Math.abs(dx * RT.x + dz * RT.z) / a; return s < 0.13; }
 // a bloom: a soft dome of petals facing +z, its outline a circle of radius ~1
@@ -103,7 +105,9 @@ export function makeWitness(scene, ground, decoys = []) {
   { const P = []; for (const [f, a, len, h] of leaves) { const c = Math.cos(a), s = Math.sin(a), w = len * 0.28, b = [f.x, f.y + h, f.z], m = [f.x + c * len * 0.5, f.y + h + len * 0.3, f.z + s * len * 0.5], e = [f.x + c * len, f.y + h + len * 0.12, f.z + s * len]; const l = [m[0] - s * w, m[1], m[2] + c * w], r = [m[0] + s * w, m[1], m[2] - c * w]; P.push(...b, ...l, ...m, ...b, ...m, ...r, ...l, ...e, ...m, ...m, ...e, ...r); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x2f6a22, roughness: 0.75, side: THREE.DoubleSide, transparent: true })); m.receiveShadow = true; group.add(m); }
   };
-  meshes(blooms, stems, leaves, group); group.children[0].renderOrder = 998.5; /* (the figures' blooms, the first added, drawn after the veil: they never dim with the wood) */ const others = new THREE.Group(); scene.add(others); meshes(dBlooms, dStems, dLeaves, others); /* (the lookalikes stay when the figures fade for the game) */
+  meshes(blooms, stems, leaves, group); group.children[0].renderOrder = 998.5; /* (the figures' blooms, the first added, drawn after the veil: they never dim with the wood) */
+  // as the game fades in the blooms brighten to exactly the sprites' colors, unlit, so they're the game's own picture when it takes over (the owner)
+  const glowU = { value: 0 }, fm = group.children[0].material; fm.onBeforeCompile = (sh) => { sh.uniforms.uGlow = glowU; sh.fragmentShader = "uniform float uGlow;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, vColor.rgb * 0.85, uGlow);\n#include <opaque_fragment>"); }; fm.customProgramCacheKey = () => "witness-glow"; const others = new THREE.Group(); scene.add(others); meshes(dBlooms, dStems, dLeaves, others); /* (the lookalikes stay when the figures fade for the game) */
   // the game's own picture, on the screen's plane, over everything: its black see-through, so the garden stays behind the maze
   const ov = new THREE.Mesh(new THREE.PlaneGeometry(224 * PS, 288 * PS), new THREE.ShaderMaterial({ uniforms: { uArt: { value: null }, uFade: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -113,7 +117,8 @@ export function makeWitness(scene, ground, decoys = []) {
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(224 * PS * 8, 288 * PS * 8), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); veil.position.copy(ov.position); veil.quaternion.copy(ov.quaternion); veil.renderOrder = 998; veil.frustumCulled = false; veil.visible = false; scene.add(veil);
   const api = { V, group, count: blooms.length, decoys: dBlooms.length, covered, ov,
     setGame(tx) { ov.material.uniforms.uArt.value = tx; },
-    show(k) { veil.material.opacity = 0.45 * k; veil.visible = k > 0.001; ov.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; },
+    glow(k) { glowU.value = k; },
+    show(k) { veil.material.opacity = 0.55 * k; veil.visible = k > 0.001; ov.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; },
     // where the screen lies in the window (for the page under it: clicks), with the view locked straight at it
     glassAt(w, h) { const b = h * Math.tan(29 * PI / 180) / Math.tan(31 * PI / 180), a = b * 224 / 288; return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b }; },
     // how near the shape is to forming: the eye's distance from the spot (meters) and the view's angle off it (radians)

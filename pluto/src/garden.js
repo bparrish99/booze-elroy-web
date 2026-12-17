@@ -248,7 +248,7 @@ export async function makeGarden(renderer) {
       else if (W.st === "game") { if (W.began && /^(playerUp|ready|normal)$/.test(api.gmode || "")) { W.maze = Math.min(1, W.maze + dt / 3); /* (from the first note of the jingle, slowly, over the game's own fade of its dots: the owner) */ if (api.gmode !== "playerUp") W.flowers = Math.max(0, W.flowers - dt / 1.2); } /* (the figures stay bright, over the dimming wood, till the game's own sprites appear on them at READY, then melt into them: the owner) */ } /* (all of it at once, slowly, once the game has its whole picture: it fades its own dots in under PLAYER ONE, so nothing shows till READY; the flowers going as the sprites come, in the same places) */
       else if (W.st === "unlock") { W.maze = Math.max(0, W.maze - dt / 1.2); W.flowers = Math.min(1, W.flowers + dt / 1.2); if (!W.maze && W.flowers === 1) W.st = "free"; }
       const f = stand(me.x, me.z); if (f !== null) me.y = f; api.look(camera); }
-    witness.show(W.maze); witness.fade(W.flowers); if (api.inPortal()) api.crossed = true; };
+    witness.show(W.maze); witness.glow(Math.min(1, W.maze / 0.8)); witness.fade(W.flowers); if (api.inPortal()) api.crossed = true; };
   api.endGame = () => { if (W.st === "game") { W.st = "unlock"; W.began = false; } };
   return api;
 }
