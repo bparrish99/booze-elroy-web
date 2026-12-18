@@ -733,7 +733,7 @@
     // the cheat "ghostpen" (the author, 2026-12-11): where to start on the journey that begins at the umbrella (the beach, the museum, its
     // portal, Charon, Pluto), for the author and friends testing it; opts.toPluto(place) goes (its names: pluto/src/main.js PLACES; "island" and
     // "portal", the room behind the museum maze's staff door, are the beach's own: pluto/src/shore.js)
-    const PLUTO = [["island", "island"], ["museum portal", "portal"], ["elroy project", "project"], ["charon base", "base"], ["space station", "station"], ["hangar", "hangar"], ["bar", "inbar"], ["caves", ""], ["the rock", "rock"], ["lab", "lab"], ["mushroom cavern", "mushrooms"]];
+    const PLUTO = [["island", "island"], ["museum portal", "portal"], ["elroy project", "project"], ["garden", "garden"], ["charon base", "base"], ["space station", "station"], ["hangar", "hangar"], ["bar", "inbar"], ["caves", ""], ["the rock", "rock"], ["lab", "lab"], ["mushroom cavern", "mushrooms"]];
     const plutoScene = {
       name: "pluto", menu: Object.assign([], { selectedItem: 1 }), decor: [], links: [],
       start() { leaveArena(); const m = PLUTO.map(([text, place], i) => ({ id: "x:" + text, text, x: 14 - text.length / 2, y: 7 + i * 2, action: () => opts.toPluto && opts.toPluto(place) })); m.push({ text: "Back", x: 12, y: 31, action() { core.setScene("attract", true); } }); this.menu = Object.assign(m, { selectedItem: 1 }); },
