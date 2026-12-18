@@ -10,6 +10,8 @@ import windU from "./coaster/wind.mp3";
 import brakeU from "./coaster/brake.mp3";
 import airU from "./coaster/air.mp3";
 import barU from "./coaster/bar.mp3";
+import wakka1U from "./coaster/wakka1.mp3";
+import wakka2U from "./coaster/wakka2.mp3";
 // EVERYTHING HERE IS A REAL RECORDING (the owner, 2026-12-13: "if we get to choose between you making up sounds and free real ones, always go for the real ones"), all CC0 from
 // freesound.org: wheels 438678 (a coaster's steady thud on its track), roar 438679 (one going by), wind 20108 (racing downhill on a bicycle), brake 388568 (a
 // train easing its air brakes: a soft hiss; a train scraping to a stop, 400093, was "horrible": the owner; never a squeal), air 140036 (a train letting its brakes' air go), bar 106116 (a rusty gate: the lap bars), and the lift's three below.
@@ -28,11 +30,11 @@ export function makeCoasterSound(ctx, to, { filt, gain, ease }) {
   const seam = (b, a, z, x) => { const A = (a * b.sampleRate) | 0, Z = (z * b.sampleRate) | 0, X = (x * b.sampleRate) | 0; each(b, (d) => { for (let i = 0; i < X; i++) { const k = i / X * Math.PI / 2; d[Z - X + i] = d[Z - X + i] * Math.cos(k) + d[A - X + i] * Math.sin(k); } }); b.from = a; b.to = z; return b; }; // (round again without a click)
   load(aboardU, (b) => (buf.aboard = seam(b, AB.a, AB.z, 0.03))).catch(() => {}); load(groundU, (b) => (buf.ground = seam(level(b, 0.06), 1.2, b.duration - 0.3, 0.8))).catch(() => {}); const tame = (b, k) => each(b, (d) => { let q = 0; for (const v of d) q += v * v; const m = Math.sqrt(q / d.length) * k; for (let i = 0; i < d.length; i++) d[i] = m * Math.tanh(d[i] / m); }); // (an old film's clicks)
   load(wheelsU, (b) => (buf.wheels = seam(tame(level(b, 0.1, 1.5), 3.5), 1.5, b.duration - 0.2, 1))).catch(() => {}); load(roarU, (b) => (buf.roar = seam(tame(level(b, 0.1), 4), 1.3, b.duration - 0.2, 1))).catch(() => {}); load(windU, (b) => (buf.wind = seam(tame(level(b, 0.1), 4), 1.3, b.duration - 0.2, 1))).catch(() => {});
-  load(brakeU, (b) => (buf.brake = b)).catch(() => {}); load(airU, (b) => (buf.air = b)).catch(() => {}); load(barU, (b) => (buf.bar = b)).catch(() => {});
+  load(brakeU, (b) => (buf.brake = b)).catch(() => {}); load(airU, (b) => (buf.air = b)).catch(() => {}); load(barU, (b) => (buf.bar = b)).catch(() => {}); load(wakka1U, (b) => (buf.w1 = b)).catch(() => {}); load(wakka2U, (b) => (buf.w2 = b)).catch(() => {}); /* (the game's own chomp, both halves: the maze tunnel's dots) */
   load(idleU, (b) => (buf.idle = seam(level(b, 0.05), 1, b.duration - 0.3, 0.6))).catch(() => {});
   const play = (b, to, at0) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = b.from; s.loopEnd = b.to; s.connect(to); s.start(0, at0); return s; }; let lift = null, liftMe = false, idle = null, bar = 0; const drop = (s, sec) => s.stop(now() + sec);
   const once = (b, to, peak, at0 = 0, rate = 1, a = 0.01) => { if (!b) return null; const s = ctx.createBufferSource(), g = ctx.createGain(), t = now(); s.buffer = b; s.playbackRate.value = rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); s.connect(g); g.connect(to); s.start(t, at0); return s; };
-  const on = {}, keep = (n, to) => { if (!on[n] && buf[n]) on[n] = play(buf[n], to, rnd(buf[n].from, buf[n].to)); return on[n]; }; let braking = false, ran = false, off = false;
+  const on = {}, keep = (n, to) => { if (!on[n] && buf[n]) on[n] = play(buf[n], to, rnd(buf[n].from, buf[n].to)); return on[n]; }; let braking = false, ran = false, off = false, chomps = -1, wk = 0;
   return { out, frame(dt, c, x, z, yaw) { const h = c.hear(x, z), d = h.d, fade = 1 / (1 + (d / 13) ** 1.25) /* (about -11 dB at 35 m, -20 at 80) */, v = h.v / 20, me = h.rider;
       ease(pan.pan, me ? 0 : clamp((h.dx * -Math.sin(yaw) + h.dz * Math.cos(yaw)) / Math.max(d, 6) * 0.75, -0.75, 0.75), 0.3); ease(far.frequency, me ? 5000 : 500 + 4500 / (1 + (d / 22) ** 1.4), 0.3);
       const k = v <= 0 ? 0 : v ** 1.4, W = keep("wheels", rollF), Ro = keep("roar", roarF), Wi = keep("wind", windF); /* (faster: louder, brighter, a little higher) */
@@ -44,5 +46,6 @@ export function makeCoasterSound(ctx, to, { filt, gain, ease }) {
       const ck = 1 / (1 + (h.lift / 7) ** 2); if (!idle && buf.idle && h.lift < 60) idle = play(buf.idle, idleF, 1); ease(idleG.gain, (me && h.climbing ? 0 : 0.5) * ck, 0.4); /* (the chain running empty, close by only) */
       if (lift && (!h.climbing || liftMe !== me)) { drop(lift, 2.5); lift = null; } /* (off the top: it fades with the gains) */ if (h.climbing && !lift) { const b = me ? buf.aboard : buf.ground; if (b) { lift = play(b, me ? aboardF : groundF, me ? AB.on : rnd(1.2, 8)); liftMe = me; } }
       ease(aboardG.gain, me && h.climbing ? 0.42 : 0, h.climbing ? 0.02 : 0.45); ease(groundG.gain, !me && h.climbing ? 2.2 * fade ** 1.35 : 0, 0.8); // (aboard: at once, with the clunk as the chain takes hold; from the sand it comes and goes gently)
-      if (bar < 0.9 && h.bar >= 0.9 && d < 25) once(buf.bar, far, 0.5 * fade, 0.3); /* (the bars lock) */ bar = h.bar; } };
+      if (bar < 0.9 && h.bar >= 0.9 && d < 25) once(buf.bar, far, 0.5 * fade, 0.3); /* (the bars lock) */ bar = h.bar;
+      if (chomps >= 0 && h.chomps > chomps && me) { const b = (wk ^= 1) ? buf.w1 : buf.w2; if (b) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 0.3; s.connect(g); g.connect(out); s.start(); } } /* (Inky eating the tunnel's dots, wakka1 and wakka2 in turn as in the game: riders only, never heard from the sand, so nothing sharp reaches the cabana) */ chomps = h.chomps; } };
 }

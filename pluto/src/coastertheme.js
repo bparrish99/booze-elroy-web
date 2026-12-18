@@ -77,9 +77,10 @@ float inTun(vec3 w) { w -= vec3(${ox.toFixed(2)}, 0., ${oz.toFixed(2)}); if (w.x
     for (const q of [-1, 1]) { const a = at(s, q * 1.85, -0.3), b = at(s, q * 1.85, 1.5), post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, a.distanceTo(b), 10), postM); post.position.copy(a).add(b).multiplyScalar(0.5); post.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize()); g.add(post);
       const e = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 20), m); e.position.copy(at(s, q * 1.85, 1.92)); g.add(e); } return { s, m }; });
   let t = 0;
+  let chomps = 0; /* (dots eaten so far: coastersound.js chomps on each new one) */
   function frame(dt, S, k) { t += dt; const front = S.s + 1.25, blink = Math.floor(t / 0.27) % 2 === 0; /* (the arcade's: on and off every 16 frames) */
     for (const e of EN) { const near = S.mode === "run" && front > e.s - 14 && front < e.s + 6; e.m.emissiveIntensity = near ? 0.5 + 0.1 * k : blink ? 0.32 + 0.1 * k : 0.03; /* (bright, they bloomed into white suns: the peach has to survive) */ }
-    for (let i = 0; i < DS.length; i++) { const gone = front >= DS[i] && front < DS[i] + 45; if (gone !== eaten[i]) { eaten[i] = gone; put(i, !gone); dots.instanceMatrix.needsUpdate = true; } }
+    for (let i = 0; i < DS.length; i++) { const gone = front >= DS[i] && front < DS[i] + 45; if (gone !== eaten[i]) { eaten[i] = gone; if (gone && S.mode === "run") chomps++; put(i, !gone); dots.instanceMatrix.needsUpdate = true; } }
     g.userData.drink.emissiveIntensity = 0.5 * k; }
-  return { group: g, inBowl, roofUnder, frame, tunGLSL, uTun: { value: TP }, glass: { A, YA, YR, R }, dots: () => eaten.filter(Boolean).length };
+  return { group: g, inBowl, roofUnder, frame, tunGLSL, uTun: { value: TP }, glass: { A, YA, YR, R }, dots: () => eaten.filter(Boolean).length, chomps: () => chomps };
 }
