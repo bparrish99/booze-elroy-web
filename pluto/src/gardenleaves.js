@@ -53,9 +53,9 @@ export function crownCards(R, n, cell = 0, size = 0.8, lo = 0.3, fill = 0.4) { /
   return b.done();
 }
 // a fir's crown: tiers of drooping branches, unit height (0 at the lowest branches, 1 the tip), unit radius at the bottom
-export function firCards(R, tiers = 18) {
+export function firCards(R, tiers = 14) {
   const b = builder();
-  for (let t = 0; t < tiers; t++) { const y0 = t / tiers * 0.94, rad = (1 - y0) * 0.95 + 0.06, m = Math.round(7 + 11 * (1 - y0)), off = R(0, 2 * PI);
+  for (let t = 0; t < tiers; t++) { const y0 = t / tiers * 0.94, rad = (1 - y0) * 0.95 + 0.06, m = Math.round(5 + 9 * (1 - y0)), off = R(0, 2 * PI);
     for (let k = 0; k < m; k++) { const a = off + k / m * 2 * PI + R(-0.2, 0.2), ca = Math.cos(a), sa = Math.sin(a), len = rad * R(0.85, 1.08), droop = R(0.08, 0.16) + 0.06 * (1 - y0), w = 0.3 + 0.32 * rad, y = y0 + R(-0.02, 0.02), px = [-sa, 0, ca];
       const base = [ca * 0.03, y + 0.04, sa * 0.03], tip = [ca * len, y - droop, sa * len], cs = [base.map((v, i) => v - px[i] * w * 0.35), tip.map((v, i) => v - px[i] * w * 0.5), tip.map((v, i) => v + px[i] * w * 0.5), base.map((v, i) => v + px[i] * w * 0.35)];
       const ns = cs.map((p) => nrm([p[0] * 1.4, 0.9, p[2] * 1.4])), sh = cs.map((p) => { const out = Math.min(1, Math.hypot(p[0], p[2]) / rad); return (0.3 + 0.7 * (0.35 + 0.65 * out) * (0.55 + 0.45 * y0)) * R(0.9, 1.1); });
