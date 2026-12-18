@@ -16,9 +16,9 @@ export const PTS = [
   [-113, 45, 6.4], [-105, 45, 3.4], [-97, 45, 3.2], [-89, 45, 5.8], [-81, 45, 9.6], [-73, 45, 11.3], [-65.5, 45, 9.6], // back beside the lift: a drop, a hill (sharpened for airtime, 2026-12-18: the owner found the second half "a little too flat")
   [-58.5, 45, 9.7], [-52.2, 47.3, 10.5], [-49.6, 53.4, 10.6], [-51.9, 59.6, 10.4], [-58, 62, 9.4], // the near turn
   [-64.8, 61, 7.4], [-71.5, 59.3, 6.2], [-78.2, 57.6, 8.4], [-85, 55.9, 10.2], [-91.8, 54.2, 8.8], [-98.6, 52.5, 11.2], [-105.4, 51, 9.2], // out again, slanting across the middle: a hill right over the way back (two floaty crests in a row since 2026-12-18)
-  [-112.2, 50.2, 7.8], [-118.2, 52, 12.8], [-120.8, 57, 12.8], [-118.4, 62.2, 11.8], [-112.4, 64.2, 9.4], // the far turn, to the LEFT
-  [-105.4, 62.8, 5.4], [-98.6, 60.8, 2.7], [-91.8, 58.8, 2.2], [-85, 56.8, 2.2], [-78.2, 54.8, 2.8], [-71.6, 52.8, 5.2], // and back, slanting the other way, under the hill, then a pop of air on the way home (2026-12-18)
-  [-65, 49.4, 3.4],
+  [-112.2, 50.2, 11.4], [-118.2, 52, 12.8], [-120.8, 57, 12.8], [-118.4, 62.2, 11.8], [-112.4, 64.2, 9.4], // the far turn, to the LEFT (entered high: dipping into it threw 2 g sideways, the owner felt it coming)
+  [-105.4, 62.8, 5.4], [-98.6, 60.8, 2.7], [-91.8, 58.8, 2.2], [-85, 56.8, 2.2], [-78.2, 54.8, 2.8], [-71.6, 52.8, 4.6], // and back, slanting the other way, under the hill, then a pop of air on the way home (2026-12-18)
+  [-65, 49.4, 3.1],
   [-60.9, 43.6, 2.9], [-61.2, 36, 3], [-62.5, 29.4, 2.3], [-67.5, 24.2, 1.6], [-74.5, 23, 1.4] ]; // under it, through the lift, into the brakes
 export const STEP = 0.25, CAR = 2.75, CARS = 4;
 export function makeTrack() {
