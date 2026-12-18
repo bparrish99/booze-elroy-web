@@ -1,0 +1,77 @@
+// The way through the big waterfall (the owner, 2026-12-18): behind the falling water a long winding tunnel, then a vast underground lake. The rock is ONE solid,
+// a signed distance (air < 0, rock > 0) skinned by surface nets (the owner's standing rule since the cove: new rock is a carvable volume, never a sheet), so a new
+// passage, room or opening later is one more entry in CARVE (air added, blended) or FILL (rock added), and nothing else changes. No three.js here: the worker
+// (lake.worker.js) builds from it, and node can check it.
+// Coordinates: the beach's own (local, before OFF), turned into the fall's frame: a = metres into the rock from the cliff's face at the fall (FALL, beach.js;
+// the cove is a < 0), c = metres to the side (left as you row in), y = height (the sea and the lake at SEA). The cave is its own scene, but where it is matches
+// the beach, so the boat goes on exactly where it was when the scenes change.
+export const SEA = -1.0;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return mix(b, a, h) - k * h * (1 - h); }, smax = (a, b, k) => -smin(-a, -b, k);
+
+// ---- noise: hashed value noise, smooth, the same everywhere (no Math.random: every visit the same cave)
+const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function vn(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), fx = x - i, fy = y - j, fz = z - k, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const a = mix(hash(i, j, k), hash(i + 1, j, k), u), b = mix(hash(i, j + 1, k), hash(i + 1, j + 1, k), u), c = mix(hash(i, j, k + 1), hash(i + 1, j, k + 1), u), d = mix(hash(i, j + 1, k + 1), hash(i + 1, j + 1, k + 1), u);
+  return mix(mix(a, b, v), mix(c, d, v), w) * 2 - 1; }
+const fbm = (x, y, z, n) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < n; o++) { s += a * vn(x * f + o * 17.3, y * f - o * 9.1, z * f + o * 5.7); f *= 2.03; a *= 0.5; } return s; };
+const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+// ---- the tunnel: from just outside the face (behind the curtain) winding into the rock; its line swings side to side so you never see far down it
+export const TUN = { a0: -6, a1: 122 }; // (where it starts, and where it has run on into the cavern)
+export const tunC = (a) => 10 * Math.sin(a / 18) * sm(4, 26, a) + 5 * sm(70, 118, a); // (its middle, sideways)
+const tunSlope = (a) => (tunC(a + 0.5) - tunC(a - 0.5));
+export const tunW = (a) => 4.3 + 0.7 * vn(a * 0.07, 3.1, 0.4) + 1.2 * sm(95, 118, a); // (half its width at the water)
+export const tunTop = (a) => SEA + 3.7 + 1.3 * vn(a * 0.05, 7.7, 1.9) + 0.9 * Math.max(0, vn(a * 0.13, 2.2, 5.1)) + 8 * sm(100, 122, a); // (its roof over the water: low in places)
+function tunnel(a, c, y) { if (a < TUN.a0 - 6 || a > TUN.a1 + 8) return 1e3; const aa = clamp(a, TUN.a0, TUN.a1), l = (c - tunC(aa)) / Math.sqrt(1 + tunSlope(aa) ** 2), W = tunW(aa), yc = SEA + 0.2, H = tunTop(aa) - yc;
+  const e = Math.hypot(l / W, (y - yc) / (y > yc ? H : 4)) - 1; return Math.max(e * Math.min(W, H) * 0.9, TUN.a0 - a); } // (an ellipse round the water; the end inside the curtain cut square)
+
+// ---- the cavern: a vast hollow, longer than it is wide, its roof high over the lake; the tunnel comes into its near end
+export const CAV = { a: 205, c: 18, ra: 92, rc: 74, up: 40, dn: 14 };
+function ellipsoid(x, y, z, rx, ry, rz) { const k0 = Math.hypot(x / rx, y / ry, z / rz), k1 = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz)); return k0 * (k0 - 1) / k1; }
+function cavern(a, c, y) { const da = a - CAV.a, dc = c - CAV.c, dy = y - SEA; return ellipsoid(da, dy, dc, CAV.ra, dy > 0 ? CAV.up : CAV.dn, CAV.rc); }
+
+// ---- FILL: rock added later goes here (each { k, a, c, r, ... }, read by fill()); the shapes fill() knows: col, rock, tite / stite (stalactites)
+export const FILL = []; // (rock added: nothing for now. The owner, 2026-12-18: the cavern EMPTY, no columns, rocks or stalactites: "none of them big ass poles")
+const roofAt = (a, c) => { const u = (a - CAV.a) / CAV.ra, v = (c - CAV.c) / CAV.rc, q = 1 - u * u - v * v; return SEA + CAV.up * Math.sqrt(Math.max(q, 0)); };
+for (const f of FILL) if (f.k === "tite") f.top = roofAt(f.a, f.c) + 3;
+// a coarse grid of what's near, so each sample only looks at its neighbours
+const CELL = 12, GRID = new Map(); for (const f of FILL) { const reach = f.r + (f.k === "col" ? 4 : 2); for (let i = Math.floor((f.a - reach) / CELL); i <= Math.floor((f.a + reach) / CELL); i++) for (let j = Math.floor((f.c - reach) / CELL); j <= Math.floor((f.c + reach) / CELL); j++) { const key = i * 1000 + j; if (!GRID.has(key)) GRID.set(key, []); GRID.get(key).push(f); } }
+function fill(a, c, y) { const L = GRID.get(Math.floor(a / CELL) * 1000 + Math.floor(c / CELL)); if (!L) return 1e3; let d = 1e3;
+  for (const f of L) { const h = Math.hypot(a - f.a, c - f.c);
+    if (f.k === "col") { const wob = 0.8 * Math.sin(y * 0.15 + f.w) + 0.5 * Math.sin(y * 0.37 + f.w * 2), flare = 4 * Math.exp(-(((y - SEA) / 5) ** 2)) + 6 * sm(CAV.up * 0.55, CAV.up, y - SEA); d = smin(d, h - (f.r + wob + flare), 3); }
+    else if (f.k === "rock") d = smin(d, ellipsoid(a - f.a, y - SEA, c - f.c, f.r, f.h, f.r * (0.7 + 0.3 * Math.sin(f.w))), 1.5);
+    else { const t = f.k === "tite" ? clamp((f.top - y) / (f.L + 3), 0, 1) : clamp((f.top + 0.5 - y) / (f.L + 0.5), 0, 1); if (t <= 0 || t >= 1) { d = Math.min(d, Math.max(h - f.r, f.k === "tite" ? y - f.top - 1 : y - f.top - 1)); continue; } d = smin(d, (h - f.r * (1 - t) ** 1.3) * 0.8, 0.6); } }
+  return d; }
+
+// ---- CARVE: air added later goes here (each [fn(a, c, y) -> distance, blend]); empty for now, the way the cave can grow
+export const CARVE = [];
+
+// the whole shape: air < 0
+export function air(a, c, y) { let d = smin(tunnel(a, c, y), cavern(a, c, y), 7); for (const [f, k] of CARVE) d = smin(d, f(a, c, y), k);
+  if (d > 12) return d; // (far into the rock: nothing below can bring it back)
+  const big = a > 95 ? 6.5 * fbm(a / 38, y / 30, c / 38, 3) * sm(95, 125, a) : 0, mid = 1.6 * fbm(a / 9, y / 7, c / 9, 2) * (a > 95 ? 1 : 0.55), fine = 0.35 * fbm(a / 2.2, y / 1.6, c / 2.2, 2);
+  d += big + mid + fine; const r = fill(a, c, y); return r < 1e3 ? smax(d, -r, 0.8) : d; }
+
+// ---- the frame: from the beach's (local) x, z to a, c and back (fall: { x, z, nx, nz }, the face's outward normal, as beach.js FALL)
+export function frameOf(fall) { const Dx = -fall.nx, Dz = -fall.nz, Cx = -Dz, Cz = Dx; // (D into the rock; C its left as you row in)
+  return { toAC: (x, z) => [(x - fall.x) * Dx + (z - fall.z) * Dz, (x - fall.x) * Cx + (z - fall.z) * Cz], toXZ: (a, c) => [fall.x + Dx * a + Cx * c, fall.z + Dz * a + Cz * c], D: [Dx, Dz], C: [Cx, Cz] }; }
+
+// the boat's rule here: blocked within m of rock at the water and a little above it (its sides), or anywhere outside the cave's water
+export const blocked = (a, c, m = 1.0) => Math.min(air(a, c, SEA + 0.25), air(a, c, SEA + 1.1)) > -m;
+
+// ---- surface nets: in a box (in a, c, y) on a grid of h, a vertex in every cell the surface crosses (the mean of its crossings), a quad across every crossed
+// edge, facing the air; normals from the shape itself. keep(a, c, y): whether a quad belongs to this box (boxes overlap a little, each keeping its own side)
+export function nets(box, h, keep) { const [a0, c0, y0, a1, c1, y1] = box, NA = Math.ceil((a1 - a0) / h) + 1, NY = Math.ceil((y1 - y0) / h) + 1, NC = Math.ceil((c1 - c0) / h) + 1, id = (i, j, k) => (i * NY + j) * NC + k;
+  const V = new Float32Array(NA * NY * NC); for (let i = 0; i < NA; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NC; k++) V[id(i, j, k)] = air(a0 + i * h, c0 + k * h, y0 + j * h);
+  const cv = new Int32Array(NA * NY * NC).fill(-1), P = [], E3 = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], ED = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], v = new Float64Array(8);
+  for (let i = 0; i < NA - 1; i++) for (let j = 0; j < NY - 1; j++) for (let k = 0; k < NC - 1; k++) { let pos = 0; for (let e = 0; e < 8; e++) { v[e] = V[id(i + E3[e][0], j + E3[e][1], k + E3[e][2])]; if (v[e] > 0) pos++; } if (pos === 0 || pos === 8) continue;
+    let sx = 0, sy = 0, sz = 0, n = 0; for (const [p, q] of ED) { const va = v[p], vb = v[q]; if ((va > 0) === (vb > 0)) continue; const t = va / (va - vb), A = E3[p], B = E3[q]; sx += A[0] + (B[0] - A[0]) * t; sy += A[1] + (B[1] - A[1]) * t; sz += A[2] + (B[2] - A[2]) * t; n++; }
+    cv[id(i, j, k)] = P.length / 3; P.push(a0 + (i + sx / n) * h, y0 + (j + sy / n) * h, c0 + (k + sz / n) * h); }
+  const Q = [], quad = (p, q, r, s, flip) => { if (p < 0 || q < 0 || r < 0 || s < 0) return; const m = [p, q, r, s]; let ma = 0, mc = 0, my = 0; for (const x of m) { ma += P[x * 3]; my += P[x * 3 + 1]; mc += P[x * 3 + 2]; } if (keep && !keep(ma / 4, mc / 4, my / 4)) return; Q.push(...(flip ? [p, s, r, q] : [p, q, r, s])); };
+  for (let i = 1; i < NA - 1; i++) for (let j = 1; j < NY - 1; j++) for (let k = 1; k < NC - 1; k++) { const s0 = V[id(i, j, k)] > 0;
+    if (s0 !== (V[id(i + 1, j, k)] > 0)) quad(cv[id(i, j - 1, k - 1)], cv[id(i, j, k - 1)], cv[id(i, j, k)], cv[id(i, j - 1, k)], !s0);
+    if (s0 !== (V[id(i, j + 1, k)] > 0)) quad(cv[id(i - 1, j, k - 1)], cv[id(i, j, k - 1)], cv[id(i, j, k)], cv[id(i - 1, j, k)], s0);
+    if (s0 !== (V[id(i, j, k + 1)] > 0)) quad(cv[id(i - 1, j - 1, k)], cv[id(i, j - 1, k)], cv[id(i, j, k)], cv[id(i - 1, j, k)], !s0); }
+  const N = new Float32Array(P.length), e = h * 0.5; for (let x = 0; x < P.length; x += 3) { const a = P[x], y = P[x + 1], c = P[x + 2], gx = air(a + e, c, y) - air(a - e, c, y), gy = air(a, c, y + e) - air(a, c, y - e), gz = air(a, c + e, y) - air(a, c - e, y), l = Math.hypot(gx, gy, gz) || 1; N[x] = -gx / l; N[x + 1] = -gy / l; N[x + 2] = -gz / l; } // (pointing into the air)
+  return { P: new Float32Array(P), N, Q }; }

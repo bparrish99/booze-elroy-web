@@ -1,0 +1,39 @@
+// Behind the big fall, heard (the owner, 2026-12-18: "dripping sounds in the tunnel, deep hollow ambience in the open cavern"; calm, nothing sudden: the beach is
+// their sleep aid). Real recordings, all CC0 from freesound.org (previews): drips1 177958 (Sclolex: water dripping in a cave), drips2 659964 (Beussa: cave
+// water drops), hollow 609161 (nomadas: many drops of water in a big cave, the Ojo Guarena karst, Burgos), fardrips 162116 (editor_adp: water dripping, large
+// echo). Nothing loops: each bed is a collage of overlapping windows cut at random from its recordings, crossfaded (as gardensound.js). The fall's roar behind
+// you is the beach's own kind (noise), muffled by the rock as you go in. Everything, the oars included, rings in the place you're in: a tunnel's short echo,
+// the cavern's long one (made here: decaying noise; no recording of a reverb tail could be placed).
+import drips1U from "./lake/drips1.mp3";
+import drips2U from "./lake/drips2.mp3";
+import hollowU from "./lake/hollow.mp3";
+import fardripsU from "./lake/fardrips.mp3";
+
+export function makeLakeSound(ctx, boatOut) {
+  const sr = ctx.sampleRate, now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a), ease = (p, v, k = 0.3) => p.setTargetAtTime(v, now(), k);
+  const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); const bus = ctx.createGain(); bus.connect(out);
+  // the echoes: noise dying away, darker as it dies; the tunnel's short with an early slap off the near wall, the cavern's long, late and dark
+  const ir = (len, pre, tau, dark) => { const n = Math.round(sr * len), b = ctx.createBuffer(2, n, sr); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr; if (t < pre) continue; const k = Math.exp(-(t - pre) / tau), a = Math.min(0.9, dark * (1 + 4 * t / len)); lp = lp * a + (Math.random() * 2 - 1) * (1 - a); d[i] = lp * k * 3; } } return b; };
+  const verb = (buf, g) => { const c = ctx.createConvolver(); c.buffer = buf; const s = ctx.createGain(); s.gain.value = 0; s.connect(c); const o = ctx.createGain(); o.gain.value = g; c.connect(o); o.connect(out); return s; };
+  const tunS = verb(ir(1.8, 0.018, 0.38, 0.35), 0.9), lakeS = verb(ir(6, 0.07, 1.6, 0.6), 1.0);
+  bus.connect(tunS); bus.connect(lakeS); const boatIn = ctx.createGain(); boatIn.gain.value = 0; boatIn.connect(tunS); boatIn.connect(lakeS); if (boatOut) boatOut.connect(boatIn); // (the oars and the hull: their dry sound is the beach's, their echo here)
+  // the fall behind: a roar and its weight, through the rock (lower and lower as you go in), from the mouth's side
+  const fallP = ctx.createStereoPanner(); fallP.connect(bus); const fallG = ctx.createGain(); fallG.gain.value = 0; fallG.connect(fallP); const fallF = ctx.createBiquadFilter(); fallF.type = "lowpass"; fallF.Q.value = 0.5; fallF.frequency.value = 2000; fallF.connect(fallG);
+  { const noise = (brown) => { const b = ctx.createBuffer(1, sr * 5, sr), d = b.getChannelData(0); let v = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; v = brown ? (v + 0.02 * w) / 1.02 : w; d[i] = brown ? v * 3.5 : w * 0.5; } const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; return s; };
+    const w = noise(false), b = noise(true), wg = ctx.createGain(), bg = ctx.createGain(); wg.gain.value = 0.5; bg.gain.value = 0.9; w.connect(wg); b.connect(bg); wg.connect(fallF); bg.connect(fallF); w.start(); b.start(); }
+  // the beds: windows from real recordings, each at a slightly different speed, equal-power crossfades, from all round
+  const load = (u) => fetch(u).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { let q = 0, n = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let k = 0; k < d.length; k += 4) { q += d[k] * d[k]; n++; } } const m = 0.1 / (Math.sqrt(q / n) || 1); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let k = 0; k < d.length; k++) d[k] *= m; } return b; });
+  const fadeIn = new Float32Array(32).map((_, i) => Math.sin(i / 31 * Math.PI / 2) ** 2), fadeOut = fadeIn.slice().reverse();
+  const bed = (urls, len, fade, wide) => { const g = ctx.createGain(); g.gain.value = 0; g.connect(bus); const B = { g, bufs: [], next: 0, want: 0 }; for (const u of urls) load(u).then((b) => B.bufs.push(b)).catch(() => {});
+    B.tick = () => { if (!B.bufs.length || g.gain.value < 0.002 && B.want < 0.002) return; if (B.next < now()) B.next = now() + 0.05; let n = 0; while (B.next < now() + 1.5 && n++ < 3) { const buf = B.bufs[Math.floor(Math.random() * B.bufs.length)], L = rnd(len[0], len[1]), r = rnd(0.96, 1.04); if (buf.duration < L * r + 0.2) break;
+      const s = ctx.createBufferSource(), e = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = buf; s.playbackRate.value = r; e.gain.value = 0; p.pan.value = rnd(-wide, wide); s.connect(e); e.connect(p); p.connect(g); const t = B.next;
+      e.gain.setValueCurveAtTime(fadeIn, t, fade); e.gain.setValueCurveAtTime(fadeOut, t + L - fade, fade); s.start(t, rnd(0, buf.duration - L * r), L * r); s.stop(t + L + 0.05); B.next = t + L - fade; } }; return B; };
+  const drips = bed([drips1U, drips2U], [5, 9], 2, 0.85), hollow = bed([hollowU], [9, 15], 3, 0.6), far = bed([fardripsU], [6, 11], 2.5, 0.9);
+  let on = false;
+  return {
+    // s: { on, depth: 0 at the curtain .. 1 well in, open: 0 in the tunnel .. 1 out on the lake, mouth: [distance, pan] }
+    frame(dt, s) { if (s.on !== on) { on = s.on; ease(out.gain, on ? 1 : 0, on ? 0.4 : 0.2); ease(boatIn.gain, on ? 0.5 : 0, 0.3); } if (!on) return;
+      const [d, pan] = s.mouth, op = s.open, tun = 1 - op; ease(fallG.gain, 0.22 / (1 + (d / 7) ** 1.3), 0.3); ease(fallF.frequency, 140 + 2600 / (1 + (d / 6) ** 1.4), 0.3); ease(fallP.pan, pan * 0.8, 0.2);
+      drips.want = 0.5 * tun * Math.min(1, s.depth * 3); hollow.want = 0.55 * op; far.want = 0.16 * op + 0.05 * tun * s.depth; ease(drips.g.gain, drips.want, 1); ease(hollow.g.gain, hollow.want, 2); ease(far.g.gain, far.want, 2); drips.tick(); hollow.tick(); far.tick();
+      ease(tunS.gain, 0.35 * tun, 1); ease(lakeS.gain, 0.45 * op, 1.5); } };
+}
