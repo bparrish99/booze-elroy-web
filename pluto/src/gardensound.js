@@ -86,7 +86,7 @@ export function makeGardenSound(ctx) {
       if (h.steps !== steps) { const first = steps < 0; steps = h.steps; if (!first && h.surface) api.step(h.surface, h.run); }
     },
     step(surface, run) { const keys = surface === "stone" ? ["stone", "stone2"] : [surface], have = keys.filter((k) => B[k] && marks[k] && marks[k].length); if (!have.length) return; const k = have[Math.floor(Math.random() * have.length)], m = marks[k], [a, z] = m[Math.floor(Math.random() * m.length)];
-      const s = node("BufferSource", { buffer: B[k] }), g = node("Gain", { gain: 0 }), r = rnd(0.93, 1.07); s.playbackRate.value = r; chain(s, F("highpass", 90, 0.6), g, all); const t = now() + 0.01, len = (z - a) / r, v = ({ gravel: 0.32, grass: 0.3, stone: 0.26, stone2: 0.26 })[k] * (run ? 1.3 : 1) * rnd(0.8, 1.1);
+      const s = node("BufferSource", { buffer: B[k] }), g = node("Gain", { gain: 0 }), r = rnd(0.93, 1.07) * (run ? 0.9 : 1); s.playbackRate.value = r; /* (running: a little lower, heavier) */ chain(s, F("highpass", 90, 0.6), g, all); const t = now() + 0.01, len = (z - a) / r, v = ({ gravel: 0.32, grass: 0.3, stone: 0.26, stone2: 0.26 })[k] * (run ? 1.3 : 1) * rnd(0.8, 1.1);
       g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + len - 0.05); g.gain.linearRampToValueAtTime(0, t + len); s.start(t, a, z - a); s.stop(t + len + 0.05); },
     quiet() { if (mixNow) { mixNow = 0; to(all.gain, 0, 0.25); } },
     get loaded() { return Object.keys(B).length; }, marks, all,

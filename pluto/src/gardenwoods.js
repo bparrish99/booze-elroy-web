@@ -3,7 +3,7 @@
 // further along the lawn. Off the path the wood is thick (you can't leave it). Somewhere along it, in a glade to one side, is the illusion
 // (gardenwitness.js SPOT is a point of the path); nothing of it lines up from the house, the lawn or anywhere else on the path.
 import * as THREE from "three";
-import { SPOT, nearView, glade, shades } from "./gardenwitness.js";
+import { SPOT, nearView, glade, shades, GLADE } from "./gardenwitness.js";
 import { leafAtlas, crownCards, firCards, fernCards, leafMaterial, leafDepth } from "./gardenleaves.js";
 const PI = Math.PI;
 export const WOODS = { x: 56, z1: 120 }; // (as wide as the bottom lawn; the hills rise beyond both)
@@ -19,7 +19,11 @@ export const PTS = (() => { const out = [], P = CTRL; for (let i = 0; i < P.leng
 const CELL = 4, grid = new Map(); PTS.forEach((p, i) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (Math.floor(p.x / CELL) + a) + "," + (Math.floor(p.z / CELL) + b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); } });
 export function pathDist(x, z) { const L = grid.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL)); if (!L) return 99; let d = 99; for (const i of L) { const p = PTS[i], q = PTS[Math.min(PTS.length - 1, i + 1)], ex = q.x - p.x, ez = q.z - p.z, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - p.x) * ex + (z - p.z) * ez) / l2)); d = Math.min(d, Math.hypot(x - p.x - ex * t, z - p.z - ez * t)); } return d; }
 // on the path (its disc and nub included)?
-export const onPath = (x, z, m = 0) => pathDist(x, z) < HALF + m || Math.hypot(x - START.x, z - START.z) < START.r + m || Math.hypot(x - END.x, z - END.z) < END.r + m;
+// benches beside the walk (the owner: "in strategic places, but NOT in any strategic place that would give it away"): each on the side of the path nearer the glade, facing away from it across the path, so the figures are always behind whoever sits; far from the spot and its sight lines
+export const BENCHES = [[50, 72], [-22.5, 92], [24, 57]].map(([tx, tz]) => { let bi = 0, bd = 1e9; PTS.forEach((p, i) => { const d = Math.hypot(p.x - tx, p.z - tz); if (d < bd) { bd = d; bi = i; } }); const a = PTS[Math.max(0, bi - 2)], b = PTS[Math.min(PTS.length - 1, bi + 2)], P = PTS[bi]; let tx2 = b.x - a.x, tz2 = b.z - a.z; const l = Math.hypot(tx2, tz2); tx2 /= l; tz2 /= l; const nx = -tz2, nz = tx2, sd = Math.sign((GLADE.x - P[0]) * nx + (GLADE.z - P[1]) * nz) || 1, D = HALF + 0.95;
+  return { x: P.x + nx * sd * D, z: P.z + nz * sd * D, yaw: Math.atan2(-nz * sd, -nx * sd), tx: tx2, tz: tz2, len: 1.8 }; });
+export const benchNear = (x, z, m = 0) => BENCHES.some((b) => { const dx = x - b.x, dz = z - b.z, u = Math.abs(dx * b.tx + dz * b.tz), v = Math.abs(dx * Math.cos(b.yaw) + dz * Math.sin(b.yaw)); return u < b.len / 2 + 0.2 + m && v < 0.45 + m; });
+export const onPath = (x, z, m = 0) => benchNear(x, z, m) || pathDist(x, z) < HALF + m || Math.hypot(x - START.x, z - START.z) < START.r + m || Math.hypot(x - END.x, z - END.z) < END.r + m;
 // what's kept clear of trees and undergrowth: the path and the glade the illusion stands in
 export const clearOf = (x, z, m) => onPath(x, z, m) || nearView(x, z, m);
 // the trunks, the only thing in the wood you can't walk through (the owner: "you should be able to free-walk the woods"); filled by makeWoods
@@ -35,7 +39,7 @@ export function makeWoods(scene, ground, noisy, R, U) {
   // trees: tall trunks, crowns high up (you see between them, under the canopy), spaced like a real wood; a few placed to hide the glade from behind the spot
   const trees = [], room = (x, z, d) => trees.every((t) => Math.hypot(t[0] - x, t[1] - z) > d);
   for (let i = 0; i < 9000 && trees.length < 760; i++) { const x = R(-WOODS.x, WOODS.x), z = R(edge(x) + 0.5, WOODS.z1); const s = R(0, 1) < 0.12 ? R(1.4, 1.75) : R(0.6, 1.2), kr = R(0, 1), kind = kr < 0.2 ? 1 : kr < 0.32 ? 2 : 0; /* (0 broadleaf, 1 fir, 2 birch) */ const ax = (x - SPOT.x) * Math.cos(SPOT.yaw) + (z - SPOT.z) * Math.sin(SPOT.yaw); if (shades(x, z, (kind === 1 ? 15 : 12) * s) || (glade(x, z, 1.5 * s) && (R(0, 1) > 0.1 || nearView(x, z, 4.2 * s))) || onPath(x, z, 1.5 + 0.5 * s) || nearView(x, z, ax < 13 ? 0.9 + 0.3 * s : 4.2 * s) || !room( /* (close beside the sight lines where the crowns stand above the figures: a bare lane pointed at them) */x, z, R(2.6, 3.4) + 1.6 * s - 1.2)) continue; /* (big old trees among younger ones, spaced unevenly) */
-    if (kind === 1 && (nearView(x, z, 3.2 * s + 2) || glade(x, z, 3 * s + 2) || onPath(x, z, 2.6 * s + 0.4))) continue; /* (a fir's branches come down low: never over the path or near the figures' sight lines) */ trees.push([x, z, s, kind]); }
+    if (kind === 1 && (nearView(x, z, 3.2 * s + 2) || glade(x, z, 3 * s + 2) || onPath(x, z, 2.6 * s + 0.4))) continue; /* (a fir's branches come down low: never over the path or near the figures' sight lines) */ if (benchNear(x, z, kind === 1 ? 2.6 * s + 0.3 : 1)) continue; trees.push([x, z, s, kind]); }
   // the crowns: a dark solid core (you can't see through the middle) in a cluster of leaf cards (gardenleaves.js); firs their own tiered shape
   const crownG = (() => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.24 * (Math.sin(x * 4.1 + z * 2.3) * Math.cos(y * 3.7 - x * 1.9) * 0.5) + 0.1 * Math.sin(x * 9 + y * 7 + z * 5); p.setXYZ(i, x * k, y * k * (y < 0 ? 0.65 : 1), z * k); } g.computeVertexNormals(); return g; })();
   const trunkG = new THREE.CylinderGeometry(0.62, 1, 1, 9, 6).translate(0, 0.5, 0), limbG = new THREE.CylinderGeometry(0.45, 1, 1, 6).translate(0, 0.5, 0);
@@ -77,5 +81,12 @@ export function makeWoods(scene, ground, noisy, R, U) {
   bc.count = bm.count = nbc; fl.count = nfl; bm.customDepthMaterial = depth;
   const fe = new THREE.InstancedMesh(fernG, lowM, ferns.length); ferns.forEach(([x, z, s], i) => { fe.setMatrixAt(i, M.compose(P.set(x, ground(x, z) - 0.03, z), Q.setFromAxisAngle(S.set(0, 1, 0), R(0, 6)), S.set(s, s * R(0.8, 1.1), s))); const j = R(0.8, 1.15); fe.setColorAt(i, C.setRGB(0.03 * j, 0.12 * j, 0.012 * j)); });
   for (const o of [bm, fl, fe]) { o.castShadow = o !== fe; o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
+  // the benches: oak slats on cast-iron ends, a back; solid to walk into (the trunks' list), sat on with E (garden.js)
+  { const oak = noisy(new THREE.MeshStandardMaterial({ color: 0x8a6440, roughness: 0.8 }), 0.3, 14), iron = new THREE.MeshStandardMaterial({ color: 0x1d1f1c, roughness: 0.55, metalness: 0.6 });
+    for (const b of BENCHES) { b.y = ground(b.x, b.z); const o = new THREE.Group(), bx = (w, h, d, m, x, y, z, rx = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.rotation.x = rx; q.castShadow = q.receiveShadow = true; o.add(q); };
+      for (let i = 0; i < 4; i++) bx(b.len, 0.035, 0.095, oak, 0, 0.45, 0.16 - i * 0.115); /* (the seat) */ for (let i = 0; i < 3; i++) bx(b.len, 0.09, 0.03, oak, 0, 0.62 + i * 0.12, -0.25 - i * 0.028, -0.22); /* (the back, leaning) */
+      for (const ex of [-b.len / 2 + 0.12, b.len / 2 - 0.12]) { bx(0.05, 0.45, 0.05, iron, ex, 0.215, 0.17); bx(0.05, 0.86, 0.05, iron, ex, 0.43, -0.22, -0.2); bx(0.05, 0.04, 0.46, iron, ex, 0.42, -0.03); bx(0.05, 0.04, 0.4, iron, ex, 0.66, 0.02); bx(0.05, 0.22, 0.04, iron, ex, 0.54, 0.2); } /* (legs, the back's post, the seat rail, an arm on its front post) */
+      o.position.set(b.x, b.y, b.z); o.rotation.y = PI / 2 - b.yaw; scene.add(o);
+      for (let u = -b.len / 2 + 0.25; u <= b.len / 2 - 0.2; u += 0.4) { const x = b.x + b.tx * u, z = b.z + b.tz * u; for (let a2 = -1; a2 <= 1; a2++) for (let b2 = -1; b2 <= 1; b2++) { const k = (Math.floor(x / CELL) + a2) + "," + (Math.floor(z / CELL) + b2); if (!trunks.has(k)) trunks.set(k, []); trunks.get(k).push([x, z, 0.32]); } } } }
   return { trees, shrubs: sh };
 }
