@@ -5,7 +5,7 @@
 // The shape is lakeshape.js (one carvable solid); it is made in lake.worker.js the first time the boat comes near the fall.
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV, LSPOT, LPS, lookDir } from "./lakeshape.js";
+import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV, LSPOT, lookDir } from "./lakeshape.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const CURTAIN = -1.8; // (a: where the falling water hangs across the mouth, seen from inside)
 
