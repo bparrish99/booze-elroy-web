@@ -28,11 +28,24 @@ export function makeLakeSound(ctx, boatOut) {
       const s = ctx.createBufferSource(), e = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = buf; s.playbackRate.value = r; e.gain.value = 0; p.pan.value = rnd(-wide, wide); s.connect(e); e.connect(p); p.connect(g); const t = B.next;
       e.gain.setValueCurveAtTime(fadeIn, t, fade); e.gain.setValueCurveAtTime(fadeOut, t + L - fade, fade); s.start(t, rnd(0, buf.duration - L * r), L * r); s.stop(t + L + 0.05); B.next = t + L - fade; } }; return B; };
   const drips = bed([drips2U], [5, 9], 2, 0.85, 900), hollow = bed([hollowU], [9, 15], 3, 0.6), far = bed([fardripsU], [6, 11], 2.5, 0.9, 700); // (the drips' low plop cut away, and drips1, all plop, dropped: the owner, 2026-12-18, it "sounds like someone taking a dump" and "way too loud")
+  // THE DRONE (the owner, 2026-12-18: "majestic, deep, major-key drone as you enter the cavern for additional wonder"): made here, as the mushroom cavern's
+  // (cavernsound.js, "perfect"): six soft voices, a deep major chord (D), each breathing on its own long swell, gliding to the next chord every half minute
+  // or so (I, IV, bVII, V: all major, the bVII the majestic one), through the cavern's own long echo; it blooms as you come out of the tunnel, then settles
+  const st = (n) => 73.42 * 2 ** (n / 12), CH = [[0, 7, 12, 16, 19, 24], [-7, 5, 12, 17, 21, 24], [-2, 5, 10, 14, 17, 22], [-5, 7, 14, 19, 23, 26]];
+  const drone = ctx.createGain(); drone.gain.value = 0; const dLp = ctx.createBiquadFilter(); dLp.type = "lowpass"; dLp.frequency.value = 1100; dLp.Q.value = 0.3; drone.connect(dLp); dLp.connect(bus);
+  const voices = CH[0].map((n, i) => { const g = ctx.createGain(); g.gain.value = 0; const p = ctx.createStereoPanner(); p.pan.value = (i / 5) * 1.4 - 0.7; g.connect(p); p.connect(drone);
+    const oscs = [["triangle", 0, 0.35], ["sine", rnd(3, 6), 0.5], ["sine", -rnd(3, 6), 0.5]].map(([type, detune, lv]) => { const o = ctx.createOscillator(); o.type = type; o.detune.value = detune; o.frequency.value = st(n); const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); return o; });
+    return { g, oscs, per: rnd(9, 21), ph: rnd(0, 6.3), lvl: 1 / (1 + i * 0.3) }; });
+  let chord = 0, chordT = rnd(25, 40), bloom = 0, wasIn = false, breath = rnd(0, 9);
+  const droneTick = (dt, op) => { if (op < 0.1) wasIn = false; else if (op > 0.5 && !wasIn) { wasIn = true; bloom = 1; } breath += dt; bloom = Math.max(0, bloom - dt / 35);
+    ease(drone.gain, op * (0.045 + 0.075 * bloom * bloom), 2.5); if (op <= 0.01) return;
+    if ((chordT -= dt) < 0) { chordT = rnd(25, 45); chord = (chord + 1) % CH.length; voices.forEach((v, i) => { const f = st(CH[chord][i]), t = now() + i * rnd(0.4, 1.6); for (const o of v.oscs) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(o.frequency.value, t); o.frequency.exponentialRampToValueAtTime(f, t + rnd(5, 9)); } }); }
+    for (const v of voices) { const w = 0.5 + 0.5 * Math.sin(breath * 6.283 / v.per + v.ph); ease(v.g.gain, v.lvl * (0.3 + 0.7 * w * w), 1.2); } };
   let on = false;
   return {
     // s: { on, depth: 0 at the curtain .. 1 well in, open: 0 in the tunnel .. 1 out on the lake, mouth: [distance, pan] }
     frame(dt, s) { if (s.on !== on) { on = s.on; ease(out.gain, on ? 1 : 0, on ? 0.4 : 0.2); ease(boatIn.gain, on ? 0.5 : 0, 0.3); } if (!on) return;
       const [d, pan] = s.mouth, op = s.open, tun = 1 - op; ease(fallG.gain, 0.22 / (1 + (d / 7) ** 1.3), 0.3); ease(fallF.frequency, 140 + 2600 / (1 + (d / 6) ** 1.4), 0.3); ease(fallP.pan, pan * 0.8, 0.2);
       drips.want = 0.12 * tun * Math.min(1, s.depth * 3); hollow.want = 0.55 * op; far.want = 0.08 * op + 0.02 * tun * s.depth; ease(drips.g.gain, drips.want, 1); ease(hollow.g.gain, hollow.want, 2); ease(far.g.gain, far.want, 2); drips.tick(); hollow.tick(); far.tick();
-      ease(tunS.gain, 0.35 * tun, 1); ease(lakeS.gain, 0.45 * op, 1.5); } };
+      droneTick(dt, op); ease(tunS.gain, 0.35 * tun, 1); ease(lakeS.gain, 0.45 * op, 1.5); } };
 }
