@@ -57,5 +57,5 @@ export function makeLakeSound(ctx, boatOut) {
     frame(dt, s) { if (s.on !== on) { on = s.on; ease(out.gain, on ? 1 : 0, on ? 0.4 : 0.2); ease(boatIn.gain, on ? 0.5 : 0, 0.3); } if (!on) return;
       const [d, pan] = s.mouth, op = s.open, tun = 1 - op; ease(fallG.gain, 0.22 / (1 + (d / 7) ** 1.3), 0.3); ease(fallF.frequency, 140 + 2600 / (1 + (d / 6) ** 1.4), 0.3); ease(fallP.pan, pan * 0.8, 0.2);
       drips.want = 0.12 * tun * Math.min(1, s.depth * 3); hollow.want = 0.28 * op; far.want = 0.045 * op + 0.02 * tun * s.depth; /* (the cavern's air and far drips down, under the drone: the owner) */ ease(drips.g.gain, drips.want, 1); ease(hollow.g.gain, hollow.want, 2); ease(far.g.gain, far.want, 2); drips.tick(); hollow.tick(); far.tick();
-      droneTick(dt, op); ease(tunS.gain, 0.35 * tun, 1); ease(lakeS.gain, 0.45 * op, 1.5); } };
+      droneTick(dt, Math.max(op, s.near || 0)); /* (it comes up through the tunnel's last stretch, full as it opens: the owner, "as you approach the cavern") */ ease(tunS.gain, 0.35 * tun, 1); ease(lakeS.gain, 0.45 * op, 1.5); } };
 }
