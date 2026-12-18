@@ -11,7 +11,7 @@ const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); retu
 
 // ---- noise: hashed value noise, smooth, the same everywhere (no Math.random: every visit the same cave)
 const hash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-function vn(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), fx = x - i, fy = y - j, fz = z - k, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+export function vn(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), fx = x - i, fy = y - j, fz = z - k, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
   const a = mix(hash(i, j, k), hash(i + 1, j, k), u), b = mix(hash(i, j + 1, k), hash(i + 1, j + 1, k), u), c = mix(hash(i, j, k + 1), hash(i + 1, j, k + 1), u), d = mix(hash(i, j + 1, k + 1), hash(i + 1, j + 1, k + 1), u);
   return mix(mix(a, b, v), mix(c, d, v), w) * 2 - 1; }
 const fbm = (x, y, z, n) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < n; o++) { s += a * vn(x * f + o * 17.3, y * f - o * 9.1, z * f + o * 5.7); f *= 2.03; a *= 0.5; } return s; };

@@ -17,21 +17,26 @@ export function makeLake(renderer, { fall, OFF }) {
 
   // ---- the specks (Scanner Sombre's look): each a soft round dot of a few pixels, its color by how far it is from you (gold, yellow-green, green, teal, blue,
   // indigo), wandering a little from place to place; each twinkles on its own beat, now and then one flares; near the mouth they pale with the day behind the fall
+  // ---- the little lights (the owner, 2026-12-18: "little lights sparkling all over the walls, lighting your way", after a first try as Scanner Sombre's dense
+  // scan that changed color as you came near: "not so dense, larger"): each its own color (in patches: lake.worker.js), a bright bead in a soft halo, most
+  // breathing gently, one in five twinkling, one in fifteen shining with a four-point glint; near the mouth paled by the daylight behind the fall
   const dotM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    // (the owner, 2026-12-18: "fewer, slightly larger, and some should twinkle and shimmer / shine": most hold steady, breathing a little; one in five twinkles;
-    // one in fifteen shines, swelling and flickering fast with a soft four-point glint)
-    vertexShader: `uniform float uT, uPx, uDay; uniform vec3 uMouth; attribute vec3 aS; varying vec3 vC; varying float vA, vG;
-      vec3 pal(float d) { d = max(d, 0.); vec3 c = mix(vec3(1., .62, .14), vec3(.75, .92, .2), smoothstep(2., 9., d)); c = mix(c, vec3(.15, .85, .4), smoothstep(8., 20., d)); c = mix(c, vec3(.1, .75, .8), smoothstep(18., 40., d)); c = mix(c, vec3(.18, .4, 1.), smoothstep(38., 75., d)); return mix(c, vec3(.32, .2, .85), smoothstep(80., 150., d)); }
-      void main() { vec4 w = modelMatrix * vec4(position, 1.), mv = viewMatrix * w; float d = -mv.z, wob = 1. + .28 * sin(w.x * .045 + w.y * .07 + 1.3) * sin(w.z * .05 - w.y * .03 + aS.z * 1.5);
-        float kind = fract(aS.z * 7.31), tw = kind < .2 ? .5 + .5 * sin(uT * (.8 + 2.4 * aS.y) + aS.x * 6.2832) : .82 + .18 * sin(uT * (.25 + .4 * aS.y) + aS.x * 6.2832);
+    vertexShader: `uniform float uT, uPx, uDay; uniform vec3 uMouth; attribute vec3 aS, aCol; varying vec3 vC; varying float vA, vG, vH;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.), mv = viewMatrix * w; float d = -mv.z;
+        float kind = fract(aS.z * 7.31), tw = kind < .2 ? .45 + .55 * sin(uT * (.8 + 2.4 * aS.y) + aS.x * 6.2832) : .8 + .2 * sin(uT * (.25 + .4 * aS.y) + aS.x * 6.2832);
         float sh = kind > .935 ? pow(.5 + .5 * sin(uT * (.35 + .5 * aS.y) + aS.x * 40.), 6.) * (.7 + .3 * sin(uT * 23. + aS.x * 90.)) : 0.;
-        float s = uPx * .011 / max(d, .1), px = clamp(s, 2., 3.5); vG = sh; vA = (.3 + .7 * tw + 2.2 * sh) * clamp(s / 2., .6, 1.) * (.55 + .45 * smoothstep(1.5, 8., d)) / (1. + d / 260.);
-        vC = pal(d * wob); float m = uDay * exp(-distance(w.xyz, uMouth) / 9.); vC = mix(vC, vec3(.85, .95, 1.), clamp(m, 0., .8)) * (1. + 1.4 * m);
-        gl_PointSize = px * (1. + 3. * sh); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 vC; varying float vA, vG; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1.) discard;
-      float k = 1. + 3. * vG, core = max(1. - r * k * k, 0.), glint = vG * (exp(-abs(q.x) * 18.) + exp(-abs(q.y) * 18.)) * (1. - sqrt(r)); gl_FragColor = vec4(vC * vA * (core * core + glint * .6), 1.); }` });
-  // the rock: pure black, only there to hide what's behind it (pushed back a hair, so the specks on it are never lost in it)
-  const rockM = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+        float s = uPx * .045 / max(d, .1), px = clamp(s, 3., 14.); float mag = pow(fract(aS.y * 13.7 + aS.x), 3.); px *= .7 + .9 * mag; vH = clamp(s / 5., .35, 1.) * mag; vG = sh; vA = (.35 + .65 * tw + 2. * sh) * (.25 + 1.4 * mag) / (1. + d / 220.); /* (a star's magnitude: most faint, a few bright) */
+        vC = aCol; float m = uDay * exp(-distance(w.xyz, uMouth) / 9.); vC = mix(vC, vec3(.85, .95, 1.), clamp(m, 0., .7)) * (1. + m);
+        gl_PointSize = px * (1. + .8 * sh); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vC; varying float vA, vG, vH; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard;
+      float core = exp(-r * r * 60.) * 2.2, halo = exp(-r * 5.) * .55 * vH * (1. - r), glint = vG * (exp(-abs(q.x) * 22.) + exp(-abs(q.y) * 22.)) * (1. - r) * 1.2;
+      gl_FragColor = vec4(vC * vA * (core + halo + glint), 1.); }` });
+  // the rock: dark, lit only by the lights near it (their glow summed per corner in the worker, a little rough by a noise of its own), so its shape shows in pools of color
+  const rockM = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
+    vertexShader: "attribute vec3 aL; varying vec3 vL, vW; void main() { vL = aL; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `varying vec3 vL, vW; float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      void main() { float g = .55 + .3 * n(vW * 1.7) + .25 * n(vW * 6.1); vec3 c = vL * 0. * g; /* (no glow on the rock: black, the lights alone, a starry night) */ gl_FragColor = vec4(c / (1. + c), 1.); }` });
 
   // ---- the curtain: the fall seen from behind, across the tunnel's mouth: streaks of water racing down, lit by whatever daylight is out there
   const cw = (tunW(CURTAIN) + 2.5) * 2, ch = tunTop(CURTAIN) - SEA + 2.5, curtain = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch, 1, 1), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -58,8 +63,8 @@ export function makeLake(renderer, { fall, OFF }) {
 
   // ---- made in the worker, then handed over
   const ready = new Promise((ok, no) => { const w = new Worker(new URL("./lake.worker.js", import.meta.url), { type: "module" }); w.onerror = no;
-    w.onmessage = (e) => { const d = e.data; w.terminate(); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(d.pos, 3)); g.setIndex(new THREE.BufferAttribute(d.idx, 1)); const rock = new THREE.Mesh(g, rockM); rock.frustumCulled = false; root.add(rock);
-      const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(d.dot, 3)); pg.setAttribute("aS", new THREE.BufferAttribute(d.seed, 3)); const pts = new THREE.Points(pg, dotM); pts.frustumCulled = false; root.add(pts);
+    w.onmessage = (e) => { const d = e.data; w.terminate(); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(d.pos, 3)); g.setAttribute("aL", new THREE.BufferAttribute(d.vcol, 3)); g.setIndex(new THREE.BufferAttribute(d.idx, 1)); const rock = new THREE.Mesh(g, rockM); rock.frustumCulled = false; root.add(rock);
+      const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(d.dot, 3)); pg.setAttribute("aS", new THREE.BufferAttribute(d.seed, 3)); pg.setAttribute("aCol", new THREE.BufferAttribute(d.lcol, 3)); const pts = new THREE.Points(pg, dotM); pts.frustumCulled = false; root.add(pts);
       api.dots = d.dot.length / 3; ok(api); }; w.postMessage({ fall }); });
 
   let T = 0; const size = new THREE.Vector2();
