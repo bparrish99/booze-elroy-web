@@ -4,16 +4,16 @@
 //   track's path is thrown away, a bright cut edge round each), so they're exactly the train's way through, wherever the turn and the drop take it.
 //   The track's own bents stop where the track is inside the glass (inBowl): the glass carries it.
 // 2 THE MAZE TUNNEL: the low run home goes through a block built like the game's maze walls: black, outlined in double lines of the arcade's blue
-//   neon, inside and out; a row of dots down its middle that the train eats as Inky's nose reaches them, back once it's well past (roofUnder keeps
-//   the timber of the stretch crossing over it clear of its roof).
-// 3 ENERGIZERS: on the four crests that throw you out of your seat, a pair each side of the track on posts, blinking at the arcade's rate and
-//   flaring as the train goes light over them.
+//   neon, inside and out (roofUnder keeps the timber of the stretch crossing over it clear of its roof and of the open track at its mouths).
+//   THE DOTS: lamps on the handrail posts of the middle run, eaten, with a chomp, as the train reaches them.
+// 3 THE DOTS (the owner's twist on the energizers offered, 2026-12-18): energizers' globes on every handrail post of the middle run, eaten as the train
+//   reaches them. (Blinking energizers on the four airtime crests came first; the owner took them out the same day.)
 // Our own shapes; no character is modelled. K: the track (coastertrack.js); hz: the coaster's materials' haze and night light; night: its lamps.
 import * as THREE from "three";
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export const GLASS_S = 250, HR = 2.0, LIFT = 0.55; // (the hole's radius round a point LIFT above the rails, the middle of the train and its riders)
-export const TUN = [449, 472], CRESTS = [317, 385, 399, 480];
+export const TUN = [449, 472], DOTS = [358, 412];
 const SLOPE = 1.2, R = 7.5; // (the bowl's wall: 50 degrees, a martini's; its rim 15 m across)
 
 export function coasterTheme(K, { hz, BASE, night }) {
@@ -46,7 +46,7 @@ export function coasterTheme(K, { hz, BASE, night }) {
     ol.position.set(A.x, Y0, A.z); ol.quaternion.copy(pick.quaternion); g.add(ol); }
   // ---- 2 the maze tunnel: walls of the arcade's black outlined in its blue, both ends open
   const top = (s) => K.frame(s).p[1] + 2.65, horiz = (s) => { const r = K.frame(s).r; const l = Math.hypot(r[0], r[2]); return [r[0] / l, r[2] / l]; }, OUT = 2.15, IN = 1.95;
-  const roofUnder = (x, z, s) => { if (s > TUN[0] - 3 && s < TUN[1] + 3) return -99; let best = -99; for (let u = TUN[0]; u <= TUN[1]; u += 0.5) { const p = K.frame(u).p; if (Math.hypot(p[0] - x, p[2] - z) < OUT + 2.6) best = Math.max(best, top(u) + 0.3); } return best; };
+  const roofUnder = (x, z, s) => { if (s > TUN[0] - 15 && s < TUN[1] + 15) return -99; let best = -99; for (let u = TUN[0] - 12; u <= TUN[1] + 12; u += 0.5) { const p = K.frame(u).p; if (Math.hypot(p[0] - x, p[2] - z) < OUT + 2.6) best = Math.max(best, u < TUN[0] || u > TUN[1] ? p[1] + 2.95 : top(u) + 0.3); } return best; }; /* (and the open track 12 m past each mouth, the ordinary clearance: a brace of the crossing set just over the roof ran across the track before the mouth at the riders' heads, the owner's "board in the face", 2026-12-18) */
   const darkM = hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.012, 0.012, 0.03), roughness: 0.55, side: THREE.DoubleSide }));
   { const pos = [], ix = [], quad = (a, b, c, d) => { const k = pos.length / 3; pos.push(...a, ...b, ...c, ...d); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }, pt = (s, w, y) => { const p = K.frame(s).p, [rx, rz] = horiz(s); return [p[0] + rx * w, y, p[2] + rz * w]; };
     for (let s = TUN[0]; s < TUN[1] - 1e-6; s += 0.5) { const e = Math.min(s + 0.5, TUN[1]), t0 = top(s), t1 = top(e); for (const q of [-1, 1]) { quad(pt(s, q * OUT, BASE), pt(e, q * OUT, BASE), pt(e, q * OUT, t1), pt(s, q * OUT, t0)); quad(pt(s, q * IN, BASE), pt(e, q * IN, BASE), pt(e, q * IN, t1 - 0.2), pt(s, q * IN, t0 - 0.2)); }
@@ -68,19 +68,18 @@ export function coasterTheme(K, { hz, BASE, night }) {
 float inTun(vec3 w) { w -= vec3(${ox.toFixed(2)}, 0., ${oz.toFixed(2)}); if (w.x < ${(lo.x - 3).toFixed(2)} || w.x > ${(hi.x + 3).toFixed(2)} || w.z < ${(lo.z - 3).toFixed(2)} || w.z > ${(hi.z + 3).toFixed(2)} || w.y > ${(hi.y + 3).toFixed(2)}) return 0.;
   float best = 1e9, u = 0., run = 0., y = 0.; for (int i = 0; i < ${TP.length - 1}; i++) { vec3 a = uTun[i], b = uTun[i + 1]; vec2 ab = b.xz - a.xz; float l = length(ab), h = clamp(dot(w.xz - a.xz, ab) / (l * l), 0., 1.), d = distance(w.xz, a.xz + ab * h); if (d < best) { best = d; u = run + h * l; y = mix(a.y, b.y, h); } run += l; }
   return (1. - smoothstep(${(IN - 0.15).toFixed(2)}, ${(IN + 0.05).toFixed(2)}, best)) * (1. - smoothstep(y + 2.3, y + 2.5, w.y)) * smoothstep(0., 2., u) * smoothstep(0., 2., run - u); }`;
-  // the dots, every 1.1 m down the middle at the nose's height, eaten as it reaches them
-  const DS = []; for (let s = TUN[0] + 1.5; s < TUN[1] - 0.5; s += 1.1) DS.push(s);
-  const dots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 0.4, 0.33) }), DS.length), Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = V3(1, 1, 1), NONE = V3(0, 0, 0), eaten = DS.map(() => false);
-  const put = (i, on) => { const f = K.frame(DS[i]); Q.setFromUnitVectors(V3(1, 0, 0), V3(f.t[0], 0, f.t[2]).normalize()); Mx.compose(at(DS[i], 0, 0.62), Q, on ? ONE : NONE); dots.setMatrixAt(i, Mx); }; DS.forEach((_, i) => put(i, true)); g.add(dots);
-  // ---- 3 the energizers
-  const peach = new THREE.Color(0.98, 0.5, 0.42), postM = hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.9, 0.89, 0.86), roughness: 0.7 })), EN = CRESTS.map((s) => { const m = hz(new THREE.MeshStandardMaterial({ color: peach, emissive: peach, emissiveIntensity: 1, roughness: 0.4 }));
-    for (const q of [-1, 1]) { const a = at(s, q * 1.85, -0.3), b = at(s, q * 1.85, 1.5), post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, a.distanceTo(b), 10), postM); post.position.copy(a).add(b).multiplyScalar(0.5); post.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize()); g.add(post);
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 20), m); e.position.copy(at(s, q * 1.85, 1.92)); g.add(e); } return { s, m }; });
-  let t = 0;
-  let chomps = 0; /* (dots eaten so far: coastersound.js chomps on each new one) */
-  function frame(dt, S, k) { t += dt; const front = S.s + 1.25, blink = Math.floor(t / 0.27) % 2 === 0; /* (the arcade's: on and off every 16 frames) */
-    for (const e of EN) { const near = S.mode === "run" && front > e.s - 14 && front < e.s + 6; e.m.emissiveIntensity = near ? 0.5 + 0.1 * k : blink ? 0.32 + 0.1 * k : 0.03; /* (bright, they bloomed into white suns: the peach has to survive) */ }
-    for (let i = 0; i < DS.length; i++) { const gone = front >= DS[i] && front < DS[i] + 45; if (gone !== eaten[i]) { eaten[i] = gone; if (gone && S.mode === "run") chomps++; put(i, !gone); dots.instanceMatrix.needsUpdate = true; } }
+  // ---- the dots (the owner, 2026-12-18; floating down the tunnel's middle they were "not realistic"): the energizers' globes, one on every handrail post
+  // down the middle run (the X, out over its two hills), both sides, solid on, each pair going dark with a chomp (coastersound.js) just as Inky's nose
+  // reaches it, so from the ground the train is eating them; back once it's well past. The posts are beachcoaster.js's: every third crosstie, 1.52 m
+  // either side; each carried up to its globe by a pole of the energizers' own.
+  const NT = Math.round(K.L / 0.8), DS = []; for (let i = 0; i < NT; i += 3) { const s = i * K.L / NT; if (s > DOTS[0] && s < DOTS[1]) DS.push(s); }
+  const peach = new THREE.Color(0.98, 0.5, 0.42), GLOW = new THREE.Color(1, 0.42, 0.3), DIM = new THREE.Color(0.3, 0.13, 0.1), /* (their face dark, their light their color: lit by the sun as well they went white) */ postM = hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.9, 0.89, 0.86), roughness: 0.7 }));
+  const dotM = hz(new THREE.MeshStandardMaterial({ color: DIM, emissive: GLOW, emissiveIntensity: 2.6, roughness: 0.4 })), offM = hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.8, 0.77, 0.73), roughness: 0.3 })) /* (a milky globe, unlit) */, eaten = DS.map(() => false), dotG = new THREE.SphereGeometry(0.26, 24, 14);
+  const pole = (a, b) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, a.distanceTo(b), 10), postM); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize()); g.add(m); };
+  const lamps = DS.map((s) => [-1, 1].map((q) => { pole(at(s, q * 1.52, 0.95), at(s, q * 1.52, 1.62)); const m = new THREE.Mesh(dotG, dotM); m.position.copy(at(s, q * 1.52, 1.86)); g.add(m); return m; }));
+  let chomps = 0; /* (lamps eaten so far: coastersound.js chomps on each new one) */
+  function frame(dt, S, k) { const front = S.s + 1.25;
+    for (let i = 0; i < DS.length; i++) { const gone = front >= DS[i] - 0.6 && front < DS[i] + 45; if (gone !== eaten[i]) { eaten[i] = gone; if (gone && S.mode === "run") chomps++; for (const m of lamps[i]) m.material = gone ? offM : dotM; } }
     g.userData.drink.emissiveIntensity = 0.5 * k; }
   return { group: g, inBowl, roofUnder, frame, tunGLSL, uTun: { value: TP }, glass: { A, YA, YR, R }, dots: () => eaten.filter(Boolean).length, chomps: () => chomps };
 }
