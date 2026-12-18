@@ -13,12 +13,12 @@ export const PTS = [
   [-43.8, 38.8, 27.1], [-41.3, 44, 26.3], [-41.3, 52, 26.2], [-43.5, 61, 26.1], [-49, 67.4, 26], [-54.5, 69, 25.8], // a dip as it lets go, for speed (at the chain's own it was "deathly slow" round here: the owner), then the turn at the top, all but level
   [-59.5, 69, 24.8], [-64, 69, 18.4], [-68.5, 69, 11], [-74, 69, 4.6], [-80.5, 69, 2], [-88, 69, 2], [-96, 69, 4.6], [-104.5, 69, 9.8], [-113, 69, 13.8], // out: THE first drop, steep (the owner: "more pronounced"), up to the far turn
   [-121, 68.4, 15], [-128.5, 65.4, 14.8], [-133, 59.5, 14.4], [-133, 52.5, 13.8], [-128.5, 47.4, 12.6], [-121, 45, 10.4], // round, toward the beach
-  [-113, 45, 6.4], [-105, 45, 3.4], [-97, 45, 3.2], [-89, 45, 6.4], [-81, 45, 9.7], [-73, 45, 10.6], [-65.5, 45, 10], // back beside the lift: a drop, a hill
-  [-58.5, 45, 10], [-52.2, 47.3, 10.5], [-49.6, 53.4, 10.6], [-51.9, 59.6, 10.4], [-58, 62, 9.4], // the near turn
-  [-64.8, 61, 7.4], [-71.5, 59.3, 6.2], [-78.2, 57.6, 8.4], [-85, 55.9, 10.2], [-91.8, 54.2, 9.4], [-98.6, 52.5, 8.6], [-105.4, 51, 10], // out again, slanting across the middle: a hill right over the way back
-  [-112.2, 50.2, 11.9], [-118.2, 52, 12.8], [-120.8, 57, 12.8], [-118.4, 62.2, 11.8], [-112.4, 64.2, 9.4], // the far turn, to the LEFT
-  [-105.4, 62.8, 5.4], [-98.6, 60.8, 2.7], [-91.8, 58.8, 2.2], [-85, 56.8, 2.2], [-78.2, 54.8, 2.8], [-71.6, 52.8, 3.1], // and back, slanting the other way, under the hill
-  [-65, 49.4, 2.7],
+  [-113, 45, 6.4], [-105, 45, 3.4], [-97, 45, 3.2], [-89, 45, 5.8], [-81, 45, 9.6], [-73, 45, 11.3], [-65.5, 45, 9.6], // back beside the lift: a drop, a hill (sharpened for airtime, 2026-12-18: the owner found the second half "a little too flat")
+  [-58.5, 45, 9.7], [-52.2, 47.3, 10.5], [-49.6, 53.4, 10.6], [-51.9, 59.6, 10.4], [-58, 62, 9.4], // the near turn
+  [-64.8, 61, 7.4], [-71.5, 59.3, 6.2], [-78.2, 57.6, 8.4], [-85, 55.9, 10.2], [-91.8, 54.2, 8.8], [-98.6, 52.5, 11.2], [-105.4, 51, 9.2], // out again, slanting across the middle: a hill right over the way back (two floaty crests in a row since 2026-12-18)
+  [-112.2, 50.2, 7.8], [-118.2, 52, 12.8], [-120.8, 57, 12.8], [-118.4, 62.2, 11.8], [-112.4, 64.2, 9.4], // the far turn, to the LEFT
+  [-105.4, 62.8, 5.4], [-98.6, 60.8, 2.7], [-91.8, 58.8, 2.2], [-85, 56.8, 2.2], [-78.2, 54.8, 2.8], [-71.6, 52.8, 5.2], // and back, slanting the other way, under the hill, then a pop of air on the way home (2026-12-18)
+  [-65, 49.4, 3.4],
   [-60.9, 43.6, 2.9], [-61.2, 36, 3], [-62.5, 29.4, 2.3], [-67.5, 24.2, 1.6], [-74.5, 23, 1.4] ]; // under it, through the lift, into the brakes
 export const STEP = 0.25, CAR = 2.75, CARS = 4;
 export function makeTrack() {
