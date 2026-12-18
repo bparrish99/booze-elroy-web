@@ -4,8 +4,8 @@ import { nets, frameOf, SEA } from "./lakeshape.js";
 const SPLIT = 106;
 const rnd = (() => { let s = 90210; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
 self.onmessage = (e) => { const F = frameOf(e.data.fall), parts = [
-  { box: [-8, -18, -6, SPLIT + 3, 22, 7], h: 0.35, keep: (a) => a < SPLIT + 1, dots: 40 }, // (the tunnel: specks per square metre)
-  { box: [SPLIT - 3, -62, -15, 302, 98, 47], h: 0.9, keep: (a) => a >= SPLIT - 1, dots: 4 } ];
+  { box: [-8, -18, -6, SPLIT + 3, 22, 7], h: 0.35, keep: (a) => a < SPLIT + 1, dots: 18 }, // (the tunnel: specks per square metre)
+  { box: [SPLIT - 3, -62, -15, 302, 98, 47], h: 0.9, keep: (a) => a >= SPLIT - 1, dots: 2 } ];
   const pos = [], nrm = [], idx = [], dot = [], seed = []; let base = 0;
   for (const p of parts) { const m = nets(p.box, p.h, p.keep), n = m.P.length / 3;
     for (let i = 0; i < n; i++) { const [x, z] = F.toXZ(m.P[i * 3], m.P[i * 3 + 2]), nx = F.D[0] * m.N[i * 3] + F.C[0] * m.N[i * 3 + 2], nz = F.D[1] * m.N[i * 3] + F.C[1] * m.N[i * 3 + 2]; pos.push(x, m.P[i * 3 + 1], z); nrm.push(nx, m.N[i * 3 + 1], nz); }
