@@ -21,7 +21,7 @@ const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(
 export const TUN = { a0: -6, a1: 122 }; // (where it starts, and where it has run on into the cavern)
 export const tunC = (a) => 10 * Math.sin(a / 18) * sm(4, 26, a) + 5 * sm(70, 118, a); // (its middle, sideways)
 const tunSlope = (a) => (tunC(a + 0.5) - tunC(a - 0.5));
-export const tunW = (a) => 4.3 + 0.7 * vn(a * 0.07, 3.1, 0.4) + 1.2 * sm(95, 118, a); // (half its width at the water)
+export const tunW = (a) => 4.3 + 0.7 * vn(a * 0.07, 3.1, 0.4) + 1.2 * sm(95, 118, a) + 2.6 * sm(10, -3, a); // (wider at the mouth: a boat coming through the fall off its middle isn't caught) // (half its width at the water)
 export const tunTop = (a) => SEA + 3.7 + 1.3 * vn(a * 0.05, 7.7, 1.9) + 0.9 * Math.max(0, vn(a * 0.13, 2.2, 5.1)) + 8 * sm(100, 122, a); // (its roof over the water: low in places)
 function tunnel(a, c, y) { if (a < TUN.a0 - 6 || a > TUN.a1 + 8) return 1e3; const aa = clamp(a, TUN.a0, TUN.a1), l = (c - tunC(aa)) / Math.sqrt(1 + tunSlope(aa) ** 2), W = tunW(aa), yc = SEA + 0.2, H = tunTop(aa) - yc;
   const e = Math.hypot(l / W, (y - yc) / (y > yc ? H : 4)) - 1; return Math.max(e * Math.min(W, H) * 0.9, TUN.a0 - a); } // (an ellipse round the water; the end inside the curtain cut square)

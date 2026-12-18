@@ -103,7 +103,7 @@ function lakeFrame(dt, k) { B.steer(dt, k, me, playing); move(dt, { go: 0, side:
   surf()?.frame(dt, true, B, bt.x, bt.z, me.yaw); const m = lake.mouth(bt.x, bt.z, me.yaw); lsnd()?.frame(dt, { on: true, depth: B.under, open: lake.open(bt.x, bt.z), mouth: m });
   misty(1 - smooth(-1.3, 2.5, a)); if (a < -1.3 && !busy) outOfLake(); }
 function fallGate() { if (!B.boating) { misty(0); return; } const bt = B.boat.boat, [a, u] = fallAC(bt.x, bt.z); if (Math.abs(u) < 8 && a > -45 && a < 2) getLake().catch(console.error);
-  misty(Math.abs(u) < 3.5 ? smooth(-4.6, -1.0, a) : 0); if (lake && a > -1.0 && Math.abs(u) < 3 && !busy) intoLake(); }
+  misty(smooth(-4.6, -1.0, a) * (1 - smooth(4.5, 6.5, Math.abs(u)))); if (lake && a > -1.0 && Math.abs(u) < 4.5 && !busy) intoLake(); }
 function intoMuseum(i, walked) { if (busy) return; busy = true; door = B.museumDoors[i] ?? 0; getHall().then(() => swap(() => { pass.scene = hall.scene; look("maze"); camera.far = 14000; camera.updateProjectionMatrix(); if (!walked) keys.clear(); hall.start("door"); hall.on = true; hall.me.z += door * 5.2 / 6; if (walked) { const w = me.yaw - B.museumIn; hall.me.yaw = clamp(Math.atan2(Math.sin(w), Math.cos(w)), -1.2, 1.2); hall.me.pitch = me.pitch; } useCab("machine"); hint = "?"; })).catch((e) => { console.error(e); busy = false; }); }
 function outOfMuseum(walked) { if (busy) return; const a = clamp(Math.round((hall.me.z - 15.95) / 5.2) * 6, -6, 6); swap(() => { hall.on = false; pass.scene = B.scene; look("beach"); camera.far = 200000; camera.updateProjectionMatrix(); if (!walked) keys.clear(); B.toMuseumDoor(me, a, false); useCab("panel"); hint = "?"; }); }
 
