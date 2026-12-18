@@ -36,9 +36,19 @@ export function makeLakeSound(ctx, boatOut) {
   const voices = CH[0].map((n, i) => { const g = ctx.createGain(); g.gain.value = 0; const p = ctx.createStereoPanner(); p.pan.value = (i / 5) * 1.4 - 0.7; g.connect(p); p.connect(drone);
     const oscs = [["triangle", 0, 0.35], ["sine", rnd(3, 6), 0.5], ["sine", -rnd(3, 6), 0.5]].map(([type, detune, lv]) => { const o = ctx.createOscillator(); o.type = type; o.detune.value = detune; o.frequency.value = st(n); const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); return o; });
     return { g, oscs, per: rnd(9, 21), ph: rnd(0, 6.3), lvl: 1 / (1 + i * 0.3) }; });
-  let chord = 0, chordT = rnd(25, 40), bloom = 0, wasIn = false, breath = rnd(0, 9);
+  let chord = 0, chordT = rnd(25, 40), bloom = 0, wasIn = false, breath = rnd(0, 9), flightT = rnd(20, 40);
+  // now and then a flight of fancy (the owner, 2026-12-18: "very occasional higher-register flights of fancy in the same major motif"): a slow phrase of five
+  // to nine soft notes two and three octaves up, from D major, starting on a tone of the chord under it, rising and falling in steps and the odd leap, each
+  // note swelling in and ringing on into the cavern's echo, drifting across from one side to the other
+  const SC = [0, 2, 4, 7, 9, 11, 12, 14, 16, 19, 21, 23, 24, 26, 28]; /* (D major from D4, the fourth left out so nothing sours against the chords) */
+  const flight = () => { const n = 5 + Math.floor(rnd(0, 5)), base = 24, ct = CH[chord].map((x) => ((x % 12) + 12) % 12); let i = SC.findIndex((x) => ct.includes(x % 12) && x >= 4); if (i < 0) i = 2; i += Math.floor(rnd(0, 3)) * (Math.random() < 0.5 ? 1 : 0); let t = now() + 0.2, dir = 1; const p0 = rnd(-0.6, 0.6), p1 = -p0 * 0.8;
+    for (let k = 0; k < n; k++) { const len = rnd(0.9, 1.7) * (k === n - 1 ? 2.2 : 1), f = st(base + SC[i]), lv = 0.05 * (k === n - 1 ? 0.9 : 1) * (0.8 + 0.3 * Math.sin(k / n * Math.PI));
+      const g = ctx.createGain(), pn = ctx.createStereoPanner(); pn.pan.value = p0 + (p1 - p0) * k / Math.max(1, n - 1); g.gain.value = 0; g.connect(pn); pn.connect(bus);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + 0.35); g.gain.setTargetAtTime(lv * 0.55, t + 0.35, 0.6); g.gain.setTargetAtTime(0, t + len, 0.9);
+      for (const [type, mul, l] of [["sine", 1, 1], ["triangle", 1, 0.25], ["sine", 2, 0.12]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = f * mul; o.detune.value = rnd(-4, 4); og.gain.value = l; o.connect(og); og.connect(g); o.start(t); o.stop(t + len + 5); }
+      t += len * rnd(0.75, 1); if (i >= SC.length - 2) dir = -1; else if (i <= 2) dir = 1; else if (Math.random() < 0.3) dir = -dir; i = Math.max(0, Math.min(SC.length - 1, i + dir * (Math.random() < 0.2 ? 2 : 1))); } };
   const droneTick = (dt, op) => { if (op < 0.1) wasIn = false; else if (op > 0.5 && !wasIn) { wasIn = true; bloom = 1; } breath += dt; bloom = Math.max(0, bloom - dt / 35);
-    ease(drone.gain, op * (0.045 + 0.075 * bloom * bloom), 2.5); if (op <= 0.01) return;
+    ease(drone.gain, op * (0.15 + 0.12 * bloom * bloom), 2.5); /* (three times louder: "barely audible", the owner) */ if (op <= 0.01) return; if ((flightT -= dt) < 0) { flightT = rnd(45, 110); if (op > 0.6) flight(); }
     if ((chordT -= dt) < 0) { chordT = rnd(25, 45); chord = (chord + 1) % CH.length; voices.forEach((v, i) => { const f = st(CH[chord][i]), t = now() + i * rnd(0.4, 1.6); for (const o of v.oscs) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(o.frequency.value, t); o.frequency.exponentialRampToValueAtTime(f, t + rnd(5, 9)); } }); }
     for (const v of voices) { const w = 0.5 + 0.5 * Math.sin(breath * 6.283 / v.per + v.ph); ease(v.g.gain, v.lvl * (0.3 + 0.7 * w * w), 1.2); } };
   let on = false;
@@ -46,6 +56,6 @@ export function makeLakeSound(ctx, boatOut) {
     // s: { on, depth: 0 at the curtain .. 1 well in, open: 0 in the tunnel .. 1 out on the lake, mouth: [distance, pan] }
     frame(dt, s) { if (s.on !== on) { on = s.on; ease(out.gain, on ? 1 : 0, on ? 0.4 : 0.2); ease(boatIn.gain, on ? 0.5 : 0, 0.3); } if (!on) return;
       const [d, pan] = s.mouth, op = s.open, tun = 1 - op; ease(fallG.gain, 0.22 / (1 + (d / 7) ** 1.3), 0.3); ease(fallF.frequency, 140 + 2600 / (1 + (d / 6) ** 1.4), 0.3); ease(fallP.pan, pan * 0.8, 0.2);
-      drips.want = 0.12 * tun * Math.min(1, s.depth * 3); hollow.want = 0.55 * op; far.want = 0.08 * op + 0.02 * tun * s.depth; ease(drips.g.gain, drips.want, 1); ease(hollow.g.gain, hollow.want, 2); ease(far.g.gain, far.want, 2); drips.tick(); hollow.tick(); far.tick();
+      drips.want = 0.12 * tun * Math.min(1, s.depth * 3); hollow.want = 0.28 * op; far.want = 0.045 * op + 0.02 * tun * s.depth; /* (the cavern's air and far drips down, under the drone: the owner) */ ease(drips.g.gain, drips.want, 1); ease(hollow.g.gain, hollow.want, 2); ease(far.g.gain, far.want, 2); drips.tick(); hollow.tick(); far.tick();
       droneTick(dt, op); ease(tunS.gain, 0.35 * tun, 1); ease(lakeS.gain, 0.45 * op, 1.5); } };
 }
