@@ -27,7 +27,14 @@ function tunnel(a, c, y) { if (a < TUN.a0 - 6 || a > TUN.a1 + 8) return 1e3; con
   const e = Math.hypot(l / W, (y - yc) / (y > yc ? H : 4)) - 1; return Math.max(e * Math.min(W, H) * 0.9, TUN.a0 - a); } // (an ellipse round the water; the end inside the curtain cut square)
 
 // ---- the cavern: a vast hollow, longer than it is wide, its roof high over the lake; the tunnel comes into its near end
-export const CAV = { a: 205, c: 18, ra: 92, rc: 74, up: 40, dn: 14 };
+export const CAV = { a: 330, c: 18, ra: 222, rc: 170, up: 90, dn: 14 }; // (huge, so the picture in its lights hides in it: the owner, 2026-12-18, "not clear where it is when you go in"; it was 92 / 74 / 40, then 140 / 110 / 62)
+// THE PICTURE (the owner, 2026-12-18, the garden's trick on the lake): from one spot on the water, looking this way, lights floating at every depth line up into the
+// game's screen: the maze, Pac-Man and the four ghosts at READY. lake.worker.js places them, beachlake.js shows the game, shore.js locks the view there.
+// y: the boat's eye (the camera sits SEA + 1.42 in it); th: the way you look, off straight in toward c (left); pitch: up; half: half the screen's height (D0 a plane's distance)
+export const LSPOT = { a: 450, c: 40, y: SEA + 1.42, th: Math.PI - 0.3, /* (at the far end, looking back up toward the way in: coming in you face the picture from its wrong side, where it's all scattered) */ pitch: 25 * Math.PI / 180, half: 23 * Math.PI / 180, D0: 10 };
+export const LPS = 2 * LSPOT.D0 * Math.tan(LSPOT.half) / 288; // (meters a game pixel on that plane)
+export function lookDir(px, py) { const ch = Math.cos(LSPOT.th), sh = Math.sin(LSPOT.th), cp = Math.cos(LSPOT.pitch), sp = Math.sin(LSPOT.pitch), D = LSPOT.D0, x = (px - 112) * LPS, y = (144 - py) * LPS; /* (a: in, c: left; right is -c turned) */
+  const f = [cp * ch, cp * sh, sp], u = [-sp * ch, -sp * sh, cp], r = [sh, -ch, 0], v = [f[0] * D + r[0] * x + u[0] * y, f[1] * D + r[1] * x + u[1] * y, f[2] * D + r[2] * x + u[2] * y], l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; } // ([da, dc, dy])
 function ellipsoid(x, y, z, rx, ry, rz) { const k0 = Math.hypot(x / rx, y / ry, z / rz), k1 = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz)); return k0 * (k0 - 1) / k1; }
 function cavern(a, c, y) { const da = a - CAV.a, dc = c - CAV.c, dy = y - SEA; return ellipsoid(da, dy, dc, CAV.ra, dy > 0 ? CAV.up : CAV.dn, CAV.rc); }
 

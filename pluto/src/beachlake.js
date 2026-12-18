@@ -5,14 +5,14 @@
 // The shape is lakeshape.js (one carvable solid); it is made in lake.worker.js the first time the boat comes near the fall.
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV } from "./lakeshape.js";
+import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV, LSPOT, LPS, lookDir } from "./lakeshape.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const CURTAIN = -1.8; // (a: where the falling water hangs across the mouth, seen from inside)
 
 export function makeLake(renderer, { fall, OFF }) {
   const F = frameOf(fall), scene = new THREE.Scene(), root = new THREE.Group(); root.position.set(OFF.x, 0, OFF.z); scene.add(root); scene.background = new THREE.Color(0x000000);
   scene.add(new THREE.AmbientLight(0x6f94b8, 0.16)); const fill = new THREE.DirectionalLight(0x7fc8d8, 0.1); fill.position.set(0, 1, 0); scene.add(fill); // (just enough to make out the boat: the specks give no light)
-  const U = { uT: { value: 0 }, uPx: { value: 600 }, uDay: { value: 1 }, uMouth: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector3(0, 0, 0) }, uSteady: { value: 0 } };
+  const U = { uT: { value: 0 }, uPx: { value: 600 }, uDay: { value: 1 }, uMouth: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector3(0, 0, 0) }, uSteady: { value: 0 }, uFig: { value: 1 } };
   { const [x, z] = F.toXZ(CURTAIN, tunC(CURTAIN)); U.uMouth.value.set(x + OFF.x, SEA + 1.5, z + OFF.z); }
 
   // ---- the specks (Scanner Sombre's look): each a soft round dot of a few pixels, its color by how far it is from you (gold, yellow-green, green, teal, blue,
@@ -21,11 +21,11 @@ export function makeLake(renderer, { fall, OFF }) {
   // scan that changed color as you came near: "not so dense, larger"): each its own color (in patches: lake.worker.js), a bright bead in a soft halo, most
   // breathing gently, one in five twinkling, one in fifteen shining with a four-point glint; near the mouth paled by the daylight behind the fall
   const dotM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uT, uPx, uDay, uSteady; uniform vec3 uMouth; attribute vec3 aS, aCol; varying vec3 vC; varying float vA, vG, vH, vP;
-      void main() { vec3 bob = vec3(sin(uT * .23 + aS.x * 40.), sin(uT * .31 + aS.y * 40.) * .7, sin(uT * .19 + aS.z * 40.)) * .3; vec4 w = modelMatrix * vec4(position + bob, 1.), mv = viewMatrix * w; float d = -mv.z; /* (floating: drifting a little) */
+    vertexShader: `uniform float uT, uPx, uDay, uSteady, uFig; uniform vec3 uMouth; attribute vec3 aS, aCol; attribute float aW; varying vec3 vC; varying float vA, vG, vH, vP;
+      void main() { vec3 bob = vec3(sin(uT * .23 + aS.x * 40.), sin(uT * .31 + aS.y * 40.) * .7, sin(uT * .19 + aS.z * 40.)) * .3; float pic = step(aW, 0.); bob *= 1. - pic; /* (the picture's lights hold perfectly still) */ vec4 w = modelMatrix * vec4(position + bob, 1.), mv = viewMatrix * w; float d = -mv.z; /* (floating: drifting a little) */
         float kind = fract(aS.z * 7.31), tw = kind < .2 ? .78 + .22 * sin(uT * (.35 + .8 * aS.y) + aS.x * 6.2832) : .92 + .08 * sin(uT * (.15 + .25 * aS.y) + aS.x * 6.2832); /* (gentle: strong fast twinkles strobed in the reflection, the owner) */
         float sh = kind > .935 ? .6 * pow(.5 + .5 * sin(uT * (.18 + .25 * aS.y) + aS.x * 40.), 6.) : 0.; tw = mix(tw, .9, uSteady); sh *= 1. - uSteady; /* (in the water's reflection they hold still: twinkling there flickered, the owner) */
-        float s = uPx * .16 / max(d, .1), px = clamp(s, 7., 46.); /* (orbs, not stars) */ /* (larger: the owner) */ float mag = .55 + .45 * fract(aS.y * 13.7 + aS.x); px *= .75 + .4 * mag; vH = clamp(s / 5., .35, 1.) * mag; vG = sh; vA = (.35 + .65 * tw + 2. * sh) * (.25 + 1.4 * mag) / (1. + d / 220.); /* (a star's magnitude: most faint, a few bright) */
+        float s = uPx * .16 * abs(aW) / max(d, .1), px = clamp(s, mix(7., 2.5, step(aW, 0.)), 46.); /* (the picture's lights may be small: they're each a game pixel) */ /* (orbs, not stars) */ /* (larger: the owner) */ float mag = .55 + .45 * fract(aS.y * 13.7 + aS.x); px *= .75 + .4 * mag; vH = clamp(s / 5., .35, 1.) * mag * mix(1., .08, step(aW, 0.)); /* (the picture's lights without halos, or they run together) */ vG = sh; vA = (.35 + .65 * tw + 2. * sh) * (.25 + 1.4 * mag) / (1. + d / 220.) * mix(1., uFig, pic) * (1. - .6 * pic * step(.085, aS.z)); /* (no brighter than the rest: they'd give the place away; the five's dimmer still, every pixel a light) */ /* (the five's lights dimmer: every pixel a light, they glared white) */ /* (the picture's lights a touch brighter: far off, and they go as the game comes) */ /* (a star's magnitude: most faint, a few bright) */
         vC = aCol; float m = uDay * exp(-distance(w.xyz, uMouth) / 9.); vC = mix(vC, vec3(.85, .95, 1.), clamp(m, 0., .7)) * (1. + m);
         gl_PointSize = max(px * (1. + .8 * sh), 7. * uSteady); vP = gl_PointSize; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 vC; varying float vA, vG, vH, vP; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard;
@@ -64,11 +64,23 @@ export function makeLake(renderer, { fall, OFF }) {
   // ---- made in the worker, then handed over
   const ready = new Promise((ok, no) => { const w = new Worker(new URL("./lake.worker.js", import.meta.url), { type: "module" }); w.onerror = no;
     w.onmessage = (e) => { const d = e.data; w.terminate(); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(d.pos, 3)); g.setAttribute("aL", new THREE.BufferAttribute(d.vcol, 3)); g.setIndex(new THREE.BufferAttribute(d.idx, 1)); const rock = new THREE.Mesh(g, rockM); rock.frustumCulled = false; root.add(rock);
-      const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(d.dot, 3)); pg.setAttribute("aS", new THREE.BufferAttribute(d.seed, 3)); pg.setAttribute("aCol", new THREE.BufferAttribute(d.lcol, 3)); const pts = new THREE.Points(pg, dotM); pts.frustumCulled = false; root.add(pts);
-      api.dots = d.dot.length / 3; ok(api); }; w.postMessage({ fall }); });
+      const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(d.dot, 3)); pg.setAttribute("aS", new THREE.BufferAttribute(d.seed, 3)); pg.setAttribute("aCol", new THREE.BufferAttribute(d.lcol, 3)); pg.setAttribute("aW", new THREE.BufferAttribute(d.wsz, 1)); const pts = new THREE.Points(pg, dotM); pts.frustumCulled = false; root.add(pts);
+      api.dots = d.dot.length / 3; api.picLights = d.made; ok(api); }; w.postMessage({ fall }); });
 
+  // ---- THE PICTURE's spot and the game (the owner, 2026-12-18): where the eye must be (beach local), the way to look, and the game's own picture on the screen's plane,
+  // over everything, its black see-through, a dark feathered panel behind it (as the garden's: gardenwitness.js)
+  const SP = (() => { const [x, z] = F.toXZ(LSPOT.a, LSPOT.c), f = lookDir(112, 144), fx = F.D[0] * f[0] + F.C[0] * f[1], fz = F.D[1] * f[0] + F.C[1] * f[1], h = Math.hypot(fx, fz); return { x, z, y: LSPOT.y, yaw: Math.atan2(fz, fx), pitch: Math.atan2(f[2], h), f: new THREE.Vector3(fx, f[2], fz) }; })();
+  const ov = new THREE.Mesh(new THREE.PlaneGeometry(224 * LPS, 288 * LPS), new THREE.ShaderMaterial({ uniforms: { uArt: { value: null }, uFade: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform sampler2D uArt; uniform float uFade; varying vec2 vU; void main() { vec2 t = (floor(vU * vec2(224.0, 288.0)) + 0.5) / vec2(224.0, 288.0); vec3 c = texture2D(uArt, t).rgb; float a = max(c.r, max(c.g, c.b)); if (a < 0.01) discard; float al = smoothstep(0.0, 0.12, a); gl_FragColor = vec4(pow(c, vec3(2.2)) / max(al, 0.01) * 0.85, al * uFade); }" }));
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(224 * LPS * 1.06, 288 * LPS * 1.04), new THREE.ShaderMaterial({ uniforms: { uFade: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform float uFade; varying vec2 vU; void main() { vec2 e = min(vU, 1.0 - vU); float k = smoothstep(0.0, 0.04, min(e.x, e.y)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.88 * k * uFade); }" }));
+  for (const [m, o, r] of [[veil, 0.02, 998], [ov, 0, 999]]) { m.position.set(SP.x + OFF.x, SP.y, SP.z + OFF.z).addScaledVector(SP.f, LSPOT.D0 + o); m.lookAt(SP.x + OFF.x, SP.y, SP.z + OFF.z); m.renderOrder = r; m.frustumCulled = false; m.visible = false; scene.add(m); }
   let T = 0; const size = new THREE.Vector2();
-  const api = { scene, root, ready, F, dots: 0, on: false,
+  const api = { scene, root, ready, F, dots: 0, on: false, spot: SP,
+    setGame(tx) { ov.material.uniforms.uArt.value = tx; }, show(k) { ov.material.uniforms.uFade.value = k; veil.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; veil.visible = k > 0.001; }, figs(k) { U.uFig.value = k; },
+    glassAt(w, h) { const b = h * Math.tan(LSPOT.half) / Math.tan(31 * Math.PI / 180), a = b * 224 / 288; return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b }; }, /* (the game's place on the window, locked at the spot: the view is 62 degrees tall) */
     ac: (x, z) => F.toAC(x, z), // (beach local x, z -> a, c)
     // the boat's world in here (beachboat.js): the rock at the water, and the water dead flat
     world: { hit: (x, z) => { const [a, c] = F.toAC(x, z); return blocked(a, c, 0.9); }, surface: () => SEA, out: true },
