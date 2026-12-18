@@ -6,8 +6,8 @@
 import * as THREE from "three";
 import { SEA } from "./beachboat.js";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (a, b) => a + (b - a) * Math.random();
-const SPEED = 6.5, RISE = 2, DIVE = 3, BACK = [9, 12.5, 16, 19.5], LAGS = BACK.map((d) => d / SPEED), COLORS = [0xd8281e, 0xf0a0c4, 0x38c8d8, 0xf0983a]; /* (Blinky, Pinky, Inky, Clyde; how far back on their lines, m) */ const SIDE = [0.6, -0.9, 0.4, -0.6], TAIL = 4.3, SPRAY = 160;
-/* (about 6.5 m/s, a shark in a hurry: at 2.3 it "should be swimming WAY faster", the owner) */
+const SPEED = 6.5, RISE = 2, DIVE = 3, BACK = [11, 14.5, 18, 21.5], LAGS = BACK.map((d) => d / SPEED), COLORS = [0xd8281e, 0xf0a0c4, 0x38c8d8, 0xf0983a]; /* (Blinky, Pinky, Inky, Clyde; how far back on their lines, m) */ const SIDE = [0.6, -0.9, 0.4, -0.6], TAIL = 5.3, SPRAY = 160;
+/* (a 25-footer, the owner: the dorsal fin 1.45 m, its tail tip 5.3 m behind it; shark-fin gray, not black. About 6.5 m/s, a shark in a hurry: at 2.3 it "should be swimming WAY faster", the owner) */
 
 function finGeo(h, back) { // a dorsal fin, leading edge toward +x, swept back, its foot under the water; thinner toward the tip
   const s = new THREE.Shape(); s.moveTo(0.5 * h, -0.35 * h); s.lineTo(0.48 * h, 0); s.quadraticCurveTo(0.26 * h, 0.62 * h, -back * h, h); s.quadraticCurveTo(-0.24 * h, 0.42 * h, -0.62 * h, 0); s.lineTo(-0.66 * h, -0.35 * h); s.lineTo(0.5 * h, -0.35 * h);
@@ -31,8 +31,8 @@ export function planRun(eye, dir, any, ok) { /* (a path that keeps to good water
 
 export function makeShark(root, X) { // X: hz, waterH(x, z, t), shoreZ, blocks(x, z), time()
   const group = new THREE.Group(); group.visible = false; root.add(group);
-  const skin = X.hz(new THREE.MeshStandardMaterial({ color: 0x3b4249, roughness: 0.38, metalness: 0.05 }));
-  const fin = new THREE.Mesh(finGeo(1.2, 0.34), skin), tail = new THREE.Mesh(finGeo(0.75, 0.5), skin); group.add(fin, tail);
+  const skin = X.hz(new THREE.MeshStandardMaterial({ color: 0x66707a, roughness: 0.45, metalness: 0.03 }));
+  const fin = new THREE.Mesh(finGeo(1.45, 0.34), skin), tail = new THREE.Mesh(finGeo(1.0, 0.5), skin); group.add(fin, tail);
   // foam pictures: the wake (a churned trail down the middle, a vee opening from its point; the point at the canvas's top), a bow wave, a ring, a fleck of spray
   const wakeT = canvasTex(256, 512, (g, w, h) => { g.clearRect(0, 0, w, h); const dot = (x, y, r, a) => { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(x, y, r, 0, 2 * PI); g.fill(); };
     for (let i = 0; i < 2600; i++) { const v = Math.random() ** 0.7, wd = 0.05 + 0.13 * v ** 0.6; dot(w / 2 + (Math.random() - 0.5) * 2 * wd * w * Math.random() ** 0.5, v * h, 1 + 3.5 * Math.random() * (1 - v * 0.4), (1 - v) ** 1.3 * 0.55); } /* (the churned middle) */
@@ -46,7 +46,7 @@ export function makeShark(root, X) { // X: hz, waterH(x, z, t), shoreZ, blocks(x
   const wakeM = foamM(wakeT), WS = 40, WL = 24, wakeG = new THREE.BufferGeometry(); wakeG.setAttribute("position", new THREE.BufferAttribute(new Float32Array((WS + 1) * 6), 3)); { const uv = [], ix = []; for (let j = 0; j <= WS; j++) { uv.push(0, 1 - j / WS, 1, 1 - j / WS); if (j < WS) { const a = j * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } } wakeG.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); wakeG.setIndex(ix); } const wake = new THREE.Mesh(wakeG, wakeM); wake.renderOrder = 3; wake.frustumCulled = false; group.add(wake); /* (a ribbon laid along the path it swam, widening behind: it curves with him) */ const bowM = foamM(bowT), bow = flat(2.6, 3.2, bowM, -0.3);
   // its body's shadow under the water
   const bodyT = canvasTex(64, 128, (g, w, h) => { const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, "rgba(0,0,0,0.9)"); r.addColorStop(0.6, "rgba(0,0,0,0.5)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.setTransform(1, 0, 0, h / w, 0, 0); g.fillRect(0, 0, w, w); });
-  const bodyM = new THREE.MeshBasicMaterial({ map: bodyT, transparent: true, depthWrite: false, color: 0x0a1a22, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1 }), body = flat(1.8, 6.5, bodyM, 1.6);
+  const bodyM = new THREE.MeshBasicMaterial({ map: bodyT, transparent: true, depthWrite: false, color: 0x0a1a22, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1 }), body = flat(2.2, 8.4, bodyM, 2.4);
   // spray: flecks thrown up off the fin's front and the buoys, falling back
   const sprayP = new Float32Array(SPRAY * 3).fill(-999), sprayV = new Float32Array(SPRAY * 3), sprayG = new THREE.BufferGeometry(); sprayG.setAttribute("position", new THREE.BufferAttribute(sprayP, 3));
   const spray = new THREE.Points(sprayG, new THREE.PointsMaterial({ map: fleckT, color: 0xeef4f6, size: 0.16, transparent: true, depthWrite: false, opacity: 0.9 })); spray.frustumCulled = false; group.add(spray); let sprayI = 0, sprayAcc = 0;
