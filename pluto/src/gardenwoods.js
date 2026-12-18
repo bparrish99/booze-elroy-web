@@ -41,7 +41,7 @@ export function makeWoods(scene, ground, noisy, R, U) {
   const trunkG = new THREE.CylinderGeometry(0.62, 1, 1, 9, 6).translate(0, 0.5, 0), limbG = new THREE.CylinderGeometry(0.45, 1, 1, 6).translate(0, 0.5, 0);
   const barkM = noisy(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), 0.32, 4), coreM = noisy(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), 0.3, 2.6);
   const tex = leafAtlas(), leafM = leafMaterial(tex, U, 0.025), firM = leafMaterial(tex, U, 0.004, 0.4), lowM = leafMaterial(tex, U, 0.035), depth = leafDepth(tex), firDepth = leafDepth(tex, 0.4);
-  const cardG = crownCards(R, 64, 0, 0.9), birchG = crownCards(R, 44, 0, 0.75, 0.4), bushG = crownCards(R, 50, 0, 0.8, 0.28), bloomG = crownCards(R, 12, 3, 0.55, 0.65), firG = firCards(R), fernG = fernCards(R), firCoreG = new THREE.ConeGeometry(0.42, 0.92, 8).translate(0, 0.46, 0);
+  const cardG = crownCards(R, 96, 0, 0.9, 0.3, 0.12), birchG = crownCards(R, 60, 0, 0.75, 0.4, 0.15), bushG = crownCards(R, 110, 0, 0.8, 0.22, 0.05), bloomG = crownCards(R, 12, 3, 0.55, 0.65), firG = firCards(R), fernG = fernCards(R), firCoreG = new THREE.ConeGeometry(0.42, 0.92, 8).translate(0, 0.46, 0);
   const nf = trees.filter((t) => t[3] === 1).length, nb = trees.length - nf, nbi = trees.filter((t) => t[3] === 2).length;
   const birchM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }); birchM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n{ float band = fract(vGW.y * 3.1 + 0.5 * gn(vec3(0.0, floor(vGW.y * 3.1), 0.0) + vGW.xzx * 0.2)); float dash = smoothstep(0.84, 0.87, band) * (1.0 - smoothstep(0.91, 0.94, band)) * step(0.52, gn(vGW * vec3(17.0, 3.1, 17.0))); float knot = smoothstep(0.72, 0.8, gn(vGW * vec3(2.2, 0.35, 2.2))); diffuseColor.rgb *= 1.0 - 0.8 * max(dash, knot * 0.8); }"); }; noisy(birchM, 0.18, 5); birchM.customProgramCacheKey = () => "birchbark"; /* (birch bark: dark dashes across it, here and there a dark knot) */
   const tm = new THREE.InstancedMesh(trunkG, barkM, trees.length - nbi), lm = new THREE.InstancedMesh(limbG, barkM, nb * 5), btm = new THREE.InstancedMesh(trunkG, birchM, nbi), blm = new THREE.InstancedMesh(limbG, birchM, nbi * 5), cm = new THREE.InstancedMesh(crownG, coreM, nb * 7), km = new THREE.InstancedMesh(cardG, leafM, nb * 7), bk = new THREE.InstancedMesh(birchG, leafM, nb * 7), fm = new THREE.InstancedMesh(firG, firM, nf), fc = new THREE.InstancedMesh(firCoreG, coreM, nf);
@@ -58,7 +58,7 @@ export function makeWoods(scene, ground, noisy, R, U) {
       const ex = x + Math.cos(a) * Math.sin(up) * len, ez = z + Math.sin(a) * Math.sin(up) * len, ey = y + hy + Math.cos(up) * len, cr = (birch ? R(1.3, 1.8) : R(1.8, 2.6)) * s; crown(ex, ey + cr * 0.4, ez, cr, cr * 0.8, base.map((v) => v * R(0.85, 1.1)), birch); }
     for (let k = 0; k < 2; k++) { const cr = (birch ? R(1.5, 2.1) : R(2.3, 3.2)) * s, hy = H * (0.72 + 0.2 * k); crown(x + R(-0.8, 0.8), y + hy, z + R(-0.8, 0.8), cr, cr * (birch ? 1.05 : 0.85), base.map((v) => v * (1.05 + 0.15 * k)), birch); } });
   cm.count = nc; km.count = nk; bk.count = nbk; lm.count = nl; blm.count = nbl;
-  for (const o of [tm, lm, btm, blm, cm, km, bk, fm, fc]) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
+  for (const o of [tm, lm, btm, blm, km, bk, fm]) { /* (no solid cores: all leaves, the owner) */ o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
   km.customDepthMaterial = bk.customDepthMaterial = depth; fm.customDepthMaterial = firDepth;
   // THICKETS (the owner: "filled with lots of tall bushes and foliage ... so it too feels like a bit of a maze, and you can't just see across the whole forest"):
   // clumps of shrubs head-high and over, each a few leafy masses round a dark core, solid (you go round them); never on the path, never in front of the figures.
@@ -76,6 +76,6 @@ export function makeWoods(scene, ground, noisy, R, U) {
     if (R(0, 1) < 0.55) for (let k = 0, n = 1 + Math.floor(R(0, 3)); k < n; k++) { const a = R(0, 2 * PI), d = r * 0.8 + R(0.1, 0.6), fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d, fs = R(0.45, 0.85); if (onPath(fx, fz, fs * 0.6) || nearView(fx, fz, 0.6) || glade(fx, fz, 0.5)) continue; ferns.push([fx, fz, fs]); } }
   bc.count = bm.count = nbc; fl.count = nfl; bm.customDepthMaterial = depth;
   const fe = new THREE.InstancedMesh(fernG, lowM, ferns.length); ferns.forEach(([x, z, s], i) => { fe.setMatrixAt(i, M.compose(P.set(x, ground(x, z) - 0.03, z), Q.setFromAxisAngle(S.set(0, 1, 0), R(0, 6)), S.set(s, s * R(0.8, 1.1), s))); const j = R(0.8, 1.15); fe.setColorAt(i, C.setRGB(0.03 * j, 0.12 * j, 0.012 * j)); });
-  for (const o of [bc, bm, fl, fe]) { o.castShadow = o !== fe; o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
+  for (const o of [bm, fl, fe]) { o.castShadow = o !== fe; o.receiveShadow = true; o.frustumCulled = false; scene.add(o); }
   return { trees, shrubs: sh };
 }

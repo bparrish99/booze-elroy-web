@@ -44,18 +44,18 @@ const nrm = (v) => { const l = Math.hypot(...v) || 1; return v.map((a) => a / l)
 const shadeAt = (p, lo = 0.3) => { const r = Math.min(1, Math.hypot(...p)), up = nrm(p)[1] * 0.5 + 0.5; return lo + (1 - lo) * Math.min(1, 0.25 + 0.45 * up + 0.5 * r * r) ** 1.3; };
 
 // a round crown: n cards of the given cell round a unit ball (flatter underneath), each `size` across
-export function crownCards(R, n, cell = 0, size = 0.8, lo = 0.3) {
+export function crownCards(R, n, cell = 0, size = 0.8, lo = 0.3, fill = 0.4) { /* (fill: how far in the cards reach: 0 right to the middle) */
   const b = builder();
-  for (let i = 0; i < n; i++) { const d = nrm([R(-1, 1), R(-1, 1), R(-1, 1)]), rad = 0.4 + 0.58 * Math.sqrt(R(0, 1)), c = [d[0] * rad, d[1] * rad * (d[1] < 0 ? 0.7 : 1), d[2] * rad];
+  for (let i = 0; i < n; i++) { const d = nrm([R(-1, 1), R(-1, 1), R(-1, 1)]), rad = fill + (0.98 - fill) * Math.sqrt(R(0, 1)), c = [d[0] * rad, d[1] * rad * (d[1] < 0 ? 0.7 : 1), d[2] * rad];
     const f = nrm([d[0] + R(-0.6, 0.6), d[1] + R(-0.6, 0.6) + 0.2, d[2] + R(-0.6, 0.6)]), t0 = nrm(cross(f, Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), t1 = cross(f, t0), sz = size * R(0.8, 1.15), a = R(0, 2 * PI), ca = Math.cos(a) * sz / 2, sa = Math.sin(a) * sz / 2;
     const ax = t0.map((v, k) => v * ca + t1[k] * sa), ay = t0.map((v, k) => -v * sa + t1[k] * ca), cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => c.map((q, k) => q + ax[k] * u + ay[k] * v));
     const ns = cs.map((p) => nrm([p[0], p[1] * 1.3 + 0.25, p[2]])), jit = R(0.85, 1.12); b.q(cs, ns, [uvOf(cell, 0, 0), uvOf(cell, 1, 0), uvOf(cell, 1, 1), uvOf(cell, 0, 1)], cs.map((p) => shadeAt(p, lo) * jit)); }
   return b.done();
 }
 // a fir's crown: tiers of drooping branches, unit height (0 at the lowest branches, 1 the tip), unit radius at the bottom
-export function firCards(R, tiers = 14) {
+export function firCards(R, tiers = 18) {
   const b = builder();
-  for (let t = 0; t < tiers; t++) { const y0 = t / tiers * 0.94, rad = (1 - y0) * 0.95 + 0.06, m = Math.round(5 + 9 * (1 - y0)), off = R(0, 2 * PI);
+  for (let t = 0; t < tiers; t++) { const y0 = t / tiers * 0.94, rad = (1 - y0) * 0.95 + 0.06, m = Math.round(7 + 11 * (1 - y0)), off = R(0, 2 * PI);
     for (let k = 0; k < m; k++) { const a = off + k / m * 2 * PI + R(-0.2, 0.2), ca = Math.cos(a), sa = Math.sin(a), len = rad * R(0.85, 1.08), droop = R(0.08, 0.16) + 0.06 * (1 - y0), w = 0.3 + 0.32 * rad, y = y0 + R(-0.02, 0.02), px = [-sa, 0, ca];
       const base = [ca * 0.03, y + 0.04, sa * 0.03], tip = [ca * len, y - droop, sa * len], cs = [base.map((v, i) => v - px[i] * w * 0.35), tip.map((v, i) => v - px[i] * w * 0.5), tip.map((v, i) => v + px[i] * w * 0.5), base.map((v, i) => v + px[i] * w * 0.35)];
       const ns = cs.map((p) => nrm([p[0] * 1.4, 0.9, p[2] * 1.4])), sh = cs.map((p) => { const out = Math.min(1, Math.hypot(p[0], p[2]) / rad); return (0.3 + 0.7 * (0.35 + 0.65 * out) * (0.55 + 0.45 * y0)) * R(0.9, 1.1); });
