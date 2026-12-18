@@ -12,7 +12,7 @@ export const CURTAIN = -1.8; // (a: where the falling water hangs across the mou
 export function makeLake(renderer, { fall, OFF }) {
   const F = frameOf(fall), scene = new THREE.Scene(), root = new THREE.Group(); root.position.set(OFF.x, 0, OFF.z); scene.add(root); scene.background = new THREE.Color(0x000000);
   scene.add(new THREE.AmbientLight(0x6f94b8, 0.16)); const fill = new THREE.DirectionalLight(0x7fc8d8, 0.1); fill.position.set(0, 1, 0); scene.add(fill); // (just enough to make out the boat: the specks give no light)
-  const U = { uT: { value: 0 }, uPx: { value: 600 }, uDay: { value: 1 }, uMouth: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector3(0, 0, 0) }, uSteady: { value: 0 }, uFig: { value: 1 } };
+  const U = { uT: { value: 0 }, uPx: { value: 600 }, uDay: { value: 1 }, uMouth: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector3(0, 0, 0) }, uSteady: { value: 0 }, uFig: { value: 1 }, uGlow: { value: 0 }, uOver: { value: 0 } };
   { const [x, z] = F.toXZ(CURTAIN, tunC(CURTAIN)); U.uMouth.value.set(x + OFF.x, SEA + 1.5, z + OFF.z); }
 
   // ---- the specks (Scanner Sombre's look): each a soft round dot of a few pixels, its color by how far it is from you (gold, yellow-green, green, teal, blue,
@@ -21,16 +21,22 @@ export function makeLake(renderer, { fall, OFF }) {
   // scan that changed color as you came near: "not so dense, larger"): each its own color (in patches: lake.worker.js), a bright bead in a soft halo, most
   // breathing gently, one in five twinkling, one in fifteen shining with a four-point glint; near the mouth paled by the daylight behind the fall
   const dotM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uT, uPx, uDay, uSteady, uFig; uniform vec3 uMouth; attribute vec3 aS, aCol; attribute float aW; varying vec3 vC; varying float vA, vG, vH, vP;
+    vertexShader: `uniform float uT, uPx, uDay, uSteady, uFig, uGlow, uOver; uniform vec3 uMouth; attribute vec3 aS, aCol; attribute float aW; varying vec3 vC; varying float vA, vG, vH, vP;
       void main() { vec3 bob = vec3(sin(uT * .23 + aS.x * 40.), sin(uT * .31 + aS.y * 40.) * .7, sin(uT * .19 + aS.z * 40.)) * .3; float pic = step(aW, 0.); bob *= 1. - pic; /* (the picture's lights hold perfectly still) */ vec4 w = modelMatrix * vec4(position + bob, 1.), mv = viewMatrix * w; float d = -mv.z; /* (floating: drifting a little) */
         float kind = fract(aS.z * 7.31), tw = kind < .2 ? .78 + .22 * sin(uT * (.35 + .8 * aS.y) + aS.x * 6.2832) : .92 + .08 * sin(uT * (.15 + .25 * aS.y) + aS.x * 6.2832); /* (gentle: strong fast twinkles strobed in the reflection, the owner) */
-        float sh = kind > .935 ? .6 * pow(.5 + .5 * sin(uT * (.18 + .25 * aS.y) + aS.x * 40.), 6.) : 0.; tw = mix(tw, .9, uSteady); sh *= 1. - uSteady; /* (in the water's reflection they hold still: twinkling there flickered, the owner) */
+        float sh = kind > .935 ? .6 * pow(.5 + .5 * sin(uT * (.18 + .25 * aS.y) + aS.x * 40.), 6.) : 0.; tw = mix(tw, .9, uSteady); sh *= 1. - uSteady; tw = mix(tw, .95, pic * uGlow); sh *= 1. - pic * uGlow; /* (the picture's lights steady as they brighten) */ /* (in the water's reflection they hold still: twinkling there flickered, the owner) */
         float s = uPx * .16 * abs(aW) / max(d, .1), px = clamp(s, mix(7., 2.5, step(aW, 0.)), 46.); /* (the picture's lights may be small: they're each a game pixel) */ /* (orbs, not stars) */ /* (larger: the owner) */ float mag = .55 + .45 * fract(aS.y * 13.7 + aS.x); px *= .75 + .4 * mag; vH = clamp(s / 5., .35, 1.) * mag * mix(1., .08, step(aW, 0.)); /* (the picture's lights without halos, or they run together) */ vG = sh; vA = (.35 + .65 * tw + 2. * sh) * (.25 + 1.4 * mag) / (1. + d / 220.) * mix(1., uFig, pic) * (1. - .6 * pic * step(.085, aS.z)); /* (no brighter than the rest: they'd give the place away; the five's dimmer still, every pixel a light) */ /* (the five's lights dimmer: every pixel a light, they glared white) */ /* (the picture's lights a touch brighter: far off, and they go as the game comes) */ /* (a star's magnitude: most faint, a few bright) */
         vC = aCol; float m = uDay * exp(-distance(w.xyz, uMouth) / 9.); vC = mix(vC, vec3(.85, .95, 1.), clamp(m, 0., .7)) * (1. + m);
-        gl_PointSize = max(px * (1. + .8 * sh), 7. * uSteady); vP = gl_PointSize; gl_Position = projectionMatrix * mv; }`,
+        gl_PointSize = max(px * (1. + .8 * sh), 7. * uSteady); vP = gl_PointSize; gl_Position = projectionMatrix * mv;
+        vA *= 1. + 1.6 * pic * uGlow; /* (as the maze comes in they brighten to it smoothly, as the garden's flowers glow up: the owner) */
+        #ifdef OVER
+        vA *= pic * uOver; if (pic < .5) gl_Position = vec4(2., 2., 2., 1.); /* (only the picture's lights, again, over the dimming: they stay bright while the cavern goes dark) */
+        #endif
+        }`,
     fragmentShader: `varying vec3 vC; varying float vA, vG, vH, vP; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard;
       float rp = r * vP * .5, cr = max(1.05, vP * .075), core = exp(-rp * rp / (cr * cr)) * 2.2, /* (the core in screen pixels, never under ~2 across: a sub-pixel core blinked in and out as you moved, the owner) */ halo = exp(-r * 5.) * .55 * vH * (1. - r), glint = vG * (exp(-abs(q.x) * 22.) + exp(-abs(q.y) * 22.)) * (1. - r) * 1.2;
       gl_FragColor = vec4(vC * vA * (core + halo + glint), 1.); }` });
+  const overM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, defines: { OVER: 1 }, vertexShader: dotM.vertexShader, fragmentShader: dotM.fragmentShader });
   // the rock: dark, lit only by the lights near it (their glow summed per corner in the worker, a little rough by a noise of its own), so its shape shows in pools of color
   const rockM = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
     vertexShader: "attribute vec3 aL; varying vec3 vL, vW; void main() { vL = aL; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
@@ -64,23 +70,25 @@ export function makeLake(renderer, { fall, OFF }) {
   // ---- made in the worker, then handed over
   const ready = new Promise((ok, no) => { const w = new Worker(new URL("./lake.worker.js", import.meta.url), { type: "module" }); w.onerror = no;
     w.onmessage = (e) => { const d = e.data; w.terminate(); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(d.pos, 3)); g.setAttribute("aL", new THREE.BufferAttribute(d.vcol, 3)); g.setIndex(new THREE.BufferAttribute(d.idx, 1)); const rock = new THREE.Mesh(g, rockM); rock.frustumCulled = false; root.add(rock);
-      const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(d.dot, 3)); pg.setAttribute("aS", new THREE.BufferAttribute(d.seed, 3)); pg.setAttribute("aCol", new THREE.BufferAttribute(d.lcol, 3)); pg.setAttribute("aW", new THREE.BufferAttribute(d.wsz, 1)); const pts = new THREE.Points(pg, dotM); pts.frustumCulled = false; root.add(pts);
+      const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(d.dot, 3)); pg.setAttribute("aS", new THREE.BufferAttribute(d.seed, 3)); pg.setAttribute("aCol", new THREE.BufferAttribute(d.lcol, 3)); pg.setAttribute("aW", new THREE.BufferAttribute(d.wsz, 1)); const pts = new THREE.Points(pg, dotM); pts.frustumCulled = false; root.add(pts); const over = new THREE.Points(pg, overM); over.frustumCulled = false; over.renderOrder = 998.5; over.visible = false; root.add(over); api.over = over;
       api.dots = d.dot.length / 3; api.picLights = d.made; ok(api); }; w.postMessage({ fall }); });
 
   // ---- THE PICTURE's spot and the game (the owner, 2026-12-18): where the eye must be (beach local), the way to look, and the game's own picture on the screen's plane,
   // over everything, its black see-through, a dark feathered panel behind it (as the garden's: gardenwitness.js)
   const SP = (() => { const [x, z] = F.toXZ(LSPOT.a, LSPOT.c), f = lookDir(112, 144), fx = F.D[0] * f[0] + F.C[0] * f[1], fz = F.D[1] * f[0] + F.C[1] * f[1], h = Math.hypot(fx, fz); return { x, z, y: LSPOT.y, yaw: Math.atan2(fz, fx), pitch: Math.atan2(f[2], h), f: new THREE.Vector3(fx, f[2], fz) }; })();
-  const ov = new THREE.Mesh(new THREE.PlaneGeometry(224 * LPS, 288 * LPS), new THREE.ShaderMaterial({ uniforms: { uArt: { value: null }, uFade: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
-    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform sampler2D uArt; uniform float uFade; varying vec2 vU; void main() { vec2 t = (floor(vU * vec2(224.0, 288.0)) + 0.5) / vec2(224.0, 288.0); vec3 c = texture2D(uArt, t).rgb; float a = max(c.r, max(c.g, c.b)); if (a < 0.01) discard; float al = smoothstep(0.0, 0.12, a); gl_FragColor = vec4(pow(c, vec3(2.2)) / max(al, 0.01) * 0.85, al * uFade); }" }));
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(224 * LPS * 1.06, 288 * LPS * 1.04), new THREE.ShaderMaterial({ uniforms: { uFade: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
-    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform float uFade; varying vec2 vU; void main() { vec2 e = min(vU, 1.0 - vU); float k = smoothstep(0.0, 0.04, min(e.x, e.y)); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.88 * k * uFade); }" }));
-  for (const [m, o, r] of [[veil, 0.02, 998], [ov, 0, 999]]) { m.position.set(SP.x + OFF.x, SP.y, SP.z + OFF.z).addScaledVector(SP.f, LSPOT.D0 + o); m.lookAt(SP.x + OFF.x, SP.y, SP.z + OFF.z); m.renderOrder = r; m.frustumCulled = false; m.visible = false; scene.add(m); }
+  // pinned to the window, not the world: placed in the world, every hair the boat settled moved it a fraction of a pixel and the walls "shivered" (the owner); sampled
+  // sharp but even (each game pixel's edge blended over one screen pixel), so no wall comes out a pixel wider than its twin
+  const SV = "uniform vec4 uR; varying vec2 vU; void main() { vU = uv; gl_Position = vec4(uR.xy + uv * uR.zw, 0.0, 1.0); }";
+  const ov = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uArt: { value: null }, uFade: { value: 0 }, uHush: { value: 0 }, uR: { value: new THREE.Vector4() }, uS: { value: 2 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: SV,
+    fragmentShader: "uniform sampler2D uArt; uniform float uFade, uHush, uS; varying vec2 vU; void main() { vec2 g = vU * vec2(224.0, 288.0), f = floor(g), r = clamp((fract(g) - 0.5) * uS + 0.5, 0.0, 1.0); vec3 c = texture2D(uArt, (f + r) / vec2(224.0, 288.0)).rgb; float a = max(c.r, max(c.g, c.b)); if (a < 0.01) discard; vec2 px = vec2(g.x, 288.0 - g.y); if (uHush > 0.5 && px.x > 64.0 && px.x < 168.0 && px.y > 108.0 && px.y < 124.0 && c.r < 0.5 && c.g > 0.5 && c.b > 0.5) discard; /* (PLAYER ONE, as in the garden: READY only) */ float al = smoothstep(0.0, 0.12, a); gl_FragColor = vec4(pow(c, vec3(2.2)) / max(al, 0.01) * 0.85, al * uFade); }" }));
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uFade: { value: 0 }, uR: { value: new THREE.Vector4(-1, -1, 2, 2) }, uG: { value: new THREE.Vector4() } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: SV,
+    fragmentShader: "uniform float uFade; uniform vec4 uG; varying vec2 vU; void main() { vec2 q = (vU * 2.0 - 1.0 - uG.xy) / uG.zw, e = min(q, 1.0 - q); float k = smoothstep(-0.03, 0.02, min(e.x, e.y)); gl_FragColor = vec4(0.0, 0.0, 0.0, mix(0.5, 0.88, k) * uFade); }" })); /* (the whole cavern dimmed by half while you play, darker still behind the game: the owner) */
+  for (const [m, r] of [[veil, 998], [ov, 999]]) { m.renderOrder = r; m.frustumCulled = false; m.visible = false; scene.add(m); }
   let T = 0; const size = new THREE.Vector2();
   const api = { scene, root, ready, F, dots: 0, on: false, spot: SP,
-    setGame(tx) { ov.material.uniforms.uArt.value = tx; }, show(k) { ov.material.uniforms.uFade.value = k; veil.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; veil.visible = k > 0.001; }, figs(k) { U.uFig.value = k; },
-    glassAt(w, h) { const b = h * Math.tan(LSPOT.half) / Math.tan(31 * Math.PI / 180), a = b * 224 / 288; return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b }; }, /* (the game's place on the window, locked at the spot: the view is 62 degrees tall) */
+    setGame(tx) { ov.material.uniforms.uArt.value = tx; }, hush(on) { ov.material.uniforms.uHush.value = on ? 1 : 0; }, show(k) { ov.material.uniforms.uFade.value = k; veil.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; veil.visible = k > 0.001; }, figs(k) { U.uFig.value = k; }, glow(k) { U.uGlow.value = k; U.uOver.value = k; if (api.over) api.over.visible = k > 0.001; },
+    glassAt(w, h) { const b = h * Math.tan(LSPOT.half) / Math.tan(31 * Math.PI / 180), a = b * 224 / 288; return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b }; },
+    pin(w, h, dpr) { const r = api.glassAt(w, h), R = [r.x / w * 2 - 1, 1 - (r.y + r.h) / h * 2, r.w / w * 2, r.h / h * 2]; ov.material.uniforms.uR.value.set(...R); veil.material.uniforms.uG.value.set(...R); ov.material.uniforms.uS.value = r.h * dpr / 288; }, /* (the game's rect on the window, each frame) */ /* (the game's place on the window, locked at the spot: the view is 62 degrees tall) */
     ac: (x, z) => F.toAC(x, z), // (beach local x, z -> a, c)
     // the boat's world in here (beachboat.js): the rock at the water, and the water dead flat
     world: { hit: (x, z) => { const [a, c] = F.toAC(x, z); return blocked(a, c, 0.9); }, surface: () => SEA, out: true },

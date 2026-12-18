@@ -102,17 +102,17 @@ function outOfLake() { lake.on = false; pass.scene = B.scene; look("beach"); B.b
 // THE PICTURE (the owner, 2026-12-18): line the boat up on the spot in the cavern and its lights are the maze, Pac-Man and the four ghosts; there the view locks (the owner's
 // exception, as in the garden), the game's own picture comes up over them and a Classic game starts; over (or E / Esc), it all goes back and you row on
 const LW = { st: "free", t: 0, armed: true, maze: 0, figs: 1, began: false, from: null }; let lakeArt = null;
-function lakePlay() { playing = true; keys.clear(); hint = ""; cab.play(); if (locked()) document.exitPointerLock?.(); else if (!usePad) grab(); note(`${K("E", "View")} stop playing`, 4); }
+function lakePlay() { playing = true; keys.clear(); hint = ""; cab.play(); if (locked()) document.exitPointerLock?.(); else if (!usePad) grab(); } /* (no words on screen, as in the garden) */
 function lakePicture(dt) { const bt = B.boat.boat, S = lake.spot, cx = camera.position.x - OFF.x, cz = camera.position.z - OFF.z, d = Math.hypot(cx - S.x, cz - S.z), wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
   if (LW.st === "free") { if (!LW.armed && d > 2) LW.armed = true; const ang = Math.hypot(wrap(S.yaw - me.yaw) * Math.cos(S.pitch), S.pitch - me.pitch);
     if (LW.armed && !playing && d < 0.45 && ang < 0.5 && Math.abs(bt.v) < 0.9) { LW.st = "lock"; LW.t = 0; LW.armed = false; LW.from = { yaw: me.yaw, pitch: me.pitch, dy: wrap(S.yaw - me.yaw) }; useCab("lake"); } }
   else if (LW.st === "lock") { LW.t = Math.min(1, LW.t + dt / 1.6); const e = smooth(0, 1, LW.t), f = LW.from; bt.v = bt.w = 0; const q = LW.t >= 1 ? 1 : Math.min(1, dt * 3); bt.x += (S.x - cx) * q; bt.z += (S.z - cz) * q; me.yaw = f.yaw + f.dy * e; me.pitch = f.pitch + (S.pitch - f.pitch) * e; if (LW.t >= 1) { LW.st = "game"; LW.began = false; } }
   if (LW.st === "game" || LW.st === "lock") { bt.v = bt.w = 0; if (LW.st === "game") { me.yaw = S.yaw; me.pitch = S.pitch; bt.x += S.x - cx; bt.z += S.z - cz; }
-    const c = cabs.lake; if (c && c.ready) { const sc = c.screen(); if (sc && (!lakeArt || lakeArt.image !== sc)) { lakeArt = texOf(sc); lake.setGame(lakeArt); } if (lakeArt) lakeArt.needsUpdate = true; c.place(lake.glassAt(innerWidth, innerHeight), playing && c.dialog(), 0); }
+    const c = cabs.lake; if (c && c.ready) { const sc = c.screen(); if (sc && (!lakeArt || lakeArt.image !== sc)) { lakeArt = texOf(sc); lake.setGame(lakeArt); } if (lakeArt) lakeArt.needsUpdate = true; c.place(lake.glassAt(innerWidth, innerHeight), playing && c.dialog(), 0); lake.pin(innerWidth, innerHeight, renderer.getPixelRatio()); }
     if (LW.st === "game") { if (!LW.began && c && c.ready) { LW.began = true; lakePlay(); } else if (LW.began && !playing) LW.st = "unlock"; const gm = c && c.ready ? c.win().__core.g.mode : null;
-      if (LW.began && /^(playerUp|ready|normal)$/.test(gm || "")) { LW.maze = Math.min(1, LW.maze + dt / 3); if (gm !== "playerUp") LW.figs = Math.max(0, LW.figs - dt / 1.2); } } }
+      if (LW.began && /^(playerUp|ready|normal)$/.test(gm || "")) { LW.maze = Math.min(1, LW.maze + dt / 3); if (gm !== "playerUp") LW.figs = Math.max(0, LW.figs - dt / 1.2); } lake.hush(gm === "playerUp"); } }
   else if (LW.st === "unlock") { LW.maze = Math.max(0, LW.maze - dt / 1.2); LW.figs = Math.min(1, LW.figs + dt / 1.2); if (!LW.maze && LW.figs === 1) { LW.st = "free"; useCab("panel"); } }
-  lake.show(LW.maze); lake.figs(LW.figs); }
+  lake.show(LW.maze); lake.figs(LW.figs); lake.glow(Math.min(1, LW.maze / 0.8)); }
 function lakeFrame(dt, k) { B.steer(dt, LW.st === "free" ? k : { go: 0, side: 0 }, me, playing || LW.st !== "free"); move(dt, { go: 0, side: 0 }); if (lake.spot) lakePicture(dt); eyes(); B.day.frame(dt); const bt = B.boat.boat, [a] = fallAC(bt.x, bt.z); lake.frame(dt, camera, bt, B.day.night); B.under = lake.depth(bt.x, bt.z);
   surf()?.frame(dt, true, B, bt.x, bt.z, me.yaw); const m = lake.mouth(bt.x, bt.z, me.yaw); lsnd()?.frame(dt, { on: true, depth: B.under, open: lake.open(bt.x, bt.z), mouth: m });
   misty(1 - smooth(-1.3, 2.5, a)); if (a < -1.3 && !busy) outOfLake(); }

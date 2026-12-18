@@ -39,11 +39,11 @@ function ellipsoid(x, y, z, rx, ry, rz) { const k0 = Math.hypot(x / rx, y / ry, 
 function cavern(a, c, y) { const da = a - CAV.a, dc = c - CAV.c, dy = y - SEA; return ellipsoid(da, dy, dc, CAV.ra, dy > 0 ? CAV.up : CAV.dn, CAV.rc); }
 
 // ---- FILL: rock added later goes here (each { k, a, c, r, ... }, read by fill()); the shapes fill() knows: col, rock, tite / stite (stalactites)
-export const FILL = []; // (rock added: nothing for now. The owner, 2026-12-18: the cavern EMPTY, no columns, rocks or stalactites: "none of them big ass poles")
+export const FILL = [{ k: "col", a: 185.5, c: 9.5, r: 9, w: 1.3 }]; // (the cavern was EMPTY by the owner's word ("none of them big ass poles") until they asked for this one, 2026-12-18: one column 80 m in, on the line from the way in to THE PICTURE's spot, so coming in it hides where the picture's lights crowd; outside the picture's cone from the spot by 25 m, never in its way)
 const roofAt = (a, c) => { const u = (a - CAV.a) / CAV.ra, v = (c - CAV.c) / CAV.rc, q = 1 - u * u - v * v; return SEA + CAV.up * Math.sqrt(Math.max(q, 0)); };
 for (const f of FILL) if (f.k === "tite") f.top = roofAt(f.a, f.c) + 3;
 // a coarse grid of what's near, so each sample only looks at its neighbours
-const CELL = 12, GRID = new Map(); for (const f of FILL) { const reach = f.r + (f.k === "col" ? 4 : 2); for (let i = Math.floor((f.a - reach) / CELL); i <= Math.floor((f.a + reach) / CELL); i++) for (let j = Math.floor((f.c - reach) / CELL); j <= Math.floor((f.c + reach) / CELL); j++) { const key = i * 1000 + j; if (!GRID.has(key)) GRID.set(key, []); GRID.get(key).push(f); } }
+const CELL = 12, GRID = new Map(); for (const f of FILL) { const reach = f.r + (f.k === "col" ? 8 : 2); /* (a column flares 6 m at its top) */ for (let i = Math.floor((f.a - reach) / CELL); i <= Math.floor((f.a + reach) / CELL); i++) for (let j = Math.floor((f.c - reach) / CELL); j <= Math.floor((f.c + reach) / CELL); j++) { const key = i * 1000 + j; if (!GRID.has(key)) GRID.set(key, []); GRID.get(key).push(f); } }
 function fill(a, c, y) { const L = GRID.get(Math.floor(a / CELL) * 1000 + Math.floor(c / CELL)); if (!L) return 1e3; let d = 1e3;
   for (const f of L) { const h = Math.hypot(a - f.a, c - f.c);
     if (f.k === "col") { const wob = 0.8 * Math.sin(y * 0.15 + f.w) + 0.5 * Math.sin(y * 0.37 + f.w * 2), flare = 4 * Math.exp(-(((y - SEA) / 5) ** 2)) + 6 * sm(CAV.up * 0.55, CAV.up, y - SEA); d = smin(d, h - (f.r + wob + flare), 3); }
