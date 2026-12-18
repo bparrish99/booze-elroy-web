@@ -12,7 +12,7 @@ export const CURTAIN = -1.8; // (a: where the falling water hangs across the mou
 export function makeLake(renderer, { fall, OFF }) {
   const F = frameOf(fall), scene = new THREE.Scene(), root = new THREE.Group(); root.position.set(OFF.x, 0, OFF.z); scene.add(root); scene.background = new THREE.Color(0x000000);
   scene.add(new THREE.AmbientLight(0x6f94b8, 0.16)); const fill = new THREE.DirectionalLight(0x7fc8d8, 0.1); fill.position.set(0, 1, 0); scene.add(fill); // (just enough to make out the boat: the specks give no light)
-  const U = { uT: { value: 0 }, uPx: { value: 600 }, uDay: { value: 1 }, uMouth: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector3(0, 0, 0) } };
+  const U = { uT: { value: 0 }, uPx: { value: 600 }, uDay: { value: 1 }, uMouth: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector3(0, 0, 0) }, uSteady: { value: 0 } };
   { const [x, z] = F.toXZ(CURTAIN, tunC(CURTAIN)); U.uMouth.value.set(x + OFF.x, SEA + 1.5, z + OFF.z); }
 
   // ---- the specks (Scanner Sombre's look): each a soft round dot of a few pixels, its color by how far it is from you (gold, yellow-green, green, teal, blue,
@@ -21,22 +21,22 @@ export function makeLake(renderer, { fall, OFF }) {
   // scan that changed color as you came near: "not so dense, larger"): each its own color (in patches: lake.worker.js), a bright bead in a soft halo, most
   // breathing gently, one in five twinkling, one in fifteen shining with a four-point glint; near the mouth paled by the daylight behind the fall
   const dotM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uT, uPx, uDay; uniform vec3 uMouth; attribute vec3 aS, aCol; varying vec3 vC; varying float vA, vG, vH;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.), mv = viewMatrix * w; float d = -mv.z;
-        float kind = fract(aS.z * 7.31), tw = kind < .2 ? .45 + .55 * sin(uT * (.8 + 2.4 * aS.y) + aS.x * 6.2832) : .8 + .2 * sin(uT * (.25 + .4 * aS.y) + aS.x * 6.2832);
-        float sh = kind > .935 ? pow(.5 + .5 * sin(uT * (.35 + .5 * aS.y) + aS.x * 40.), 6.) * (.7 + .3 * sin(uT * 23. + aS.x * 90.)) : 0.;
-        float s = uPx * .045 / max(d, .1), px = clamp(s, 3., 14.); float mag = pow(fract(aS.y * 13.7 + aS.x), 3.); px *= .7 + .9 * mag; vH = clamp(s / 5., .35, 1.) * mag; vG = sh; vA = (.35 + .65 * tw + 2. * sh) * (.25 + 1.4 * mag) / (1. + d / 220.); /* (a star's magnitude: most faint, a few bright) */
+    vertexShader: `uniform float uT, uPx, uDay, uSteady; uniform vec3 uMouth; attribute vec3 aS, aCol; varying vec3 vC; varying float vA, vG, vH, vP;
+      void main() { vec3 bob = vec3(sin(uT * .23 + aS.x * 40.), sin(uT * .31 + aS.y * 40.) * .7, sin(uT * .19 + aS.z * 40.)) * .3; vec4 w = modelMatrix * vec4(position + bob, 1.), mv = viewMatrix * w; float d = -mv.z; /* (floating: drifting a little) */
+        float kind = fract(aS.z * 7.31), tw = kind < .2 ? .78 + .22 * sin(uT * (.35 + .8 * aS.y) + aS.x * 6.2832) : .92 + .08 * sin(uT * (.15 + .25 * aS.y) + aS.x * 6.2832); /* (gentle: strong fast twinkles strobed in the reflection, the owner) */
+        float sh = kind > .935 ? .6 * pow(.5 + .5 * sin(uT * (.18 + .25 * aS.y) + aS.x * 40.), 6.) : 0.; tw = mix(tw, .9, uSteady); sh *= 1. - uSteady; /* (in the water's reflection they hold still: twinkling there flickered, the owner) */
+        float s = uPx * .16 / max(d, .1), px = clamp(s, 7., 46.); /* (orbs, not stars) */ /* (larger: the owner) */ float mag = .55 + .45 * fract(aS.y * 13.7 + aS.x); px *= .75 + .4 * mag; vH = clamp(s / 5., .35, 1.) * mag; vG = sh; vA = (.35 + .65 * tw + 2. * sh) * (.25 + 1.4 * mag) / (1. + d / 220.); /* (a star's magnitude: most faint, a few bright) */
         vC = aCol; float m = uDay * exp(-distance(w.xyz, uMouth) / 9.); vC = mix(vC, vec3(.85, .95, 1.), clamp(m, 0., .7)) * (1. + m);
-        gl_PointSize = px * (1. + .8 * sh); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 vC; varying float vA, vG, vH; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard;
-      float core = exp(-r * r * 60.) * 2.2, halo = exp(-r * 5.) * .55 * vH * (1. - r), glint = vG * (exp(-abs(q.x) * 22.) + exp(-abs(q.y) * 22.)) * (1. - r) * 1.2;
+        gl_PointSize = max(px * (1. + .8 * sh), 7. * uSteady); vP = gl_PointSize; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vC; varying float vA, vG, vH, vP; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard;
+      float rp = r * vP * .5, cr = max(1.05, vP * .075), core = exp(-rp * rp / (cr * cr)) * 2.2, /* (the core in screen pixels, never under ~2 across: a sub-pixel core blinked in and out as you moved, the owner) */ halo = exp(-r * 5.) * .55 * vH * (1. - r), glint = vG * (exp(-abs(q.x) * 22.) + exp(-abs(q.y) * 22.)) * (1. - r) * 1.2;
       gl_FragColor = vec4(vC * vA * (core + halo + glint), 1.); }` });
   // the rock: dark, lit only by the lights near it (their glow summed per corner in the worker, a little rough by a noise of its own), so its shape shows in pools of color
   const rockM = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
     vertexShader: "attribute vec3 aL; varying vec3 vL, vW; void main() { vL = aL; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: `varying vec3 vL, vW; float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
       return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-      void main() { float g = .55 + .3 * n(vW * 1.7) + .25 * n(vW * 6.1); vec3 c = vL * 0. * g; /* (no glow on the rock: black, the lights alone, a starry night) */ gl_FragColor = vec4(c / (1. + c), 1.); }` });
+      void main() { float g = .55 + .3 * n(vW * 1.7) + .25 * n(vW * 6.1); float lv = dot(vL, vec3(.3, .5, .2)); vec3 c = mix(vec3(lv) * vec3(.75, .9, 1.), vL, .3) * .03 * g; /* (faint, and mostly one soft tone: each light's own color pooled on the rock read as rainbow) */ /* (the floating lights' faint glow on the rock: lake.worker.js) */ gl_FragColor = vec4(c / (1. + c), 1.); }` });
 
   // ---- the curtain: the fall seen from behind, across the tunnel's mouth: streaks of water racing down, lit by whatever daylight is out there
   const cw = (tunW(CURTAIN) + 2.5) * 2, ch = tunTop(CURTAIN) - SEA + 2.5, curtain = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch, 1, 1), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -56,10 +56,10 @@ export function makeLake(renderer, { fall, OFF }) {
       // (not a perfect mirror: the owner, 2026-12-18, the lights above and their reflection were "too similar". So each speck's image is drawn out into a
       // short wavering streak, as lights on water are, the surface breathes with slow ripples that bend it, and it's darker and sunk into a deep blue-green)
       void main() { vec2 p = vW.xz; float d = distance(p, uBoat.xy), ring = uBoat.z * exp(-d / 5.) * sin(d * 3.2 - uT * 3.5) * smoothstep(0., 2.5, d);
-        vec2 o = vec2(sin(p.x * .7 + uT * .4) + sin(p.y * 1.3 - uT * .55) * .6, sin(p.y * .6 + uT * .35) + sin(p.x * 1.1 + uT * .5) * .6) * .006 + vec2(sin(p.y * 4.1 + uT * 1.3), 0.) * .0025 + normalize(p - uBoat.xy + 1e-4) * ring * .04;
-        vec3 c = vec3(0.); float wsum = 0.; for (int k = -5; k <= 5; k++) { float t = float(k), w = exp(-t * t / 12.); vec2 q = vUv.xy + (o + vec2(sin(t * 1.7 + p.x * 2. + uT) * .0015, t * .0042)) * vUv.w; c += texture2DProj(tDiffuse, vec4(q, vUv.zw)).rgb * w; wsum += w; }
+        vec2 o = vec2(sin(p.x * .45 + p.y * .2 + uT * .22) + sin(p.y * .9 - uT * .3) * .5, sin(p.y * .5 - p.x * .15 + uT * .18) + sin(p.x * .8 + uT * .26) * .5) * .0035 + normalize(p - uBoat.xy + 1e-4) * ring * .04; /* (a plain mirror, bent by slow wide ripples: the streaks read as "wiggly lines", the owner) */
+        vec3 c = vec3(0.); float wsum = 0.; for (int k = -1; k <= 1; k++) { float t = float(k), w = k == 0 ? 1. : .5; c += texture2DProj(tDiffuse, vec4(vUv.xy + (o + vec2(0., t * .0012)) * vUv.w, vUv.zw)).rgb * w; wsum += w; }
         c /= wsum; float l = dot(c, vec3(.3, .5, .2)); c = mix(c, vec3(.1, .55, .7) * l * 1.6, .45) * .42; gl_FragColor = vec4(c, 1.); }` } });
-  water.rotation.x = -Math.PI / 2; { const [x, z] = F.toXZ(CAV.a - 60, CAV.c); water.position.set(x, SEA, z); } root.add(water);
+  water.rotation.x = -Math.PI / 2; { const [x, z] = F.toXZ(CAV.a - 60, CAV.c); water.position.set(x, SEA, z); } root.add(water); { const before = water.onBeforeRender; water.onBeforeRender = (...a) => { U.uSteady.value = 1; before.apply(water, a); U.uSteady.value = 0; }; } /* (the stars it mirrors hold still and a little soft) */
 
   // ---- made in the worker, then handed over
   const ready = new Promise((ok, no) => { const w = new Worker(new URL("./lake.worker.js", import.meta.url), { type: "module" }); w.onerror = no;
