@@ -4,13 +4,14 @@
 // step (leather shoes on wet pavement). Made here: the hiss of a steaming manhole, close to; the faint buzz of a lit shop sign, close to. In the tunnels the
 // city goes dull and a long echo comes up. All recordings CC0, from freesound.org (previews): air 427841 (leonelmail: city quiet night air tone), night 723696
 // (HECKFRICKER: city ambience, night, Vancouver), night2 454822 (Nimlos: city night, semibinaural), gully 249927 (launemax: gully with water drips), spout 832841
-// (from 1:50 on, after the vans: downspout draining after light rain, Stumholmen), steps 205817 (Yuval: footsteps on wet pavement, leather shoes).
+// (from 1:50 on, after the vans: downspout draining after light rain, Stumholmen), steps 205817 (Yuval: footsteps on wet pavement, leather shoes), rumble 368650 (Kinoton: a subway train passing, heard here through the street: lowpassed, every few minutes, far under you).
 import airU from "./city/air.mp3";
 import nightU from "./city/night.mp3";
 import night2U from "./city/night2.mp3";
 import gullyU from "./city/gully.mp3";
 import spoutU from "./city/spout.mp3";
 import stepsU from "./city/steps.mp3";
+import rumbleU from "./city/rumble.mp3";
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export function makeCitySound(ctx) {
   const node = (t, o = {}) => { const n = ctx["create" + t](); for (const k in o) if (n[k] instanceof AudioParam) n[k].value = o[k]; else n[k] = o[k]; return n; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n.at(-1); };
@@ -29,7 +30,7 @@ export function makeCitySound(ctx) {
     return o.map(([a, z]) => [Math.max(0, a), Math.min(b.duration, z)]).filter(([a, z]) => z - a > 0.08); };
   const marks = {};
   for (const [k, u] of [["air", airU], ["night", nightU], ["night2", night2U], ["gully", gullyU], ["spout", spoutU]]) load(k, u, level);
-  load("steps", stepsU, (b) => { peak(b, 0.6); marks.steps = hits(b, 3, 0.2, 0.015, 0.3).map(([a, z]) => [a, Math.min(z, a + 0.4)]); return b; });
+  load("rumble", rumbleU, (b) => peak(b, 0.5)); load("steps", stepsU, (b) => { peak(b, 0.6); marks.steps = hits(b, 3, 0.2, 0.015, 0.3).map(([a, z]) => [a, Math.min(z, a + 0.4)]); return b; });
   // ---- the beds
   const fadeIn = new Float32Array(32).map((_, i) => Math.sin((i / 31) * Math.PI / 2)), fadeOut = fadeIn.slice().reverse();
   const bed = (keys, o) => { const g = node("Gain", { gain: 0 }), b = { keys, g, next: 0, ...o }; chain(g, ...(o.chain || []), out); return b; };
@@ -43,7 +44,7 @@ export function makeCitySound(ctx) {
   const sr = ctx.sampleRate, noise = ctx.createBuffer(2, sr * 17, sr); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const hissG = node("Gain", { gain: 0 }), hs = node("BufferSource", { buffer: noise, loop: true }), hissP = node("StereoPanner", { pan: 0 }); chain(hs, F("bandpass", 2600, 0.5), F("highpass", 900, 0.5), hissG, hissP, out); hs.start(0, rnd(0, 15));
   const buzzG = node("Gain", { gain: 0 }), buzzP = node("StereoPanner", { pan: 0 }); chain(buzzG, F("lowpass", 1400, 0.5), buzzP, out); for (const [f, a] of [[120, 1], [240, 0.5], [360, 0.25], [480, 0.12]]) { const o = node("Oscillator", { type: "sine", frequency: f }), g = node("Gain", { gain: a }); chain(o, g, buzzG); o.start(); }
-  let steps = -1, mixNow = 0, T = 0;
+  let steps = -1, mixNow = 0, T = 0, rumT = rnd(40, 90);
   const pan = (h, x, z) => clamp(Math.sin(Math.atan2(z - h.z, x - h.x) - h.yaw), -1, 1) * 0.8;
   const api = {
     // h: city.js hear(): where you are, the tunnel's depth, the nearest steaming manhole and lit shop
@@ -53,6 +54,7 @@ export function makeCitySound(ctx) {
       to(BEDS.hum.g.gain, 0.5 * (1 - 0.4 * tun), 1.5); to(BEDS.water.g.gain, 0.16 * (1 - 0.6 * tun) * (0.8 + 0.2 * Math.sin(T * 0.07)), 1.5);
       const v = h.vent; to(hissG.gain, v ? 0.05 * (6 / (6 + v.d * v.d * 0.3)) * (0.75 + 0.25 * Math.sin(T * 0.6 + Math.sin(T * 0.23) * 2)) : 0, 0.4); if (v) to(hissP.pan, pan(h, v.x, v.z), 0.2);
       const s = h.shop; to(buzzG.gain, s ? 0.006 * Math.max(0, 1 - s.d / 7) : 0, 0.4); if (s) to(buzzP.pan, pan(h, s.x, s.z), 0.2);
+      rumT -= dt; if (rumT < 0) { rumT = rnd(150, 360); if (B.rumble) { const s = node("BufferSource", { buffer: B.rumble }), g = node("Gain", { gain: 0.3 * (1 - 0.5 * tun) }), p = node("StereoPanner", { pan: rnd(-0.4, 0.4) }); s.playbackRate.value = rnd(0.88, 1.0); chain(s, F("lowpass", 420, 0.5), F("lowpass", 700, 0.5), g, p, out); s.start(); } } /* (a train under the street now and then, felt more than heard) */
       if (h.steps !== steps) { const first = steps < 0; steps = h.steps; if (!first) api.step(h.run, h.tunnel); }
     },
     step(run, tun) { const m = marks.steps; if (!B.steps || !m || !m.length) return; const [a, z] = m[Math.floor(Math.random() * m.length)]; const s = node("BufferSource", { buffer: B.steps }), g = node("Gain", { gain: 0 }), r = rnd(0.93, 1.06) * (run ? 0.92 : 1); s.playbackRate.value = r;
