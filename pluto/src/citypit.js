@@ -25,8 +25,7 @@ export function makePit(pit, { CZ, W, YEL, paintBlack }) {
   const ZL = CZ - W / 2 + 0.07, ZR = CZ + W / 2 - 0.07; /* (the door cards' faces, left and right) */
   // ---- the dash: its side view run across the car, a lip under the windshield; the cowl over the cluster; vents
   prof([[0.42, -0.74], [0.5, -0.55], [0.6, -0.43], [0.7, -0.4], [0.98, -0.42], [1.06, -0.44], [1.06, -0.74]], ZR - ZL, ZL, M.dash); /* (low (the owner, 2026-12-19: 'the dashboard should be lower')) */
-  prof([[0.61, -0.275], [0.65, -0.25], [0.8, -0.245], [0.86, -0.38], [0.82, -0.38], [0.78, -0.28], [0.66, -0.28]], 0.44, -0.22, M.dash, 0.012); /* (the cowl: a visor over the gauges, hollow under) */
-  add(new THREE.BoxGeometry(0.02, 0.15, 0.44), M.trim, 0.79, -0.325, 0); /* (the cluster's back wall, in its shade) */
+  /* (no cowl over the gauges: the owner, 2026-12-19: 'you can't see any of them') */
   const vent = (x, y, z, w, tilt = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.z = tilt; pit.add(g); add(rbox(0.012, 0.055, w + 0.016, 0.005), M.chrome, 0, 0, 0, g); add(new THREE.BoxGeometry(0.014, 0.05, w), M.rubber, 0.003, 0, 0, g); for (let i = 0; i < 4; i++) { const s = add(new THREE.BoxGeometry(0.03, 0.004, w - 0.01), M.trim, -0.004, -0.018 + i * 0.012, 0, g); s.rotation.z = 0.35; } };
   vent(0.55, -0.46, ZL + 0.12, 0.09, 0.6); vent(0.55, -0.46, ZR - 0.12, 0.09, 0.6); 
   // ---- the cluster: one painted face (dials, lights, the gear) redrawn as you drive; chrome rings round the big dials
@@ -102,6 +101,19 @@ export function makePit(pit, { CZ, W, YEL, paintBlack }) {
   // ---- outside, from the seat: the wipers parked at the windshield's foot, a chrome Pac-Man on the nose
   for (const [z0, z1] of [[-0.32, 0.36], [0.44, 1.08]]) { const w = add(new THREE.BoxGeometry(0.012, 0.012, z1 - z0), paintBlack, 1.07, -0.425, (z0 + z1) / 2); w.rotation.y = 0.12; }
   { const o = add(new THREE.SphereGeometry(0.045, 24, 16, 0.6, 2 * PI - 1.2), M.chrome, 1.99, -0.575, CZ); o.rotation.y = PI / 2; o.material = M.chrome; }
+  // ---- glass (the owner: "the windows/windshield appear invisible. Need some sort of effect to indicate glass"): a faint smoky tint, a sheen toward the top, beads of rain; the windshield's wiped arcs clear
+  const glassTex = (wiped) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uWiped: { value: wiped ? 1 : 0 } },
+    vertexShader: "varying vec2 vM; varying vec3 vN, vV; void main(){ vM = uv; vec4 w = modelMatrix * vec4(position,1.); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `uniform float uWiped; varying vec2 vM; varying vec3 vN, vV;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){ /* vM in metres: drops 1-3 mm in 2 cm cells, drawn crisp at any distance */
+        float f = 1. - abs(dot(normalize(vN), normalize(vV))); float sheen = 0.01 + 0.1 * f * f * f; vec3 col = vec3(0.62, 0.7, 0.82);
+        /* (clean glass: just its sheen, stronger at a glancing angle (the owner, 2026-12-19: 'kill the droplets, I want clean glass')) */
+        gl_FragColor = vec4(col, sheen); }` });
+  const pane = (m, a, b, c, d) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3)); const D = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), w = D(a, b), ht = D(a, d); g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, w, 0, w, ht, 0, ht], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); /* (uv in metres) */ const o = new THREE.Mesh(g, m); o.renderOrder = 5; pit.add(o); return o; };
+  { const zl = CZ - (W / 2 - 0.1), zr = CZ + (W / 2 - 0.1); pane(glassTex(true), [0.99, -0.41, zl], [0.99, -0.41, zr], [0.13, 0.26, zr - 0.06], [0.13, 0.26, zl + 0.06]); /* (the windshield) */
+    const side = glassTex(false); for (const z of [ZL - 0.01, ZR + 0.01]) { pane(side, [0.95, -0.39, z], [-0.72, -0.39, z], [-0.72, 0.28, z], [0.15, 0.28, z]); pane(side, [-0.9, -0.39, z], [-1.5, -0.39, z], [-1.5, 0.12, z], [-0.9, 0.28, z]); } /* (doors and the little back windows) */
+    pane(glassTex(false), [-1.93, -0.06, zl], [-1.93, -0.06, zr], [-1.43, 0.31, zr], [-1.43, 0.31, zl]); } /* (the back window) */
   // ---- alive: the cluster, the radio's scroll, the wheel, the hand brake, the ghost swinging on its string
   let t = 0, tick = 0; const sw = { a: 0, av: 0, b: 0, bv: 0 };
   return { update(dt, S, ctl) { t += dt; odo += Math.hypot(S.vx, S.vz) * dt / 1609; if ((tick++ & 1) === 0) drawCluster(S, ctl); if (tick % 4 === 1) drawAux(S, ctl, t); if (tick % 6 === 0) drawRadio(t);
