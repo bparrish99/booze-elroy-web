@@ -196,11 +196,11 @@ export function makeExtras(root, X) { // X: what beach.js lends (U, hz, sandH, w
   let stuckAt = 0; const hits = (x, z, yaw) => hitN(x, z, yaw) > stuckAt; // (already touching, anything no worse goes: the way out; it pinned at the pier's end before)
   const eye = V3(0, 0, 0), EYE = V3(-0.34, 1.42, 0.42), STERN = V3(-2.9, 0, 0); let T = 0, driven = false, eyeY = 0;
   // rowed, not motored (the owner, 2026-12-10: the outboard "sounds like a malfunctioning weedwhacker"; slower, peaceful rowing). W / S push smoothly, not stroke by stroke
-  // (the owner, 2026-12-18: no Shift or Space modes, "just W and S more precise"): holding builds to a top speed (~2.8 m/s ahead, ~1 m/s astern), a tap is a small
+  // (the owner, 2026-12-18: no Shift or Space modes, "just W and S more precise"): holding builds to a top speed (~3 m/s ahead, "juuuust a tad" over the first 2.8, ~1 m/s astern), a tap is a small
   // sure nudge for lining up; S against the way on checks it hard; Space holds the oars in the water and stops it. The oars still swing and splash as you row, for the look and sound only
   function update(dt, k) { const t = T, go = k ? k.go || 0 : 0, hold = !!(k && k.stop), fast = 1; boat.th += (go - boat.th) * Math.min(1, dt * 2);
     let a = 0; if (hold) { a = -Math.sign(boat.v) * Math.min(2.4, Math.abs(boat.v) * 3); boat.w *= 1 - Math.min(1, dt * 3); } /* (Space: stop, turning too) */
-    else if (go !== 0) { const want = go > 0 ? 3.4 * go : 1.2 * go, against = go * boat.v < -0.05; a = clamp((want - boat.v) * 0.9, against ? -2.2 : -1.1, against ? 2.2 : 1.4); }
+    else if (go !== 0) { const want = go > 0 ? 3.75 * go : 1.2 * go, against = go * boat.v < -0.05; a = clamp((want - boat.v) * 0.9, against ? -2.2 : -1.1, against ? 2.2 : 1.4); }
     if (!hold && (go !== 0 || boat.ph > 0)) { if (go !== 0 && boat.ph > 0 && Math.sign(go) !== boat.dir) boat.ph = 0; if (boat.ph === 0) { boat.dir = go >= 0 ? 1 : -1; boat.ev.push(["catch", fast]); } const was = boat.ph; boat.ph += dt / 1.7; /* (the oars' swing: a stroke a 1.7 s, finishing once let go) */
       if (was < 0.4 && boat.ph >= 0.4) boat.ev.push(["release", fast]); if (boat.ph >= 1) boat.ph = go !== 0 ? boat.ph - 1 : 0; if (boat.ph > 0 && boat.ph < was) { boat.dir = go >= 0 ? 1 : -1; boat.ev.push(["catch", fast]); } }
     a -= (go === 0 ? 0.37 : 0.12) * boat.v + 0.03 * boat.v * Math.abs(boat.v); /* (let go, it settles: a tap glides ~0.4 m, not over a meter) */ boat.v += a * dt; if (!k && Math.abs(boat.v) < 0.02) boat.v = 0;
