@@ -6,6 +6,7 @@
 // (HECKFRICKER: city ambience, night, Vancouver), night2 454822 (Nimlos: city night, semibinaural), gully 249927 (launemax: gully with water drips), steps 205817 (Yuval: footsteps on wet pavement, leather shoes), rumble 368650 (Kinoton: a subway train passing, heard here through the street: lowpassed, every few minutes, far under you).
 // heli 455879 (LA distant news helicopter: 3 minutes of it, mono; swelling and fading with the real distance of the helicopter's lights, its highs dulled far off, panned to where it is),
 // fountain 863058 (water from a fountain splashing into the basin) and fountain2 457615 (Berlin, Maerchenbrunnen, close): Ghost Pen Park's fountain, heard as you near it.
+import { makeJazz } from "./citybarsound.js";
 import airU from "./city/air.mp3";
 import nightU from "./city/night.mp3";
 import night2U from "./city/night2.mp3";
@@ -49,17 +50,17 @@ export function makeCitySound(ctx) {
   const sr = ctx.sampleRate, noise = ctx.createBuffer(2, sr * 17, sr); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const hissG = node("Gain", { gain: 0 }), hs = node("BufferSource", { buffer: noise, loop: true }), hissP = node("StereoPanner", { pan: 0 }); chain(hs, F("bandpass", 2600, 0.5), F("highpass", 900, 0.5), hissG, hissP, out); hs.start(0, rnd(0, 15));
   const buzzG = node("Gain", { gain: 0 }), buzzP = node("StereoPanner", { pan: 0 }); chain(buzzG, F("lowpass", 1400, 0.5), buzzP, out); for (const [f, a] of [[120, 1], [240, 0.5], [360, 0.25], [480, 0.12]]) { const o = node("Oscillator", { type: "sine", frequency: f }), g = node("Gain", { gain: a }); chain(o, g, buzzG); o.start(); }
-  let steps = -1, mixNow = 0, T = 0, rumT = rnd(40, 90);
+  let steps = -1, mixNow = 0, T = 0, rumT = rnd(40, 90); const band = makeJazz(ctx); /* (THE OTHER THREE at THE NINTH KEY) */
   const pan = (h, x, z) => clamp(Math.sin(Math.atan2(z - h.z, x - h.x) - h.yaw), -1, 1) * 0.8;
   const api = {
     // h: city.js hear(): where you are, the tunnel's depth, the nearest steaming manhole and lit shop
-    frame(dt, h) {
-      if (ctx.state !== "running") return; T += dt; feed(); if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.5); }
-      const tun = h.tunnel; to(outF.frequency, 18000 - 16500 * tun, 0.6); to(verbG.gain, 0.9 * tun, 0.8);
-      to(BEDS.hum.g.gain, 0.5 * (1 - 0.4 * tun), 1.5); to(BEDS.water.g.gain, 0.07 * (1 - 0.6 * tun) * (0.55 + 0.45 * Math.sin(T * 0.05 + Math.sin(T * 0.013) * 3)), 2.5); /* (only the drips into a drain now, quieter, coming and going: the downspout's steady stream followed you everywhere and sounded like someone peeing (the owner, 2026-12-19)) */
+    frame(dt, h, quiet) {
+      if (ctx.state !== "running") return; T += dt; feed(); band.frame(h, quiet); if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.5); }
+      const tun = h.tunnel, bin = h.bar || 0; to(outF.frequency, Math.min(18000 - 16500 * tun, 18000 - 17300 * bin), 0.6); /* (down THE NINTH KEY's steps and in the bar, the street muffled away above) */ to(verbG.gain, 0.9 * tun, 0.8);
+      to(BEDS.hum.g.gain, 0.5 * (1 - 0.4 * tun) * (1 - 0.75 * bin), 1.5); to(BEDS.water.g.gain, 0.07 * (1 - 0.6 * tun) * (1 - bin) * (0.55 + 0.45 * Math.sin(T * 0.05 + Math.sin(T * 0.013) * 3)), 2.5); /* (only the drips into a drain now, quieter, coming and going: the downspout's steady stream followed you everywhere and sounded like someone peeing (the owner, 2026-12-19)) */
       const v = h.vent; to(hissG.gain, v ? 0.05 * (6 / (6 + v.d * v.d * 0.3)) * (0.75 + 0.25 * Math.sin(T * 0.6 + Math.sin(T * 0.23) * 2)) : 0, 0.4); if (v) to(hissP.pan, pan(h, v.x, v.z), 0.2);
       const s = h.shop; to(buzzG.gain, s ? 0.006 * Math.max(0, 1 - s.d / 7) : 0, 0.4); if (s) to(buzzP.pan, pan(h, s.x, s.z), 0.2);
-      { const hc = h.heli, B2 = BEDS.heli, lp = B2.chain[1], hp = B2.chain[2]; if (hc) { const d = Math.hypot(hc.x - h.x, hc.y - 1.6, hc.z - h.z), k = 1 / (1 + (d / 260) * (d / 260)); to(B2.g.gain, 0.85 * k * (1 - 0.5 * h.tunnel), 0.5); to(lp.frequency, 700 + 3800 * 300 / (300 + d), 0.5); to(hp.pan, pan(h, hc.x, hc.z) * 0.8, 0.3); } else to(B2.g.gain, 0, 1.0); } /* (the helicopter: nearer, louder and brighter; far, a dull thud under the city's hum) */
+      { const hc = h.heli, B2 = BEDS.heli, lp = B2.chain[1], hp = B2.chain[2]; if (hc) { const d = Math.hypot(hc.x - h.x, hc.y - 1.6, hc.z - h.z), k = 1 / (1 + (d / 260) * (d / 260)); to(B2.g.gain, 0.85 * k * (1 - 0.5 * h.tunnel) * (1 - 0.8 * bin), 0.5); to(lp.frequency, 700 + 3800 * 300 / (300 + d), 0.5); to(hp.pan, pan(h, hc.x, hc.z) * 0.8, 0.3); } else to(B2.g.gain, 0, 1.0); } /* (the helicopter: nearer, louder and brighter; far, a dull thud under the city's hum) */
       { const f = h.fount, B2 = BEDS.fount, d = Math.max(0, f.d - 7); to(B2.g.gain, d > 70 ? 0 : 0.42 / (1 + (d / 9) * (d / 9)) * (1 - d / 70), 0.4); to(B2.chain[1].pan, f.d < 8 ? 0 : pan(h, f.x, f.z) * 0.7, 0.3); to(B2.chain[0].frequency, 2500 + 6500 / (1 + d / 10), 0.4); } /* (Ghost Pen Park's fountain) */
       rumT -= dt; if (rumT < 0) { rumT = rnd(150, 360); if (B.rumble) { const s = node("BufferSource", { buffer: B.rumble }), g = node("Gain", { gain: 0.3 * (1 - 0.5 * tun) }), p = node("StereoPanner", { pan: rnd(-0.4, 0.4) }); s.playbackRate.value = rnd(0.88, 1.0); chain(s, F("lowpass", 420, 0.5), F("lowpass", 700, 0.5), g, p, out); s.start(); } } /* (a train under the street now and then, felt more than heard) */
       if (h.steps !== steps) { const first = steps < 0; steps = h.steps; if (!first) api.step(h.run, h.tunnel); }
@@ -67,7 +68,7 @@ export function makeCitySound(ctx) {
     step(run, tun) { const m = marks.steps; if (!B.steps || !m || !m.length) return; const [a, z] = m[Math.floor(Math.random() * m.length)]; const s = node("BufferSource", { buffer: B.steps }), g = node("Gain", { gain: 0 }), r = rnd(0.93, 1.06) * (run ? 0.92 : 1); s.playbackRate.value = r;
       chain(s, F("highpass", 90, 0.6), g, all); if (tun > 0.05) g.connect(verb); const t = now() + 0.01, len = (z - a) / r, vv = 0.3 * (run ? 1.3 : 1) * rnd(0.8, 1.1); g.gain.setValueAtTime(vv, t); g.gain.setValueAtTime(vv, t + len - 0.05); g.gain.linearRampToValueAtTime(0, t + len); s.start(t, a, z - a); s.stop(t + len + 0.05); },
     quiet() { if (mixNow) { mixNow = 0; to(all.gain, 0, 0.25); } },
-    get loaded() { return Object.keys(B).length; }, marks, all, BEDS,
+    get loaded() { return Object.keys(B).length; }, marks, all, BEDS, band,
   };
   return api;
 }
