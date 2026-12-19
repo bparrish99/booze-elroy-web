@@ -5,7 +5,7 @@
 // The shape is lakeshape.js (one carvable solid); it is made in lake.worker.js the first time the boat comes near the fall.
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV, LSPOT, lookDir } from "./lakeshape.js";
+import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV, LSPOT, lookDir, FILL } from "./lakeshape.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const CURTAIN = -1.8; // (a: where the falling water hangs across the mouth, seen from inside)
 
@@ -38,11 +38,16 @@ export function makeLake(renderer, { fall, OFF }) {
       gl_FragColor = vec4(vC * vA * (core + halo + glint), 1.); }` });
   const overM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, defines: { OVER: 1 }, vertexShader: dotM.vertexShader, fragmentShader: dotM.fragmentShader });
   // the rock: dark, lit only by the lights near it (their glow summed per corner in the worker, a little rough by a noise of its own), so its shape shows in pools of color
+  // the landmarks' glow (the owner, 2026-12-18: "all the pillars and stuff are pitch black ... pulse with a very faint electric glow, to show where they are"): each
+  // column, stalagmite and stalactite (FILL) breathes a faint electric blue, a slow band of it running up and down, veined by a drifting noise; the walls stay dark
+  const LAND = FILL.map((f) => { const [x, z] = F.toXZ(f.a, f.c); return new THREE.Vector4(x, z, f.r + (f.k === "col" ? 9 : 2), f.w || 0); }); U.uLand = { value: LAND };
   const rockM = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 2, /* (no slope factor: the mirror sees the walls' feet edge on, and it pushed them back so far the lights behind showed through: the owner) */
-    vertexShader: "attribute vec3 aL; varying vec3 vL, vW; void main() { vL = aL; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `uniform float uDim; varying vec3 vL, vW; float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    vertexShader: "attribute vec3 aL; varying vec3 vL, vW, vO; void main() { vL = aL; vO = position; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `uniform float uDim, uT; uniform vec4 uLand[${LAND.length}]; varying vec3 vL, vW, vO; float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
       return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-      void main() { float g = .55 + .3 * n(vW * 1.7) + .25 * n(vW * 6.1); float lv = dot(vL, vec3(.3, .5, .2)); vec3 c = mix(vec3(lv) * vec3(.75, .9, 1.), vL, .3) * .03 * g * (1. - .5 * uDim); /* (faint, and mostly one soft tone: each light's own color pooled on the rock read as rainbow) */ /* (the floating lights' faint glow on the rock: lake.worker.js) */ gl_FragColor = vec4(c / (1. + c), 1.); }` });
+      void main() { float g = .55 + .3 * n(vW * 1.7) + .25 * n(vW * 6.1); float lv = dot(vL, vec3(.3, .5, .2)); vec3 c = mix(vec3(lv) * vec3(.75, .9, 1.), vL, .3) * .03 * g * (1. - .5 * uDim); /* (faint, and mostly one soft tone: each light's own color pooled on the rock read as rainbow) */ /* (the floating lights' faint glow on the rock: lake.worker.js) */
+        float e = 0.; for (int i = 0; i < ${LAND.length}; i++) { vec4 L = uLand[i]; float k = 1. - smoothstep(L.z, L.z + 4., length(vO.xz - L.xy)); if (k > 0.) { float br = .55 + .45 * sin(uT * .5 + L.w * 2.3), band = .5 + .5 * sin(vO.y * .09 - uT * .7 + L.w * 5.); e = max(e, k * br * (.35 + .65 * band * band)); } }
+        if (e > 0.) { float vein = smoothstep(.35, .9, n(vO * vec3(.22, .07, .22) + vec3(0., uT * .05, 0.))); c += vec3(.05, .16, .42) * e * (.25 + .75 * vein) * .16 * (1. - .7 * uDim); } /* (very faint: the shapes show, nothing lights up) */ gl_FragColor = vec4(c / (1. + c), 1.); }` });
 
   // ---- the curtain: the fall seen from behind, across the tunnel's mouth: streaks of water racing down, lit by whatever daylight is out there
   const cw = (tunW(CURTAIN) + 2.5) * 2, ch = tunTop(CURTAIN) - SEA + 2.5, curtain = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch, 1, 1), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,

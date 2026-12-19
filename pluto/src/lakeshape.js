@@ -39,7 +39,14 @@ function ellipsoid(x, y, z, rx, ry, rz) { const k0 = Math.hypot(x / rx, y / ry, 
 function cavern(a, c, y) { const da = a - CAV.a, dc = c - CAV.c, dy = y - SEA; return ellipsoid(da, dy, dc, CAV.ra, dy > 0 ? CAV.up : CAV.dn, CAV.rc); }
 
 // ---- FILL: rock added later goes here (each { k, a, c, r, ... }, read by fill()); the shapes fill() knows: col, rock, tite / stite (stalactites)
-export const FILL = [{ k: "col", a: 163.6, c: 12.7, r: 12, w: 1.3 }]; // (moved over and widened the same day: from the mouth it now hides Blinky's red streak too, the picture's lights 1-25 degrees off the way in, 22 m outside the picture's cone; the cavern was EMPTY by the owner's word ("none of them big ass poles") until they asked for this one, 2026-12-18: one column 80 m in, on the line from the way in to THE PICTURE's spot, so coming in it hides where the picture's lights crowd; outside the picture's cone from the spot by 25 m, never in its way)
+export const FILL = [{ k: "col", a: 163.6, c: 12.7, r: 12, w: 1.3 },
+  // landmarks for scale (the owner, 2026-12-18: huge but it didn't FEEL huge, "some general scale markers", not crowding the place): two more columns, stalagmites
+  // rising out of the water, great stalactites hanging from the roof, at every distance; all out of the picture's view from the spot (38+ degrees off its middle)
+  // and off the straight way from the tunnel to the spot
+  { k: "col", a: 255, c: -95, r: 8, w: 2.1 }, { k: "col", a: 395, c: -65, r: 6.5, w: 4.4 },
+  { k: "mite", a: 178, c: -72, r: 6, L: 16, w: 0.7 }, { k: "mite", a: 215, c: -82, r: 9, L: 30, w: 1.9 }, { k: "mite", a: 330, c: -125, r: 7, L: 22, w: 3.3 }, { k: "mite", a: 455, c: -25, r: 4.5, L: 11, w: 5.1 },
+  { k: "tite", a: 300, c: -40, r: 9, L: 38, w: 0.4 }, { k: "tite", a: 250, c: -115, r: 6, L: 20, w: 2.6 }, { k: "tite", a: 420, c: -105, r: 7, L: 26, w: 3.9 }, { k: "tite", a: 505, c: 25, r: 6, L: 24, w: 1.4 },
+  { k: "tite", a: 420, c: 135, r: 7, L: 22, w: 5.7 }, { k: "tite", a: 360, c: -5, r: 5, L: 30, w: 2.2 }]; // (moved over and widened the same day: from the mouth it now hides Blinky's red streak too, the picture's lights 1-25 degrees off the way in, 22 m outside the picture's cone; the cavern was EMPTY by the owner's word ("none of them big ass poles") until they asked for this one, 2026-12-18: one column 80 m in, on the line from the way in to THE PICTURE's spot, so coming in it hides where the picture's lights crowd; outside the picture's cone from the spot by 25 m, never in its way)
 const roofAt = (a, c) => { const u = (a - CAV.a) / CAV.ra, v = (c - CAV.c) / CAV.rc, q = 1 - u * u - v * v; return SEA + CAV.up * Math.sqrt(Math.max(q, 0)); };
 for (const f of FILL) if (f.k === "tite") f.top = roofAt(f.a, f.c) + 3;
 // a coarse grid of what's near, so each sample only looks at its neighbours
@@ -48,7 +55,8 @@ function fill(a, c, y) { const L = GRID.get(Math.floor(a / CELL) * 1000 + Math.f
   for (const f of L) { const h = Math.hypot(a - f.a, c - f.c);
     if (f.k === "col") { const wob = 0.8 * Math.sin(y * 0.15 + f.w) + 0.5 * Math.sin(y * 0.37 + f.w * 2), flare = 4 * Math.exp(-(((y - SEA) / 5) ** 2)) + 6 * sm(CAV.up * 0.55, CAV.up, y - SEA); d = smin(d, h - (f.r + wob + flare), 3); }
     else if (f.k === "rock") d = smin(d, ellipsoid(a - f.a, y - SEA, c - f.c, f.r, f.h, f.r * (0.7 + 0.3 * Math.sin(f.w))), 1.5);
-    else { const t = f.k === "tite" ? clamp((f.top - y) / (f.L + 3), 0, 1) : clamp((f.top + 0.5 - y) / (f.L + 0.5), 0, 1); if (t <= 0 || t >= 1) { d = Math.min(d, Math.max(h - f.r, f.k === "tite" ? y - f.top - 1 : y - f.top - 1)); continue; } d = smin(d, (h - f.r * (1 - t) ** 1.3) * 0.8, 0.6); } }
+    else { const up = f.k === "mite", t = up ? clamp((y - SEA + 3) / (f.L + 3), 0, 1) : clamp((f.top - y) / (f.L + 3), 0, 1), rad = f.r * (1 - t) ** (up ? 1.1 : 1.3) * (1 + 0.12 * Math.sin(y * 0.21 + f.w) + 0.06 * Math.sin(y * 0.57 + f.w * 3)), tip = up ? y - (SEA + f.L) : f.top - f.L - 3 - y;
+      d = smin(d, Math.max((h - rad) * 0.8, tip), 2); } } /* (a stalactite hangs from the roof (tite), a stalagmite rises from under the water (mite): each a wobbling cone of length L, its tip capped; the first tite drawn here carried on below its tip as a column, unused till now) */
   return d; }
 
 // ---- CARVE: air added later goes here (each [fn(a, c, y) -> distance, blend]); empty for now, the way the cave can grow
