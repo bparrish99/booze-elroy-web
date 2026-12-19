@@ -5,6 +5,8 @@
 // city goes dull and a long echo comes up. All recordings CC0, from freesound.org (previews): air 427841 (leonelmail: city quiet night air tone), night 723696
 // (HECKFRICKER: city ambience, night, Vancouver), night2 454822 (Nimlos: city night, semibinaural), gully 249927 (launemax: gully with water drips), spout 832841
 // (from 1:50 on, after the vans: downspout draining after light rain, Stumholmen), steps 205817 (Yuval: footsteps on wet pavement, leather shoes), rumble 368650 (Kinoton: a subway train passing, heard here through the street: lowpassed, every few minutes, far under you).
+// heli 455879 (LA distant news helicopter: 3 minutes of it, mono; swelling and fading with the real distance of the helicopter's lights, its highs dulled far off, panned to where it is),
+// fountain 863058 (water from a fountain splashing into the basin) and fountain2 457615 (Berlin, Maerchenbrunnen, close): Ghost Pen Park's fountain, heard as you near it.
 import airU from "./city/air.mp3";
 import nightU from "./city/night.mp3";
 import night2U from "./city/night2.mp3";
@@ -12,6 +14,9 @@ import gullyU from "./city/gully.mp3";
 import spoutU from "./city/spout.mp3";
 import stepsU from "./city/steps.mp3";
 import rumbleU from "./city/rumble.mp3";
+import heliU from "./city/heli.mp3";
+import fountU from "./city/fountain.mp3";
+import fount2U from "./city/fountain2.mp3";
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export function makeCitySound(ctx) {
   const node = (t, o = {}) => { const n = ctx["create" + t](); for (const k in o) if (n[k] instanceof AudioParam) n[k].value = o[k]; else n[k] = o[k]; return n; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n.at(-1); };
@@ -29,13 +34,15 @@ export function makeCitySound(ctx) {
     env.forEach((v, i) => { if (v > thr) { if (on < 0 || (i - last) / 100 > gap) { if (on >= 0) o.push([on / 100 - pre, last / 100 + post]); on = i; } last = i; } }); if (on >= 0) o.push([on / 100 - pre, last / 100 + post]);
     return o.map(([a, z]) => [Math.max(0, a), Math.min(b.duration, z)]).filter(([a, z]) => z - a > 0.08); };
   const marks = {};
-  for (const [k, u] of [["air", airU], ["night", nightU], ["night2", night2U], ["gully", gullyU], ["spout", spoutU]]) load(k, u, level);
+  for (const [k, u] of [["air", airU], ["night", nightU], ["night2", night2U], ["gully", gullyU], ["spout", spoutU], ["heli", heliU], ["fount", fountU], ["fount2", fount2U]]) load(k, u, level);
   load("rumble", rumbleU, (b) => peak(b, 0.5)); load("steps", stepsU, (b) => { peak(b, 0.6); marks.steps = hits(b, 3, 0.2, 0.015, 0.3).map(([a, z]) => [a, Math.min(z, a + 0.4)]); return b; });
   // ---- the beds
   const fadeIn = new Float32Array(32).map((_, i) => Math.sin((i / 31) * Math.PI / 2)), fadeOut = fadeIn.slice().reverse();
   const bed = (keys, o) => { const g = node("Gain", { gain: 0 }), b = { keys, g, next: 0, ...o }; chain(g, ...(o.chain || []), out); return b; };
   const BEDS = { hum: bed(["air", "night", "night2"], { len: [7, 13], xf: 3, rate: [0.97, 1.03], wide: 0.6, chain: [F("highpass", 40, 0.6)] }),
-    water: bed(["gully", "spout"], { len: [4, 8], xf: 1.6, rate: [0.94, 1.06], wide: 0.75, chain: [F("highpass", 300, 0.6)] }) };
+    water: bed(["gully", "spout"], { len: [4, 8], xf: 1.6, rate: [0.94, 1.06], wide: 0.75, chain: [F("highpass", 300, 0.6)] }),
+    heli: bed(["heli"], { len: [6, 11], xf: 2.5, rate: [0.98, 1.02], wide: 0.05, chain: [F("highpass", 45, 0.6), F("lowpass", 3000, 0.5), node("StereoPanner", { pan: 0 })] }),
+    fount: bed(["fount", "fount2"], { len: [4, 8], xf: 1.5, rate: [0.95, 1.05], wide: 0.35, chain: [F("lowpass", 9000, 0.5), node("StereoPanner", { pan: 0 })] }) };
   const grain = (b, t) => { const have = b.keys.filter((k) => B[k]); if (!have.length) return false; const buf = B[have[Math.floor(Math.random() * have.length)]], len = rnd(...b.len), r = rnd(...b.rate), span = len * r;
     if (buf.duration < span + 0.1) return false; const s = node("BufferSource", { buffer: buf }), e = node("Gain", { gain: 0 }), p = node("StereoPanner", { pan: rnd(-b.wide, b.wide) }); s.playbackRate.value = r; chain(s, e, p, b.g);
     e.gain.setValueCurveAtTime(fadeIn, t, b.xf); e.gain.setValueCurveAtTime(fadeOut, t + len - b.xf, b.xf); s.start(t, rnd(0, buf.duration - span), span); s.stop(t + len + 0.05); b.next = t + len - b.xf; return true; };
@@ -54,13 +61,15 @@ export function makeCitySound(ctx) {
       to(BEDS.hum.g.gain, 0.5 * (1 - 0.4 * tun), 1.5); to(BEDS.water.g.gain, 0.16 * (1 - 0.6 * tun) * (0.8 + 0.2 * Math.sin(T * 0.07)), 1.5);
       const v = h.vent; to(hissG.gain, v ? 0.05 * (6 / (6 + v.d * v.d * 0.3)) * (0.75 + 0.25 * Math.sin(T * 0.6 + Math.sin(T * 0.23) * 2)) : 0, 0.4); if (v) to(hissP.pan, pan(h, v.x, v.z), 0.2);
       const s = h.shop; to(buzzG.gain, s ? 0.006 * Math.max(0, 1 - s.d / 7) : 0, 0.4); if (s) to(buzzP.pan, pan(h, s.x, s.z), 0.2);
+      { const hc = h.heli, B2 = BEDS.heli, lp = B2.chain[1], hp = B2.chain[2]; if (hc) { const d = Math.hypot(hc.x - h.x, hc.y - 1.6, hc.z - h.z), k = 1 / (1 + (d / 260) * (d / 260)); to(B2.g.gain, 0.85 * k * (1 - 0.5 * h.tunnel), 0.5); to(lp.frequency, 700 + 3800 * 300 / (300 + d), 0.5); to(hp.pan, pan(h, hc.x, hc.z) * 0.8, 0.3); } else to(B2.g.gain, 0, 1.0); } /* (the helicopter: nearer, louder and brighter; far, a dull thud under the city's hum) */
+      { const f = h.fount, B2 = BEDS.fount, d = Math.max(0, f.d - 7); to(B2.g.gain, d > 70 ? 0 : 0.85 / (1 + (d / 9) * (d / 9)) * (1 - d / 70), 0.4); to(B2.chain[1].pan, f.d < 8 ? 0 : pan(h, f.x, f.z) * 0.7, 0.3); to(B2.chain[0].frequency, 2500 + 6500 / (1 + d / 10), 0.4); } /* (Ghost Pen Park's fountain) */
       rumT -= dt; if (rumT < 0) { rumT = rnd(150, 360); if (B.rumble) { const s = node("BufferSource", { buffer: B.rumble }), g = node("Gain", { gain: 0.3 * (1 - 0.5 * tun) }), p = node("StereoPanner", { pan: rnd(-0.4, 0.4) }); s.playbackRate.value = rnd(0.88, 1.0); chain(s, F("lowpass", 420, 0.5), F("lowpass", 700, 0.5), g, p, out); s.start(); } } /* (a train under the street now and then, felt more than heard) */
       if (h.steps !== steps) { const first = steps < 0; steps = h.steps; if (!first) api.step(h.run, h.tunnel); }
     },
     step(run, tun) { const m = marks.steps; if (!B.steps || !m || !m.length) return; const [a, z] = m[Math.floor(Math.random() * m.length)]; const s = node("BufferSource", { buffer: B.steps }), g = node("Gain", { gain: 0 }), r = rnd(0.93, 1.06) * (run ? 0.92 : 1); s.playbackRate.value = r;
       chain(s, F("highpass", 90, 0.6), g, all); if (tun > 0.05) g.connect(verb); const t = now() + 0.01, len = (z - a) / r, vv = 0.3 * (run ? 1.3 : 1) * rnd(0.8, 1.1); g.gain.setValueAtTime(vv, t); g.gain.setValueAtTime(vv, t + len - 0.05); g.gain.linearRampToValueAtTime(0, t + len); s.start(t, a, z - a); s.stop(t + len + 0.05); },
     quiet() { if (mixNow) { mixNow = 0; to(all.gain, 0, 0.25); } },
-    get loaded() { return Object.keys(B).length; }, marks, all,
+    get loaded() { return Object.keys(B).length; }, marks, all, BEDS,
   };
   return api;
 }
