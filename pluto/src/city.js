@@ -190,7 +190,14 @@ ${LETGLSL}
         else if (band > 9.0) { o = mix(wg * 0.6 * lightOn, vec3(0.015, 0.018, 0.022) + street * 0.05, box(mu, 0.03, 0.97, aa) * box(y, 0.4, band - 0.6, 0.03)); }
         else { float grille = 0.6 + 0.4 * step(0.5, fract(y * 6.0)); vec3 dark = vec3(0.03, 0.03, 0.032) * grille * lightOn * 1.4 + vec3(0.01, 0.012, 0.015) * 0.3; float lobby = step(0.82, h1(vec3(floor(vU / 6.6), sd, 3.0))); vec3 tg = vec3(n.z, 0.0, -n.x), Dv = normalize(w - cameraPosition); float lx = fract(vU / 6.6); vec4 rh = roomHit(vec3(lx, y / (band - 0.6), 0.0), vec3(dot(Dv, tg) / 6.6, Dv.y / (band - 0.6), max(-dot(Dv, n), 1e-3) / 10.0)); vec3 hp = rh.xyz; float lv2 = 0.32;
           if (rh.w > 2.5) lv2 = 0.2 + 1.6 * step(length(fract(vec2(hp.x * 3.0, hp.z * 4.0)) - 0.5), 0.12); else if (rh.w > 0.5 && rh.w < 1.5) lv2 = 0.35 + 0.2 * step(0.5, fract(hp.x * 4.0 + hp.z * 6.0)); else if (rh.w > 1.5) { lv2 = 0.42; if (hp.y < 0.62 && abs(fract(hp.x * 2.0) - 0.5) < 0.22) lv2 = 0.7 * (0.85 + 0.15 * step(0.5, fract(hp.x * 4.0 + 0.5))); if (hp.y < 0.2 && hp.x > 0.3 && hp.x < 0.7) lv2 = 0.2; }
-          vec3 lob = vec3(0.55, 0.46, 0.34) * 0.3 * lv2 * (1.0 - 0.4 * hp.z); dark = mix(dark, lob, lobby * glassM); o = mix(wg * 0.55 * lightOn, dark, glassM); }
+          vec3 lob = vec3(0.55, 0.46, 0.34) * 0.3 * lv2 * (1.0 - 0.4 * hp.z); dark = mix(dark, lob, lobby * glassM);
+          { float gc = floor(vU / 4.4), gk = h1(vec3(gc, sd, 21.0)), tag = step(0.6, gk) * (1.0 - lobby), lu2 = fract(vU / 4.4) * 4.4, x0 = 0.4 + 1.2 * h1(vec3(gc, sd, 23.0)), y0 = 0.7 + 0.5 * h1(vec3(gc, sd, 24.0)); /* (graffiti on some shutters: a throw-up (bubble letters, fill and outline) or a scrawled tag) */
+            float win = box(lu2, x0, x0 + 1.4 + 1.2 * gk, 0.15) * box(y, y0, y0 + 0.75, 0.1); vec2 gp = vec2(lu2 * 2.6 + gc * 3.7, (y - y0) * 2.4 + sd);
+            float sh = n2(gp * vec2(1.0, 1.4)) * 0.7 + n2(gp * 3.1) * 0.3; vec3 pc = 0.5 + 0.5 * cos(6.2831 * (h1(vec3(gc, sd, 22.0)) + vec3(0.0, 0.33, 0.67))); vec3 lit = lightOn * 1.3 + vec3(0.004);
+            vec3 tagc; float m; if (gk > 0.8) { float fill = smoothstep(0.52, 0.55, sh), line = smoothstep(0.46, 0.49, sh) - fill; m = (fill + line) * win; tagc = mix(pc * 0.11, vec3(0.006), line / max(fill + line, 1e-3)) * lit; }
+            else { float st = 1.0 - smoothstep(0.012, 0.03, abs(sh - 0.5)); m = st * win; tagc = mix(vec3(0.16), pc * 0.12, step(0.7, gk)) * lit; }
+            dark = mix(dark, tagc * (0.8 + 0.3 * n2(gp * 18.0)), tag * glassM * m); }
+          o = mix(wg * 0.55 * lightOn, dark, glassM); }
         gl_FragColor = vec4(fogged(o, w), 1.0); return; }
       float nb = max(1.0, floor(fw / bw + 0.5)), fu = vU / (fw / nb), fv = (y - abs(band)) / fh, cu = floor(fu), cf = floor(fv), lu = fract(fu), lv = fract(fv);
       float aU = fwidth(fu), aV = fwidth(fv), far = smoothstep(0.18, 0.55, max(aU, aV));
