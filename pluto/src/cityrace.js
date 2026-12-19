@@ -43,18 +43,18 @@ export function makeRace({ scene, GLSL, U, T, MAP, START }) {
   const say = (s, o) => { mid.style.display = s ? "block" : "none"; if (!s) return; const x = mid.getContext("2d"); x.clearRect(0, 0, 120, 10); x.imageSmoothingEnabled = false; centered(x, s, 1, o, 120); };
   // ---- the sounds (the game's own): loaded once, played through the city's mix
   const B = {}; let ctx = null, out = null, scared = null;
-  const prime = (a) => { if (ctx || !a) return; ctx = a.context; out = ctx.createGain(); out.gain.value = 0.7; out.connect(a); for (const [k, u] of [["opening", openingU], ["w1", wakka1U], ["w2", wakka2U], ["inter", interU], ["scared", scaredU]]) fetch(u).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { B[k] = b; }).catch(() => {}); };
+  const prime = (a) => { if (ctx || !a) return; ctx = a.context; out = ctx.createGain(); out.gain.value = 0.7; out.connect(a); for (const [k, u] of [["opening", openingU], ["w1", wakka1U], ["w2", wakka2U], ["inter", interU], ["scared", scaredU]]) fetch(u).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { B[k] = b; if (k === "opening" && R.st === "ready" && !R.sang) { R.sang = true; R.t = 0; R.jingle = b.duration; play("opening"); } }).catch(() => {}); }; /* (loaded on arrival; a jingle that comes late still plays, READY! waiting for it) */
   const play = (k, loop) => { if (!ctx || !B[k]) return null; const s = ctx.createBufferSource(); s.buffer = B[k]; s.loop = !!loop; s.connect(out); s.start(); return s; };
   const stopScared = () => { if (scared) { try { scared.stop(); } catch { /* gone */ } scared = null; } };
   // ---- the race
   const R = { st: "idle", t: 0, time: 0, left: 0, blue: 0, wak: 0, endT: 0, newBest: false };
   const setBlue = (v) => { U.uBlue.value = v; };
-  const api = { R, ring, dots, get best() { return best; },
+  const api = { R, ring, dots, prime, get best() { return best; },
     racing: () => R.st === "ready" || R.st === "run" || R.st === "pause",
     held: () => R.st === "ready" || R.st === "pause", /* (the car waits for the jingle, as Pac-Man does) */
     inRing: (S) => Math.hypot(S.x - START.x, S.z - START.z) < RING - 1.2,
     canStart: (S) => (R.st === "idle" || R.st === "done") && api.inRing(S) && Math.hypot(S.vx, S.vz) < 4,
-    start(audioOut) { prime(audioOut); stopScared(); setBlue(0); dots.forEach((d) => (d.on = true)); Object.assign(R, { st: "ready", t: 0, time: 0, left: dots.length, blue: 0, wak: 0, newBest: false }); inst.visible = true; hud.style.display = "block"; say("READY!", 6); R.jingle = (B.opening && B.opening.duration) || 4.3; play("opening"); drawHud(); },
+    start(audioOut) { prime(audioOut); stopScared(); setBlue(0); dots.forEach((d) => (d.on = true)); Object.assign(R, { st: "ready", t: 0, time: 0, left: dots.length, blue: 0, wak: 0, newBest: false }); inst.visible = true; hud.style.display = "block"; say("READY!", 6); R.jingle = (B.opening && B.opening.duration) || 4.3; R.sang = !!B.opening; play("opening"); drawHud(); },
     pause() { if (R.st !== "run" && R.st !== "ready") return; R.was = R.st; R.st = "pause"; say("PAUSED", 0); if (scared) scared.playbackRate.value = 0.0001; },
     resume() { if (R.st !== "pause") return; R.st = R.was; say(R.st === "ready" ? "READY!" : "", 6); if (scared) scared.playbackRate.value = 1; },
     cancel() { if (R.st === "idle") return; R.st = "idle"; dots.forEach((d) => (d.on = false)); inst.visible = false; hud.style.display = "none"; say(""); stopScared(); setBlue(0); },
