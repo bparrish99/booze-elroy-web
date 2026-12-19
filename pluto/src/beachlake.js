@@ -5,7 +5,7 @@
 // The shape is lakeshape.js (one carvable solid); it is made in lake.worker.js the first time the boat comes near the fall.
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV, LSPOT, lookDir, FILL } from "./lakeshape.js";
+import { frameOf, blocked, tunC, tunW, tunTop, SEA, CAV, LSPOT, lookDir, FILL, air } from "./lakeshape.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const CURTAIN = -1.8; // (a: where the falling water hangs across the mouth, seen from inside)
 
@@ -26,6 +26,7 @@ export function makeLake(renderer, { fall, OFF }) {
         float kind = fract(aS.z * 7.31), tw = kind < .2 ? .78 + .22 * sin(uT * (.35 + .8 * aS.y) + aS.x * 6.2832) : .92 + .08 * sin(uT * (.15 + .25 * aS.y) + aS.x * 6.2832); /* (gentle: strong fast twinkles strobed in the reflection, the owner) */
         float sh = kind > .935 ? .6 * pow(.5 + .5 * sin(uT * (.18 + .25 * aS.y) + aS.x * 40.), 6.) : 0.; tw = mix(tw, .9, uSteady); sh *= 1. - uSteady; tw = mix(tw, .95, pic * uGlow); sh *= 1. - pic * uGlow; /* (the picture's lights steady as they brighten) */ /* (in the water's reflection they hold still: twinkling there flickered, the owner) */
         float s = uPx * .16 * abs(aW) / max(d, .1), far = smoothstep(30., 260., d), px = clamp(s, mix(mix(7., 3., far), 2.5, step(aW, 0.)), 46.); /* (far: the far ones shrink, fade and cool, as distant lights in haze; they piled up as a bright wall, which reads as near and dense: the owner, 2026-12-18, the cavern "doesn't FEEL" huge) */ /* (the picture's lights may be small: they're each a game pixel) */ /* (orbs, not stars) */ /* (larger: the owner) */ float mag = .55 + .45 * fract(aS.y * 13.7 + aS.x); px *= (.75 + .4 * mag) * mix(mix(1., .5, far), 1., pic * uGlow); /* (smaller with distance; the picture's back to its own size as it glows) */ vH = clamp(s / 5., .35, 1.) * mag * mix(1., .08, step(aW, 0.)); /* (the picture's lights without halos, or they run together) */ vG = sh; vA = (.35 + .65 * tw + 2. * sh) * (.25 + 1.4 * mag) * mix(1. / (1. + pow(d / 95., 1.7)), 1. / (1. + d / 220.), pic * uGlow) * mix(1., uFig, pic) * (1. - .6 * pic * step(.085, aS.z)); /* (no brighter than the rest: they'd give the place away; the five's dimmer still, every pixel a light) */ /* (the five's lights dimmer: every pixel a light, they glared white) */ /* (the picture's lights a touch brighter: far off, and they go as the game comes) */ /* (a star's magnitude: most faint, a few bright) */
+        vA *= 1. - smoothstep(155., 185., distance(w.xyz, cameraPosition)); /* (a horizon: no light past ~170 m from you, while the rock always shows; the room was too easy to see all of, the owner, 2026-12-18: the picture's lights all lie within 150 m of the spot) */
         vC = mix(aCol, vec3(.42, .55, .85) * dot(aCol, vec3(.4)), .5 * far * (1. - pic * uGlow)); float m = uDay * exp(-distance(w.xyz, uMouth) / 9.); vC = mix(vC, vec3(.85, .95, 1.), clamp(m, 0., .7)) * (1. + m);
         gl_PointSize = max(px * (1. + .8 * sh), 7. * uSteady); vP = gl_PointSize; gl_Position = projectionMatrix * mv;
         vA *= (1. + 1.6 * pic * uGlow) * (1. - .5 * uDim * (1. - pic)); /* (the cavern's own lights halved while the game shows, under the veil (about 10% in all; 7% was "TOO much"): a veil over points of light barely read as dimming, the owner) */ /* (as the maze comes in they brighten to it smoothly, as the garden's flowers glow up: the owner) */
@@ -97,6 +98,27 @@ export function makeLake(renderer, { fall, OFF }) {
     fragmentShader: "uniform float uFade; uniform vec4 uG; varying vec2 vU; void main() { vec2 q = (vU * 2.0 - 1.0 - uG.xy) / uG.zw, e = min(q, 1.0 - q); float k = smoothstep(-0.03, 0.02, min(e.x, e.y)); gl_FragColor = vec4(0.0, 0.0, 0.0, mix(0.8, 0.9, k) * uFade); }" })); /* (the whole cavern dimmed while you play, darker still behind the game: the owner; half was too little to notice) */
   for (const [m, r] of [[veil, 998], [ov, 999]]) { m.renderOrder = r; m.frustumCulled = false; m.visible = false; scene.add(m); }
   let T = 0; const size = new THREE.Vector2();
+  const fallM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: `uniform float uT, uDim; varying vec2 vU; float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { float x = vU.x, v = vU.y, a = n(vec2(x * 13., v * .09 - uT * 1.5)), b = n(vec2(x * 29. + 4., v * .23 - uT * 2.4)), sheet = smoothstep(.3, .95, a * .6 + b * .5), edge = smoothstep(0., .3, x) * smoothstep(1., .7, x);
+        gl_FragColor = vec4(vec3(.42, .62, 1.) * (.1 + .4 * sheet) * edge * (1. - .7 * uDim), 1.); }` }); /* (streaks of water racing down, pale blue-white, soft at its edges) */
+  const mistM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "uniform float uT; varying float vA; void main() { vec3 p = position + vec3(sin(uT * .3 + position.x), sin(uT * .4 + position.z) * .6, cos(uT * .25 + position.y)); vec4 mv = modelViewMatrix * vec4(p, 1.); gl_PointSize = clamp(1400. / -mv.z, 2., 320.); vA = .5 + .5 * sin(uT * .5 + position.x * 3.); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform float uDim; varying float vA; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1.) discard; gl_FragColor = vec4(vec3(.3, .45, .85) * exp(-r * 3.) * (1. - r) * .06 * (.6 + .4 * vA) * (1. - .7 * uDim), 1.); }" }); /* (a soft mist where it meets the lake) */
+  // ---- waterfalls on two of the great rocks you pass (the owner, 2026-12-18, "so you can recognize the size"): a ribbon of water spilling from near a rock's top and
+  // cascading down its face into the lake, toward the way from the tunnel to the spot, streaming in a pale blue-white, mist at its foot; heard in lakesound.js
+  const FALLS = [];
+  for (const f of FILL.filter((f) => f.k === "crag" && ((f.a === 343 && f.c === -33) || (f.a === 252 && f.c === -101)))) {
+    const ra = 122 + (450 - 122) * Math.max(0, Math.min(1, ((f.a - 122) * 328 + (f.c - 5) * 35) / (328 * 328 + 35 * 35))), rc = 5 + 35 * (ra - 122) / 328, ul = Math.hypot(ra - f.a, rc - f.c), ua = (ra - f.a) / ul, uc = (rc - f.c) / ul;
+    const P = []; for (let y = SEA + f.H - 6; y > SEA - 0.5; y -= 1) { let s = f.r * 2.2 + 12; while (s > 0 && air(f.a + ua * s, f.c + uc * s, y) < 0) s -= 0.25; if (s > 0) P.push([s + 1.2, y]); }
+    if (P.length < 8) continue; for (let k = 0; k < 3; k++) for (let i = 1; i < P.length - 1; i++) P[i][0] = (P[i - 1][0] + 2 * P[i][0] + P[i + 1][0]) / 4; /* (smoothed: it runs over the crags, not into every hollow) */
+    for (let i = 1; i < P.length; i++) P[i][0] = Math.max(P[i][0], P[i - 1][0] - 0.2); /* (falling water never runs back up under an overhang) */
+    const pos = [], uv = [], idx = []; let run = 0; P.forEach(([s, y], i) => { if (i) run += Math.hypot(s - P[i - 1][0], y - P[i - 1][1]); const w = 1.6 + 2.6 * (i / (P.length - 1)), a = f.a + ua * s, c = f.c + uc * s;
+      for (const q of [-1, 1]) { const [x, z] = F.toXZ(a - uc * w * q, c + ua * w * q); pos.push(x, y, z); uv.push(q * 0.5 + 0.5, run); } if (i) { const b = i * 2; idx.push(b - 2, b - 1, b, b - 1, b + 1, b); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, fallM); m.renderOrder = 3; root.add(m); const [fx, fz] = F.toXZ(f.a + ua * P[P.length - 1][0], f.c + uc * P[P.length - 1][0]); FALLS.push({ x: fx, z: fz, y: SEA, h: f.H });
+    const mist = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 14 }, (_, i) => [fx + Math.sin(i * 2.4) * (2 + i % 4), SEA + 0.6 + (i % 5) * 1.1, fz + Math.cos(i * 2.4) * (2 + i % 3)]).flat(), 3)), mistM); mist.renderOrder = 3; root.add(mist); }
   const api = { scene, root, ready, F, dots: 0, on: false, spot: SP,
     setGame(tx) { ov.material.uniforms.uArt.value = tx; }, hush(on) { ov.material.uniforms.uHush.value = on ? 1 : 0; }, show(k) { U.uDim.value = k; ov.material.uniforms.uFade.value = k; veil.material.uniforms.uFade.value = k; ov.visible = k > 0.001 && !!ov.material.uniforms.uArt.value; veil.visible = k > 0.001; }, figs(k) { U.uFig.value = k; }, glow(k) { U.uGlow.value = k; U.uOver.value = k; if (api.over) api.over.visible = k > 0.001; },
     glassAt(w, h) { const b = h * Math.tan(LSPOT.half) / Math.tan(31 * Math.PI / 180), a = b * 224 / 288; return { x: (w - a) / 2, y: (h - b) / 2, w: a, h: b }; },
@@ -106,6 +128,7 @@ export function makeLake(renderer, { fall, OFF }) {
     world: { hit: (x, z) => { const [a, c] = F.toAC(x, z); return blocked(a, c, 0.9); }, surface: () => SEA, out: true },
     // how far in, 0 at the curtain to 1 well into the tunnel; how open, 0 in the tunnel to 1 out on the lake
     depth(x, z) { const [a] = F.toAC(x, z); return sm(CURTAIN, 22, a); }, open(x, z) { const [a, c] = F.toAC(x, z), u = (a - CAV.a) / CAV.ra, v = (c - CAV.c) / CAV.rc; return sm(1.05, 0.8, Math.hypot(u, v)); },
+    falls(x, z, yaw) { return FALLS.map((f) => { const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); return [d, (dx * -Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(d, 1), f.h]; }); }, // (each waterfall: how far, which side)
     mouth(x, z, yaw) { const dx = U.uMouth.value.x - OFF.x - x, dz = U.uMouth.value.z - OFF.z - z, d = Math.hypot(dx, dz); return [d, (dx * -Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(d, 1)]; }, // (how far back to the fall, and which side it's on)
     frame(dt, camera, boat, night) { T += dt; U.uT.value = T; renderer.getDrawingBufferSize(size); U.uPx.value = size.y / (2 * Math.tan(camera.fov * Math.PI / 360)); U.uDay.value = 1 - 0.9 * night;
       if (boat) U.uBoat.value.set(boat.x + OFF.x, boat.z + OFF.z, clamp(Math.abs(boat.v) / 3, 0, 1)); } };
