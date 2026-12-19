@@ -6,6 +6,7 @@
 // (HECKFRICKER: city ambience, night, Vancouver), night2 454822 (Nimlos: city night, semibinaural), gully 249927 (launemax: gully with water drips), steps 205817 (Yuval: footsteps on wet pavement, leather shoes), rumble 368650 (Kinoton: a subway train passing, heard here through the street: lowpassed, every few minutes, far under you).
 // heli 455879 (LA distant news helicopter: 3 minutes of it, mono; swelling and fading with the real distance of the helicopter's lights, its highs dulled far off, panned to where it is),
 // fountain 863058 (water from a fountain splashing into the basin) and fountain2 457615 (Berlin, Maerchenbrunnen, close): Ghost Pen Park's fountain, heard as you near it.
+// THE CAR: engine 748027 (Dmitry_mansurev64: sedan engine loop), its pitch and brightness with the revs, through four gears; squeal 71736 (audible-edge: Chrysler LHS tire squeal), under the hand brake and in a slide.
 import { makeJazz } from "./citybarsound.js";
 import airU from "./city/air.mp3";
 import nightU from "./city/night.mp3";
@@ -16,6 +17,8 @@ import rumbleU from "./city/rumble.mp3";
 import heliU from "./city/heli.mp3";
 import fountU from "./city/fountain.mp3";
 import fount2U from "./city/fountain2.mp3";
+import engineU from "./city/engine.mp3";
+import squealU from "./city/squeal.mp3";
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export function makeCitySound(ctx) {
   const node = (t, o = {}) => { const n = ctx["create" + t](); for (const k in o) if (n[k] instanceof AudioParam) n[k].value = o[k]; else n[k] = o[k]; return n; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n.at(-1); };
@@ -33,6 +36,11 @@ export function makeCitySound(ctx) {
     env.forEach((v, i) => { if (v > thr) { if (on < 0 || (i - last) / 100 > gap) { if (on >= 0) o.push([on / 100 - pre, last / 100 + post]); on = i; } last = i; } }); if (on >= 0) o.push([on / 100 - pre, last / 100 + post]);
     return o.map(([a, z]) => [Math.max(0, a), Math.min(b.duration, z)]).filter(([a, z]) => z - a > 0.08); };
   const marks = {};
+  // the yellow car: a loop made seamless (its tail crossfaded into its head), its revs by playback rate; the tires' squeal the same way, up with the slide
+  const seam = (b, xf = 0.35) => { const n = Math.floor(xf * b.sampleRate), L = b.length - n, o = ctx.createBuffer(1, L, b.sampleRate), d = o.getChannelData(0), s0 = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = s0[i]; for (let i = 0; i < n; i++) { const t = i / n; d[i] = s0[i] * Math.sin(t * Math.PI / 2) + s0[L + i] * Math.cos(t * Math.PI / 2); } return o; };
+  const carG = node("Gain", { gain: 0 }), carLP = F("lowpass", 1200, 0.6), carP = node("StereoPanner", { pan: 0 }), sqG = node("Gain", { gain: 0 }), sqP = node("StereoPanner", { pan: 0 }); chain(carLP, carG, carP, out); chain(sqG, F("highpass", 500, 0.6), sqP, out); let eng = null, sq = null;
+  const loopOf = (b, dest) => { const s = node("BufferSource", { buffer: b, loop: true }); s.connect(dest); s.start(0, Math.random() * b.duration); return s; };
+  load("engine", engineU, (b) => { const o = seam(level(b, 0.2)); eng = loopOf(o, carLP); return o; }); load("squeal", squealU, (b) => { const o = seam(level(b, 0.2)); sq = loopOf(o, sqG); return o; });
   for (const [k, u] of [["air", airU], ["night", nightU], ["night2", night2U], ["gully", gullyU], ["heli", heliU], ["fount", fountU], ["fount2", fount2U]]) load(k, u, level);
   load("rumble", rumbleU, (b) => peak(b, 0.5)); load("steps", stepsU, (b) => { peak(b, 0.6); marks.steps = hits(b, 3, 0.2, 0.015, 0.3).map(([a, z]) => [a, Math.min(z, a + 0.4)]); return b; });
   // ---- the beds
@@ -57,6 +65,8 @@ export function makeCitySound(ctx) {
     frame(dt, h, quiet) {
       if (ctx.state !== "running") return; T += dt; feed(); band.frame(h, quiet); if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.5); }
       const tun = h.tunnel, bin = h.bar || 0; to(outF.frequency, Math.min(18000 - 16500 * tun, 18000 - 17300 * bin), 0.6); /* (down THE NINTH KEY's steps and in the bar, the street muffled away above) */ to(verbG.gain, 0.9 * tun, 0.8);
+      { const c = h.car; if (c) { const k = c.drive ? 1 : 0; if (eng) to(eng.playbackRate, 0.62 + 1.05 * c.rpm + 0.06 * c.load, 0.08); to(carLP.frequency, 700 + 3200 * c.rpm + 1400 * c.load, 0.1); to(carG.gain, k * (0.16 + 0.16 * c.load + 0.14 * c.rpm) * (1 - 0.8 * bin), c.drive ? 0.15 : 0.6); /* (the engine runs while you're in: idling, then up through the gears) */
+        if (sq) to(sq.playbackRate, 0.9 + 0.2 * c.slide, 0.1); to(sqG.gain, k * c.slide * Math.min(1, c.speed / 7) * 0.32, 0.06); } }
       to(BEDS.hum.g.gain, 0.5 * (1 - 0.4 * tun) * (1 - 0.75 * bin), 1.5); to(BEDS.water.g.gain, 0.07 * (1 - 0.6 * tun) * (1 - bin) * (0.55 + 0.45 * Math.sin(T * 0.05 + Math.sin(T * 0.013) * 3)), 2.5); /* (only the drips into a drain now, quieter, coming and going: the downspout's steady stream followed you everywhere and sounded like someone peeing (the owner, 2026-12-19)) */
       const v = h.vent; to(hissG.gain, v ? 0.05 * (6 / (6 + v.d * v.d * 0.3)) * (0.75 + 0.25 * Math.sin(T * 0.6 + Math.sin(T * 0.23) * 2)) : 0, 0.4); if (v) to(hissP.pan, pan(h, v.x, v.z), 0.2);
       const s = h.shop; to(buzzG.gain, s ? 0.006 * Math.max(0, 1 - s.d / 7) : 0, 0.4); if (s) to(buzzP.pan, pan(h, s.x, s.z), 0.2);
