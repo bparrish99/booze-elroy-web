@@ -71,8 +71,8 @@ export async function makePortal(renderer, base, pane, gently = false) {
   const coverG = new THREE.Group(); coverG.position.set(0, 0.0, 0.13); piv.add(coverG); { const c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.26).translate(0, 0.1, -0.13), new THREE.MeshStandardMaterial({ color: 0xff2a10, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.55, envMap: env.booth, envMapIntensity: 2, depthWrite: false })); coverG.add(c); }
   const swLamp = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), basic([2, 0.1, 0.05])); swLamp.position.set(0.22, 0.02, -0.12); piv.add(swLamp);
   // ---- the destination panel (the owner, 2026-12-17): on the desk right of the switch, a small sloped console with a green monochrome screen showing where the portal
-  // goes (a palm tree: the beach; a flower: the botanical garden) and a big round button under it. It only changes while the portal is dark (its ring green; red while running)
-  const DESTS = ["beach", "garden"]; st.dest = "beach"; st.flick = 1;
+  // goes (a palm tree: the beach; a flower: the botanical garden; two tall buildings: the city at night) and a big round button under it. It only changes while the portal is dark (its ring green; red while running)
+  const DESTS = ["beach", "garden", "city"]; st.dest = "beach"; st.flick = 1;
   const PS = SC + 0.72, pp = fromBooth(PS, SWITCH.w + 0.02), pnl = new THREE.Group(); pnl.position.set(pp[0], FY + BY + 1.0, pp[1]); pnl.rotation.y = BYAW + PI; S.add(pnl); // (between the switch and the desk's right-hand monitor)
   const pnlM = std({ color: 0x30343b, roughness: 0.5, metalness: 0.4 }, env.booth), face = new THREE.Group(); face.position.set(0, 0.06, 0.1); face.rotation.x = -0.62; pnl.add(face);
   { const sh = new THREE.Shape([[0.1, 0], [0.1, 0.06], [-0.095, 0.333], [-0.16, 0.31], [-0.16, 0]].map(([z, y]) => new THREE.Vector2(z, y))), w = new THREE.ExtrudeGeometry(sh, { depth: 0.4, bevelEnabled: false }); w.rotateY(-PI / 2).translate(0.2, 0, 0); pnl.add(new THREE.Mesh(w, pnlM)); // (its side: a wedge under the sloped face)
@@ -99,6 +99,14 @@ export async function makePortal(renderer, base, pane, gently = false) {
         x.lineWidth = 1.4; for (let i = 0; i < 8; i++) { const t = 0.2 + i * 0.1, [px, py] = P(t), [qx, qy] = P(t + 0.02), d = Math.hypot(qx - px, qy - py), tx = (qx - px) / d, ty = (qy - py) / d, L = 10 * (1 - 0.6 * (t - 0.2) / 0.7); // (sparse, shorter toward the tip)
           for (const sd of [-1, 1]) { const nx = -ty * sd, ny = tx * sd; let dx = nx * 0.8 + tx * 0.6, dy = ny * 0.8 + ty * 0.6 + 0.5; const m = Math.hypot(dx, dy); dx /= m; dy /= m; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + dx * L * 0.6, py + dy * L * 0.45, px + dx * L, py + dy * L + 2); x.stroke(); } } }
       x.lineWidth = 2.6; }
+    else if (st.dest === "city") { // the city (the owner, 2026-12-18: "a little representation of a couple buildings"): two towers, the taller with a setback and a spire, rows of lit windows, a low block between, the street
+      const tw = (x0, x1, y0) => { x.beginPath(); x.moveTo(x0, 126); x.lineTo(x0, y0); x.lineTo(x1, y0); x.lineTo(x1, 126); x.stroke(); };
+      tw(52, 86, 30); x.beginPath(); x.moveTo(58, 30); x.lineTo(58, 20); x.lineTo(80, 20); x.lineTo(80, 30); x.stroke(); x.beginPath(); x.moveTo(69, 20); x.lineTo(69, 6); x.stroke(); /* (the setback and the spire) */
+      tw(104, 140, 52); tw(86, 104, 96);
+      x.lineWidth = 1; const lit = [[1, 0, 1, 1], [0, 1, 1, 0], [1, 1, 0, 1], [0, 0, 1, 1], [1, 0, 0, 1], [1, 1, 1, 0], [0, 1, 0, 1], [1, 0, 1, 0], [0, 1, 1, 1], [1, 0, 0, 0]];
+      for (let r = 0; r < 10; r++) for (let c = 0; c < 4; c++) if (lit[r][c]) x.fillRect(57 + c * 7, 38 + r * 8, 3.5, 3.5); /* (a window here and there: late at night) */
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) if (lit[(r + 3) % 10][(c + 1) % 4]) x.fillRect(109 + c * 8, 60 + r * 9, 3.5, 3.5);
+      x.lineWidth = 2.6; x.beginPath(); x.moveTo(30, 126); x.lineTo(162, 126); x.stroke(); }
     else { // a flower: five petals, a stem, two leaves
       x.beginPath(); x.moveTo(96, 126); x.bezierCurveTo(92, 104, 100, 84, 96, 62); x.stroke(); x.beginPath(); x.moveTo(95, 108); x.quadraticCurveTo(70, 100, 66, 84); x.quadraticCurveTo(86, 88, 95, 108); x.stroke(); x.beginPath(); x.moveTo(97, 96); x.quadraticCurveTo(120, 90, 126, 74); x.quadraticCurveTo(106, 78, 97, 96); x.stroke();
       for (let i = 0; i < 5; i++) { const a = -PI / 2 + i * 2 * PI / 5; x.save(); x.translate(96, 44); x.rotate(a); x.beginPath(); x.ellipse(15, 0, 12, 7.5, 0, 0, 2 * PI); x.stroke(); x.restore(); } x.beginPath(); x.arc(96, 44, 6, 0, 2 * PI); x.fill();
