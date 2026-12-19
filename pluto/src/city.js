@@ -4,6 +4,7 @@
 // Its own coordinates: x = the game's x, z = its y (north is -z), a tile T meters; the street is every tile he can reach, widened E meters into the wall
 // tiles each side (so a one-tile corridor is a street 22 m wide, curb to curb 15), the rest is blocks. The side tunnels run on, roofed, into the dark.
 import * as THREE from "three";
+import { leafAtlas, crownCards } from "./gardenleaves.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import DATA from "../../assets/data.json" with { type: "json" };
 import { stepLength } from "./world.js";
@@ -406,6 +407,18 @@ ${LETGLSL}
         else c += vC * 0.08 * on; gl_FragColor = vec4(fogged(c, vW), 1.0); }` });
     const o = new THREE.InstancedMesh(g, m, blades.length), mt = new THREE.Matrix4(), q = new THREE.Quaternion(); blades.forEach((b, i) => { o.setMatrixAt(i, mt.compose(V3(b.x, b.y, b.z), q.setFromAxisAngle(yAxis, Math.atan2(-b.nz, b.nx)), V3(1, b.h, 1))); o.setColorAt(i, new THREE.Color(...b.col)); }); o.instanceColor.needsUpdate = true; o.frustumCulled = false; scene.add(o);
     const br = []; for (const b of blades) for (const dy of [-0.35, 0.35]) br.push({ x: b.x - b.nx * 0.7, z: b.z - b.nz * 0.7, y: b.y + dy * b.h, nx: b.nx, nz: b.nz }); inst(new THREE.BoxGeometry(0.42, 0.06, 0.06), propM([0.06, 0.06, 0.06]), br, (A, p, q) => { p.set(A.x, A.y, A.z); q.setFromAxisAngle(yAxis, Math.atan2(-A.nz, A.nx)); }); }
+  // street trees in iron grates along some of the longer blocks: lacy canopies lit from underneath by the streetlights, swaying a little
+  const trees = []; { const busy = (x, z) => lamps.some((L) => Math.hypot(L.x - x, L.z - z) < 4) || sigs.some((S) => Math.hypot(S.x - x, S.z - z) < 4) || [...hyd, ...cans, ...news].some((A) => Math.hypot(A.x - x, A.z - z) < 2.2) || blades.some((b) => Math.hypot(b.x - x, b.z - z) < 4) || (Math.abs(x - PORT.x) < 9 && Math.abs(z - PORT.z) < 7) || inTunnel(x, z);
+    for (const f of faces) { const H = f.nz !== 0, a = H ? f.x0 : f.z0, b = H ? f.x1 : f.z1; if (b - a < 34 || rnd2() > 0.4) continue; for (let u = a + 7; u < b - 6; u += R2(7.5, 9.5)) { const x = H ? u : f.x + f.nx * (SW - 1.0), z = H ? f.z + f.nz * (SW - 1.0) : u; if (cellAt(x, z) !== 1 || busy(x, z)) continue; trees.push({ x, z, h: R2(6.5, 8.5), s: R2(0.85, 1.15), r: R2(0, 6.28) }); } } }
+  if (trees.length) { const bark = propM([0.05, 0.042, 0.035], 1.0); inst(new THREE.CylinderGeometry(0.09, 0.14, 1, 7).translate(0, 0.5, 0), bark, trees, (A, p, q, sc) => { p.set(A.x, CURB, A.z); sc.set(A.s, A.h * 0.55, A.s); });
+    inst(new THREE.BoxGeometry(1.3, 0.03, 1.3), propM([0.025, 0.025, 0.027], 1.0), trees, (A, p) => p.set(A.x, CURB + 0.01, A.z)); /* (the grate) */
+    const lt = leafAtlas(), cm = new THREE.ShaderMaterial({ uniforms: { ...U, uLeaf: { value: lt } }, side: THREE.DoubleSide, vertexShader: `uniform float uT; attribute vec3 color; varying vec3 vW, vN, vC; varying vec2 vUv; void main() { vUv = uv; vC = color; mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.0); float sw = sin(uT * 0.9 + w.x * 0.3 + w.z * 0.2) * 0.05 * max(w.y - 3.0, 0.0); w.x += sw; w.z += sw * 0.6; vW = w.xyz; vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `${GLSL}\nuniform sampler2D uLeaf; varying vec3 vW, vN, vC; varying vec2 vUv; void main() { vec4 t = texture2D(uLeaf, vUv); if (t.a < 0.5) discard; vec3 n = normalize(vN); float under = max(0.0, -n.y);
+        vec3 L = lightAt(vW.xz) * exp(-max(vW.y - 5.0, 0.0) * 0.15) * (0.12 + 0.6 * under + 0.15 * vC.r) + portalGlow(vW, n) * 0.3 + vec3(0.0025, 0.003, 0.0025); vec3 leaf = vec3(0.2, 0.26, 0.08) * t.rgb * vC;
+        gl_FragColor = vec4(fogged(leaf * L, vW), 1.0); }` });
+    const coreM = propM([0.012, 0.016, 0.008], 0.6), crowns = [crownCards(R2, 90, 0, 0.75, 0.3, 0.35), crownCards(R2, 90, 0, 0.75, 0.3, 0.35)];
+    for (let v = 0; v < 2; v++) { const list = trees.filter((_, k) => k % 2 === v); if (!list.length) continue; const put = (A, p, q, sc) => { p.set(A.x, CURB + A.h * 0.72, A.z); q.setFromAxisAngle(yAxis, A.r); sc.set(2.3 * A.s, 1.7 * A.s, 2.3 * A.s); };
+      inst(crowns[v], cm, list, put); inst(new THREE.SphereGeometry(0.62, 10, 8), coreM, list, put); } }
   // litter: a few sheets of newspaper near you, drifting along the street with the air, lifting and tumbling in a gust, settling again (heavy with the wet)
   const papers = Array.from({ length: 14 }, () => ({ x: 0, z: 0, y: 0, vy: 0, a: R2(0, 6.28), sp: R2(0, 6.28), ax: V3(R2(-1, 1), R2(0.2, 1), R2(-1, 1)).normalize(), rest: 0, live: false })), paperO = (() => { const m = new THREE.ShaderMaterial({ uniforms: { ...U }, side: THREE.DoubleSide, vertexShader: `varying vec3 vW, vN; varying vec2 vUv; void main() { vUv = uv; mat4 m = modelMatrix * instanceMatrix; vec4 w = m * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `${GLSL}\nvarying vec3 vW, vN; varying vec2 vUv; void main() { vec2 u = vUv; float col = step(0.06, fract(u.x * 4.0)) * step(0.08, u.x) * step(u.x, 0.92) * step(0.06, u.y) * step(u.y, 0.94); float lines = 0.75 + 0.25 * step(0.45, fract(u.y * 38.0)) * step(0.3, h2(floor(vec2(u.x * 16.0, u.y * 38.0)))); float head = step(0.8, u.y) * step(u.y, 0.9) * step(0.1, u.x) * step(u.x, 0.9);
@@ -436,12 +449,12 @@ ${LETGLSL}
   cloud.position.y = 205; cloud.renderOrder = 4; scene.add(cloud);
 
   // ---- you: walking (Shift to run), jumping; the street, its curbs, the blocks, the railings, the lamp posts; the portal behind you takes you home
-  const poleAt = new Map(); for (const L of [...lamps, ...sigs.map((S) => ({ x: S.x, z: S.z })), ...hyd.map((A) => ({ ...A, r: 0.3 })), ...cans.map((A) => ({ ...A, r: 0.4 })), ...news.map((A) => ({ ...A, r: 0.42 })), ...cars.flatMap((C) => [-1.6, -0.55, 0.55, 1.6].map((a) => ({ x: C.x + Math.cos(C.yaw) * a, z: C.z - Math.sin(C.yaw) * a, r: 1.05 })))]) { const k = Math.floor(L.x / 8) * 1000 + Math.floor(L.z / 8); if (!poleAt.has(k)) poleAt.set(k, []); poleAt.get(k).push(L); }
+  const poleAt = new Map(); for (const L of [...lamps, ...sigs.map((S) => ({ x: S.x, z: S.z })), ...hyd.map((A) => ({ ...A, r: 0.3 })), ...cans.map((A) => ({ ...A, r: 0.4 })), ...news.map((A) => ({ ...A, r: 0.42 })), ...trees.map((A) => ({ x: A.x, z: A.z, r: 0.3 })), ...cars.flatMap((C) => [-1.6, -0.55, 0.55, 1.6].map((a) => ({ x: C.x + Math.cos(C.yaw) * a, z: C.z - Math.sin(C.yaw) * a, r: 1.05 })))]) { const k = Math.floor(L.x / 8) * 1000 + Math.floor(L.z / 8); if (!poleAt.has(k)) poleAt.set(k, []); poleAt.get(k).push(L); }
   const stand = (x, z) => { const c = cellAt(x, z); if (!c) return null; if (x < -TEND + 12 || x > W0 + TEND - 12) return null; /* (the tunnels: into the dark, then no further) */ const ks = [Math.floor(x / 8), Math.floor(z / 8)]; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const L of poleAt.get((ks[0] + a) * 1000 + ks[1] + b) || []) if (Math.hypot(x - L.x, z - L.z) < (L.r || 0.22)) return null; return c === 1 ? CURB : 0; };
   const me = { x: START.x, z: START.z, y: 0, yaw: START.yaw, pitch: 0, vx: 0, vz: 0, step: 0, bob: 0, ey: 0 }, RAD = 0.24, eye = V3(0, 0, 0);
   const free = (x, z) => { const h = stand(x, z); if (h === null) return null; for (const [dx, dz] of [[RAD, 0], [-RAD, 0], [0, RAD], [0, -RAD]]) if (stand(x + dx, z + dz) === null) return null; return h; };
   let jz = 0, jv = 0, fT = 0, footN = 0;
-  const api = { scene, me, U, lamps, lots, shops, faces, blades, cars, papers, stand, cellAt, crossed: false, on: false, steps: 0, run: false, START, PORT,
+  const api = { scene, me, U, lamps, lots, shops, faces, blades, cars, papers, trees, stand, cellAt, crossed: false, on: false, steps: 0, run: false, START, PORT,
     enter() { Object.assign(me, { x: START.x, z: START.z, y: 0, ey: 0, yaw: START.yaw, pitch: 0, vx: 0, vz: 0 }); jz = jv = 0; api.on = true; api.crossed = false; resize(); },
     hop() { if (jz === 0) jv = 4.6; },
     move(dt, k) { const c = Math.cos(me.yaw), s = Math.sin(me.yaw), l = Math.max(1, Math.hypot(k.go, k.side)), v = (k.fast ? 6.6 : 2.1) / l, ax = (c * k.go - s * k.side) * v, az = (s * k.go + c * k.side) * v, e = 1 - Math.exp(-dt * 11); me.vx += (ax - me.vx) * e; me.vz += (az - me.vz) * e;
