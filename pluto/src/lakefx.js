@@ -25,7 +25,9 @@ export function makeLakeFx(after) {
   const cv = document.createElement("canvas"); Object.assign(cv.style, { position: "fixed", pointerEvents: "none", mixBlendMode: "screen", zIndex: "1", display: "none" }); after.after(cv);
   const cx = cv.getContext("2d"), mask = document.createElement("canvas"); mask.width = 224; mask.height = 288; const mx = mask.getContext("2d");
   const gm = document.createElement("canvas"); gm.width = 448; gm.height = 576; const gmx = gm.getContext("2d"); const gw = document.createElement("canvas"); gw.width = 448; gw.height = 576; const gwx = gw.getContext("2d");
-  const sh = document.createElement("canvas"); sh.width = 224; sh.height = 288; const sx = sh.getContext("2d"), CA = caustic();
+  const sh = document.createElement("canvas"); sh.width = 224; sh.height = 288; const sx = sh.getContext("2d"), CA = caustic(), CAD = CA.getContext("2d").getImageData(0, 0, 256, 256).data;
+  const FIELDS = [[21, 11, 0], [-14, 18, 97], [6, -19, 181]]; /* (the light's drift, px a second: about 1.6x the first, "slightly faster": the owner) */
+  const lightAt = (x, y) => { let v = 0; for (const [vx, vy, ph] of FIELDS) { const ox = ((T * vx + ph) % 256 + 256) % 256, oy = ((T * vy + ph) % 256 + 256) % 256, u = (((x - ox) % 256) + 256) % 256 | 0, w = (((y - oy) % 256) + 256) % 256 | 0; v += CAD[(w * 256 + u) * 4 + 3]; } return v / 255; }; /* (how bright the moving light is on a wall pixel) */
   let trail = [], glints = [], scores = [], walls = [], seen = {}, wasMode = null, modeT = 0, T = 0, wallsFor = -1;
   const reset = () => { trail = []; glints = []; scores = []; seen = {}; };
 
@@ -119,7 +121,7 @@ export function makeLakeFx(after) {
       for (let e = Math.random() < Math.min(0.75, mv * 0.45) ? 1 : 0; /* (a few more back: the owner) */ e > 0; e--) { const th = rnd(0, TAU), sp = rnd(22, 60), kind = Math.random(); trail.push({ x: x + rnd(-1.5, 1.5), y: y + rnd(-1.5, 1.5), vx: Math.cos(th) * sp, vy: Math.sin(th) * sp, age: 0, life: rnd(0.6, 1.1), sz: rnd(1.3, 2.4) * (c.dead ? 0.75 : 1), ph: rnd(0, TAU), fq: rnd(0.35, 1.15) * TAU, wf: rnd(0.2, 0.6), kind: kind < 0.2 ? 1 : 0, /* (no four-point glints: too big and bright, the owner) */ from: col, to: CAVE[Math.floor(Math.random() * CAVE.length)] }); }
     }
     // the walls' glints: a few at a time, each a slow breath of light on the rock
-    if (run > 0 && walls.length && inGame) { if (glints.length < 34 && Math.random() < run * 22) { const i = walls[Math.floor(Math.random() * walls.length)]; glints.push({ x: (i % 224) + 0.5, y: Math.floor(i / 224) + 0.5, age: 0, life: rnd(1.4, 3.2), sz: rnd(2.5, 4.5) }); } }
+    if (run > 0 && walls.length && inGame) for (let n = 0; n < 4; n++) { if (glints.length >= 90 || Math.random() > run * 30) continue; let best = -1, bv = 0; for (let t = 0; t < 10; t++) { const i = walls[Math.floor(Math.random() * walls.length)], v = lightAt(i % 224, Math.floor(i / 224)); if (v > bv) { bv = v; best = i; } } if (bv > 0.55) glints.push({ x: (best % 224) + 0.5, y: Math.floor(best / 224) + 0.5, age: 0, life: rnd(0.25, 0.7), sz: rnd(1.6, 2.8) }); } /* (the bright patches sparkle: quick small twinkles where the light is strongest, the owner) */
 
     for (const p of trail) { p.age += run; const dr = Math.pow(0.008, run); p.vx *= dr; p.vy *= dr; p.x += (p.vx + 0.9 * Math.sin(p.age * p.wf * TAU + p.ph)) * run; p.y += (p.vy + 0.7 * Math.cos(p.age * p.wf * 5 + p.ph) - 0.6) * run; } /* (a burst that slows to a hang, then wanders a little, as the cavern's own) */
     trail = trail.filter((p) => p.age < p.life); if (trail.length > 900) trail.splice(0, trail.length - 900);
@@ -129,7 +131,7 @@ export function makeLakeFx(after) {
     const sc = W / 224; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H);
     if (walls.length && inGame) { /* (all through a game, deaths too: the owner) */ // the shimmer: two fields drifting across each other, through the walls' pixels only
       sx.globalCompositeOperation = "source-over"; sx.clearRect(0, 0, 224, 288); sx.globalAlpha = 1;
-      for (const [vx, vy, ph] of [[13, 7, 0], [-9, 11, 97], [4, -12, 181]]) { const ox = ((T * vx + ph) % 256 + 256) % 256, oy = ((T * vy + ph) % 256 + 256) % 256; for (let a = -1; a < 1; a++) for (let b = -1; b < 2; b++) sx.drawImage(CA, ox + a * 256, oy + b * 256); }
+      for (const [vx, vy, ph] of FIELDS) { const ox = ((T * vx + ph) % 256 + 256) % 256, oy = ((T * vy + ph) % 256 + 256) % 256; for (let a = -1; a < 1; a++) for (let b = -1; b < 2; b++) sx.drawImage(CA, ox + a * 256, oy + b * 256); }
       gwx.globalCompositeOperation = "source-over"; gwx.clearRect(0, 0, 448, 576); gwx.drawImage(sh, 0, 0, 448, 576); gwx.globalCompositeOperation = "destination-in"; gwx.drawImage(gm, 0, 0); /* (the moving light, through the walls' halo) */
       sx.globalCompositeOperation = "destination-in"; sx.drawImage(mask, 0, 0); /* (and sharp on the walls themselves) */
       const br = 0.8 + 0.2 * Math.sin(T * 0.9) * Math.sin(T * 0.37 + 1); cx.globalCompositeOperation = "lighter";
@@ -138,7 +140,7 @@ export function makeLakeFx(after) {
     }
     cx.setTransform(sc, 0, 0, sc, 0, 0); cx.globalCompositeOperation = "lighter";
     const blue = speck([140, 175, 255]);
-    for (const p of glints) { const e = Math.sin(Math.PI * p.age / p.life); cx.globalAlpha = 0.55 * e * e; const z = p.sz; cx.drawImage(blue, p.x - z, p.y - z, 2 * z, 2 * z); }
+    for (const p of glints) { const e = Math.sin(Math.PI * p.age / p.life); cx.globalAlpha = 0.95 * e; const z = p.sz; cx.drawImage(blue, p.x - z, p.y - z, 2 * z, 2 * z); }
     for (const p of trail) { // a bright bead in a soft halo, its actor's color passing into one of the cavern's; most breathing, one in five twinkling, one in fifteen shining with a four-point glint
       const u = Math.min(1, p.age / 0.6), q = Math.round(u * 6) / 6 * 0.67, /* (two thirds of the way toward the cavern's color: the owner) */ col = [0, 1, 2].map((i) => Math.round(p.from[i] + (p.to[i] - p.from[i]) * q)), f = Math.min(1, p.age * 10) * Math.min(1, (p.life - p.age) / 0.4);
       const tw = p.kind === 1 ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 3 + p.ph), 2) : 0.8 + 0.2 * Math.sin(p.age * p.fq + p.ph); cx.globalAlpha = f * tw; const z = p.sz; cx.drawImage(speck(col), p.x - z, p.y - z, 2 * z, 2 * z);
