@@ -16,22 +16,23 @@ function speck([r, g, b]) {
 // the walls' shimmer: light off moving water on wet rock, two drifting fields of soft blobs crossing, seen only through the walls' own pixels
 function caustic() {
   const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
-  for (let i = 0; i < 70; i++) { const px = rnd(0, 256), py = rnd(0, 256), r = rnd(10, 30);
-    for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { const gr = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); gr.addColorStop(0, "rgba(170,200,255,0.5)"); gr.addColorStop(1, "rgba(170,200,255,0)"); x.fillStyle = gr; x.fillRect(px + ox - r, py + oy - r, 2 * r, 2 * r); } }
+  for (let i = 0; i < 34; i++) { const px = rnd(0, 256), py = rnd(0, 256), r = rnd(12, 34);
+    for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { const gr = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); gr.addColorStop(0, "rgba(90,140,255,0.85)"); gr.addColorStop(0.5, "rgba(70,110,255,0.3)"); gr.addColorStop(1, "rgba(60,90,255,0)"); x.fillStyle = gr; x.fillRect(px + ox - r, py + oy - r, 2 * r, 2 * r); } }
   return c;
 }
 
 export function makeLakeFx(after) {
   const cv = document.createElement("canvas"); Object.assign(cv.style, { position: "fixed", pointerEvents: "none", mixBlendMode: "screen", zIndex: "1", display: "none" }); after.after(cv);
   const cx = cv.getContext("2d"), mask = document.createElement("canvas"); mask.width = 224; mask.height = 288; const mx = mask.getContext("2d");
+  const gm = document.createElement("canvas"); gm.width = 448; gm.height = 576; const gmx = gm.getContext("2d"); const gw = document.createElement("canvas"); gw.width = 448; gw.height = 576; const gwx = gw.getContext("2d");
   const sh = document.createElement("canvas"); sh.width = 224; sh.height = 288; const sx = sh.getContext("2d"), CA = caustic();
   let trail = [], glints = [], scores = [], walls = [], seen = {}, wasMode = null, modeT = 0, T = 0, wallsFor = -1;
   const reset = () => { trail = []; glints = []; scores = []; seen = {}; };
 
   function readWalls(src) { // the walls' pixels, read once a level from the game's own picture as READY! shows (blue, nothing else blue on screen then)
     const d = src.getImageData(0, 0, 224, 288).data, m = mx.createImageData(224, 288); walls = [];
-    for (let i = 0; i < 224 * 288; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; if (b > 120 && r < 110 && g < 110 && b > r * 1.6) { walls.push(i); m.data[i * 4 + 3] = 255; } }
-    mx.putImageData(m, 0, 0);
+    for (let i = 0; i < 224 * 288; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; if (b > 120 && r < 110 && g < 110 && b > r * 1.6) { walls.push(i); m.data[i * 4] = 110; m.data[i * 4 + 1] = 140; m.data[i * 4 + 2] = 255; m.data[i * 4 + 3] = 255; } }
+    mx.putImageData(m, 0, 0); gmx.clearRect(0, 0, 448, 576); gmx.filter = "blur(5px)"; gmx.drawImage(mask, 0, 0, 448, 576); gmx.drawImage(mask, 0, 0, 448, 576); gmx.filter = "none"; gmx.drawImage(mask, 0, 0, 448, 576); /* (the walls spread into a soft halo: the glow's reach) */
   }
   // THE SCORE: the Sun style's own (../../src/render.js spawnScore / sunScores, ported as it is, the owner: "that's the exact effect I want"): it blazes
   // white-hot keeping a little of its own color, comes apart pixel by pixel, downwind side first, each pixel blown off on the wind, cooling (white, gold,
@@ -104,28 +105,31 @@ export function makeLakeFx(after) {
       const c = G.chars[n]; if (!c || c.hidden || (n !== "pac" && !c.target)) continue; const x = X(c.x), y = Y(c.y), o = seen[n];
       seen[n] = { x, y }; if (!o) continue; const mv = Math.hypot(x - o.x, y - o.y); if (mv < 0.05 || mv > 12) continue; /* (still, or through the tunnel) */
       const fr = c.frightened && c.frightened !== 0, col = n === "pac" ? COL.pac : c.dead ? COL.eyes : fr ? (G.frightened < 120 && Math.floor(G.frightened / 14) % 2 === 0 ? COL.white : COL.scared) : COL[n] || COL.white;
-      if (Math.random() < Math.min(0.7, mv * 0.5)) { const th = rnd(0, TAU), sp = rnd(6, 26), kind = Math.random(); trail.push({ x: x + rnd(-1.5, 1.5), y: y + rnd(-1.5, 1.5), vx: Math.cos(th) * sp, vy: Math.sin(th) * sp, age: 0, life: rnd(2.6, 5.5), sz: rnd(1.3, 2.4) * (c.dead ? 0.75 : 1), ph: rnd(0, TAU), fq: rnd(0.35, 1.15) * TAU, wf: rnd(0.2, 0.6), kind: kind < 0.2 ? 1 : kind > 0.935 ? 2 : 0, from: col, to: CAVE[Math.floor(Math.random() * CAVE.length)] }); }
+      for (let e = Math.random() < Math.min(1, mv * 0.6) ? (Math.random() < 0.5 ? 2 : 1) : 0; e > 0; e--) { const th = rnd(0, TAU), sp = rnd(22, 60), kind = Math.random(); trail.push({ x: x + rnd(-1.5, 1.5), y: y + rnd(-1.5, 1.5), vx: Math.cos(th) * sp, vy: Math.sin(th) * sp, age: 0, life: rnd(1.1, 2.0), sz: rnd(1.3, 2.4) * (c.dead ? 0.75 : 1), ph: rnd(0, TAU), fq: rnd(0.35, 1.15) * TAU, wf: rnd(0.2, 0.6), kind: kind < 0.2 ? 1 : kind > 0.935 ? 2 : 0, from: col, to: CAVE[Math.floor(Math.random() * CAVE.length)] }); }
     }
     // the walls' glints: a few at a time, each a slow breath of light on the rock
     if (run > 0 && walls.length && /^(ready|normal|ateGhost)$/.test(mode)) { if (glints.length < 34 && Math.random() < run * 22) { const i = walls[Math.floor(Math.random() * walls.length)]; glints.push({ x: (i % 224) + 0.5, y: Math.floor(i / 224) + 0.5, age: 0, life: rnd(1.4, 3.2), sz: rnd(2.5, 4.5) }); } }
 
-    for (const p of trail) { p.age += run; const dr = Math.pow(0.04, run); p.vx *= dr; p.vy *= dr; p.x += (p.vx + 0.9 * Math.sin(p.age * p.wf * TAU + p.ph)) * run; p.y += (p.vy + 0.7 * Math.cos(p.age * p.wf * 5 + p.ph) - 0.6) * run; } /* (a burst that slows to a hang, then wanders a little, as the cavern's own) */
+    for (const p of trail) { p.age += run; const dr = Math.pow(0.008, run); p.vx *= dr; p.vy *= dr; p.x += (p.vx + 0.9 * Math.sin(p.age * p.wf * TAU + p.ph)) * run; p.y += (p.vy + 0.7 * Math.cos(p.age * p.wf * 5 + p.ph) - 0.6) * run; } /* (a burst that slows to a hang, then wanders a little, as the cavern's own) */
     trail = trail.filter((p) => p.age < p.life); if (trail.length > 900) trail.splice(0, trail.length - 900);
     for (const p of glints) p.age += run; glints = glints.filter((p) => p.age < p.life);
     stepScores(run * 60);
 
     const sc = W / 224; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H);
     if (walls.length && /^(ready|normal|ateGhost)$/.test(mode)) { // the shimmer: two fields drifting across each other, through the walls' pixels only
-      sx.globalCompositeOperation = "source-over"; sx.clearRect(0, 0, 224, 288); sx.globalAlpha = 0.55;
-      for (const [vx, vy, ph] of [[7, 4, 0], [-5, 6, 97]]) { const ox = ((T * vx + ph) % 256 + 256) % 256, oy = ((T * vy + ph) % 256 + 256) % 256; for (let a = -1; a < 1; a++) for (let b = -1; b < 2; b++) sx.drawImage(CA, ox + a * 256, oy + b * 256); }
-      sx.globalAlpha = 1; sx.globalCompositeOperation = "destination-in"; sx.drawImage(mask, 0, 0);
-      cx.imageSmoothingEnabled = false; cx.globalAlpha = 0.55 + 0.1 * Math.sin(T * 0.7); cx.drawImage(sh, 0, 0, W, H); cx.globalAlpha = 1; cx.imageSmoothingEnabled = true;
+      sx.globalCompositeOperation = "source-over"; sx.clearRect(0, 0, 224, 288); sx.globalAlpha = 1;
+      for (const [vx, vy, ph] of [[13, 7, 0], [-9, 11, 97], [4, -12, 181]]) { const ox = ((T * vx + ph) % 256 + 256) % 256, oy = ((T * vy + ph) % 256 + 256) % 256; for (let a = -1; a < 1; a++) for (let b = -1; b < 2; b++) sx.drawImage(CA, ox + a * 256, oy + b * 256); }
+      gwx.globalCompositeOperation = "source-over"; gwx.clearRect(0, 0, 448, 576); gwx.drawImage(sh, 0, 0, 448, 576); gwx.globalCompositeOperation = "destination-in"; gwx.drawImage(gm, 0, 0); /* (the moving light, through the walls' halo) */
+      sx.globalCompositeOperation = "destination-in"; sx.drawImage(mask, 0, 0); /* (and sharp on the walls themselves) */
+      const br = 0.8 + 0.2 * Math.sin(T * 0.9) * Math.sin(T * 0.37 + 1); cx.globalCompositeOperation = "lighter";
+      cx.globalAlpha = 0.16 * br; cx.drawImage(gm, 0, 0, W, H); /* (a steady glow, breathing) */ cx.globalAlpha = 0.9 * br; cx.drawImage(gw, 0, 0, W, H);
+      cx.imageSmoothingEnabled = false; cx.globalAlpha = 0.5; cx.drawImage(sh, 0, 0, W, H); cx.globalAlpha = 1; cx.imageSmoothingEnabled = true; cx.globalCompositeOperation = "source-over";
     }
     cx.setTransform(sc, 0, 0, sc, 0, 0); cx.globalCompositeOperation = "lighter";
     const blue = speck([140, 175, 255]);
     for (const p of glints) { const e = Math.sin(Math.PI * p.age / p.life); cx.globalAlpha = 0.55 * e * e; const z = p.sz; cx.drawImage(blue, p.x - z, p.y - z, 2 * z, 2 * z); }
     for (const p of trail) { // a bright bead in a soft halo, its actor's color passing into one of the cavern's; most breathing, one in five twinkling, one in fifteen shining with a four-point glint
-      const u = Math.min(1, p.age / 1.4), q = Math.round(u * 6) / 6, col = [0, 1, 2].map((i) => Math.round(p.from[i] + (p.to[i] - p.from[i]) * q)), f = Math.min(1, p.age * 10) * Math.min(1, (p.life - p.age) / 1.2);
+      const u = Math.min(1, p.age / 0.6), q = Math.round(u * 6) / 6, col = [0, 1, 2].map((i) => Math.round(p.from[i] + (p.to[i] - p.from[i]) * q)), f = Math.min(1, p.age * 10) * Math.min(1, (p.life - p.age) / 0.6);
       const tw = p.kind === 1 ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 3 + p.ph), 2) : 0.8 + 0.2 * Math.sin(p.age * p.fq + p.ph); cx.globalAlpha = f * tw; const z = p.sz; cx.drawImage(speck(col), p.x - z, p.y - z, 2 * z, 2 * z);
       if (p.kind === 2) { const sh = Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 1.5 + p.ph), 6); if (sh > 0.02) { cx.globalAlpha = f * sh; const L = 5 * p.sz; cx.drawImage(STAR, p.x - L, p.y - L, 2 * L, 2 * L); } } }
     drawScores();
