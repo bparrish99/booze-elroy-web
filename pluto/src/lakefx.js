@@ -53,9 +53,15 @@ export function makeLakeFx(after) {
     for (let k = 0; k < w * 20; k++) { const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2]; if (is(r, g, b)) { const x = x0 + (k % w), y = y0 + Math.floor(k / w); blot.push([x, y]); px.push([x + 0.5 - cx0, y + 0.5 - cy0, r, g, b]); } }
     if (!px.length) return false; const W = solarWind(T);
     const ux = Math.cos(W.a), uy = Math.sin(W.a), along = px.map(([x, y]) => x * ux + y * uy), lo = Math.min(...along), hi = Math.max(...along), tint = px[Math.floor(px.length / 2)];
-    scores.push({ blot, is, fruit, age: 0, cx: cx0, cy: cy0, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
+    scores.push({ rows: [Math.min(...blot.map((b) => b[1])) - 2, Math.max(...blot.map((b) => b[1])) + 2], /* (give or take a row: Pac-Man had hidden the top row, and it stayed) */ box: [x0, y0, w], has: new Set(blot.map(([x, y]) => x + "," + y)), dir: [ux, uy, lo, hi], blot, is, fruit, age: 0, cx: cx0, cy: cy0, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
       drift: rnd(0.45, 1.7), slant: rnd(-0.6, 0.6), spin: (Math.random() < 0.5 ? -1 : 1) * rnd(0.0025, 0.013) / (fruit ? Math.sqrt(3) : 1), /* (a wide one turns slower, as there) */ wob: rnd(0.3, 0.8), wobF: rnd(0.03, 0.08), wobP: rnd(0, 6.3), glow: glowOf(tint[2], tint[3], tint[4]),
       parts: px.map(([x, y, r, gg, b], k) => ({ lx: x, ly: y, x: 0, y: 0, vx: 0, vy: 0, free: -1, rgb: [r, gg, b], at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6, to: CAVE[Math.floor(Math.random() * CAVE.length)], tw: Math.random() < 0.2, z: rnd(1.3, 2.2) })) }); return true;
+  }
+  function growScore(src, f) { // (the fruit's score, while it still stands whole: pixels Pac-Man covered as it appeared, taken in as he moves off; only a quarter came apart, the owner)
+    const [x0, y0, w] = f.box, d = src.getImageData(x0, y0, w, 20).data, [ux, uy, lo, hi] = f.dir;
+    for (let k = 0; k < w * 20; k++) { const x = x0 + (k % w), y = y0 + Math.floor(k / w), key = x + "," + y; if (f.has.has(key) || y < f.rows[0] || y > f.rows[1] || !f.is(d[k * 4], d[k * 4 + 1], d[k * 4 + 2])) continue; /* (in the score's own rows: Pinky is the same pink) */
+      f.has.add(key); f.blot.push([x, y]); const lx = x + 0.5 - f.cx, ly = y + 0.5 - f.cy, al = lx * ux + ly * uy;
+      f.parts.push({ lx, ly, x: 0, y: 0, vx: 0, vy: 0, free: -1, rgb: [d[k * 4], d[k * 4 + 1], d[k * 4 + 2]], at: SCORE_HOLD + (1 - Math.min(1, Math.max(0, (al - lo) / Math.max(1, hi - lo)))) * SCORE_SPREAD + Math.random() * 10, off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6, to: CAVE[Math.floor(Math.random() * CAVE.length)], tw: Math.random() < 0.2, z: rnd(1.3, 2.2) }); }
   }
   const body = (f, p) => { const c = Math.cos(f.ang), sn = Math.sin(f.ang); return [f.cx + f.dx + p.lx * c - p.ly * sn, f.cy + f.dy + p.lx * sn + p.ly * c]; };
   function stepScores(dt) { // dt in 60ths
@@ -101,6 +107,7 @@ export function makeLakeFx(after) {
     const fl = inGame && G.fruitScoreTimer && G.fruitScoreTimer !== 0; /* (the fruit's score: the same, from where the fruit was; the game plays on under it) */
     if (fl && !seen.fruit) { const cm = core && core.getCurrentMaze ? core.getCurrentMaze() : null, at = cm && cm.fruitLoc; if (at && catchScore(src, X(at.x), Y(at.y), 28, PINK, true)) seen.fruit = true; /* (until it's drawn: the first frames it isn't yet) */ }
     if (!fl) seen.fruit = false;
+    if (fl) for (const f of scores) if (f.fruit && f.age < 50) growScore(src, f);
     if (fl) for (const f of scores) if (f.fruit) { const xs = f.blot.map((b) => b[0]), ys = f.blot.map((b) => b[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1, d = src.getImageData(x0, y0, w, h).data; for (const [x, y] of f.blot) { const k = ((y - y0) * w + x - x0) * 4; if (f.is(d[k], d[k + 1], d[k + 2])) src.clearRect(x, y, 1, 1); } } /* (only what's still the score's pink: Pac-Man may be passing over it) */
     if (mode === "ateGhost") for (const f of scores) if (!f.fruit) for (const [x, y] of f.blot) src.clearRect(x, y, 1, 1); // (the game's own copy of the score away: ours stands in its place)
 
@@ -136,14 +143,6 @@ export function makeLakeFx(after) {
       const u = Math.min(1, p.age / 0.6), q = Math.round(u * 6) / 6 * 0.67, /* (two thirds of the way toward the cavern's color: the owner) */ col = [0, 1, 2].map((i) => Math.round(p.from[i] + (p.to[i] - p.from[i]) * q)), f = Math.min(1, p.age * 10) * Math.min(1, (p.life - p.age) / 0.4);
       const tw = p.kind === 1 ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 3 + p.ph), 2) : 0.8 + 0.2 * Math.sin(p.age * p.fq + p.ph); cx.globalAlpha = f * tw; const z = p.sz; cx.drawImage(speck(col), p.x - z, p.y - z, 2 * z, 2 * z);
       if (p.kind === 2) { const sh = Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 1.5 + p.ph), 6); if (sh > 0.02) { cx.globalAlpha = f * sh; const L = 5 * p.sz; cx.drawImage(STAR, p.x - L, p.y - L, 2 * L, 2 * L); } } }
-    if (inGame && G.dots && G.powers) { // THE DOTS AND ENERGIZERS (the owner: "have the dots shimmer and shine with a little of the cavern's light motif, and give the energizers that four-point dealie"): each dot a soft halo in its own pink, touched by a cavern color, breathing on its own beat (one in five twinkling); each energizer the four-point glint, swelling and easing
-      const hsh = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
-      for (const d of G.dots) { const h = hsh(d.x, d.y), h2 = hsh(d.y + 7, d.x + 3), c = CAVE[Math.floor(h * CAVE.length)], col = [Math.round(255 * 0.65 + c[0] * 0.35), Math.round(184 * 0.65 + c[1] * 0.35), Math.round(174 * 0.65 + c[2] * 0.35)];
-        const tw = h2 < 0.2 ? 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(T * (2 + 3 * h) + h2 * 40), 3) : 0.45 + 0.3 * Math.sin(T * (0.8 + 1.2 * h) + h2 * 40);
-        cx.globalAlpha = 0.75 * tw; cx.drawImage(speck(col), X(d.x * 8 + 4) - 3.5, Y(d.y * 8 + 4) - 3.5, 7, 7); }
-      for (const o of G.powers) { const x = X(o.x * 8 + 4), y = Y(o.y * 8 + 4), h = hsh(o.x, o.y), k = 0.5 + 0.5 * Math.sin(T * 1.3 + h * 20), L = 7 + 5 * k;
-        cx.globalAlpha = 0.45 + 0.35 * k; cx.drawImage(STAR, x - L, y - L, 2 * L, 2 * L); cx.globalAlpha = 0.5 + 0.3 * k; cx.drawImage(speck([255, 200, 190]), x - 5, y - 5, 10, 10); }
-    }
     drawScores();
     cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over";
   }
