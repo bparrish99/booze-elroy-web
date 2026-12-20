@@ -67,12 +67,14 @@ export function makeAttract(S) { // S: the beach page's hooks (shore.js): B, OFF
       const p0 = P(a, h), p1 = P(b, h), mid = [(p0[0] + p1[0]) / 2, h + 0.15, (p0[2] + p1[2]) / 2]; return pathOf([[...p0, p0[0] + dx, 1.4, p0[2] + dz], [...mid, mid[0] + dx, 1.4, mid[2] + dz], [...p1, p1[0] + dx, 1.4, p1[2] + dz]], SHOT); }],
   };
   /* (out in space, on the other page (main.js demoFar): each a jump there, as the dev shortcuts, then a gentle move from where you'd arrive; that page draws them) */
-  const FAR = { base: ["base:lab", "base:garden", "base:bed", "base:lounge", "base:garage"], station: ["station:lounge", "station:games", "station:bunks"], lab: ["lab", "mushrooms", "grotto"], garden: ["garden"], city: ["city", "city", "city:park", "city:key", "city:keyout", "city:cherry", "city:cherryview"], pluto: ["rock"], bar: ["bar"] }; /* (pluto: an arc round the magic rock, its game on the wall; the ghost pen bar; its cellar left out for now: the shot looked at the lift's inside) */ /* (the base and the station: from inside their rooms, never their hallways: the owner, 2026-12-20; the hangar and the ship left out for now: dark, and a dashboard of hints; the lab's ramp too: a dark tunnel) */
+  const FAR = { base: ["base:lab", "base:garden", "base:bed", "base:lounge", "base:garage"], station: ["station:lounge", "station:view"] /* (only the viewing room, Pluto in its window: the games room and the bunks were the dull part (the owner, 2026-12-20)) */, lab: ["lab", "mushrooms", "grotto"], garden: ["garden"], city: ["city", "city", "city:park", "city:key", "city:keyout", "city:cherry", "city:cherryview"], pluto: ["rock"], bar: ["bar"] }; /* (pluto: an arc round the magic rock, its game on the wall; the ghost pen bar; its cellar left out for now: the shot looked at the lift's inside) */ /* (the base and the station: from inside their rooms, never their hallways: the owner, 2026-12-20; the hangar and the ship left out for now: dark, and a dashboard of hints; the lab's ramp too: a dark tunnel) */
   if (S.far) for (const [n, jumps] of Object.entries(FAR)) PLACES["far:" + n] = jumps.map((j) => () => ({ secs: SHOT, far: j }));
   const NAMES = Object.keys(PLACES);
 
   let on = false, loaded = null, lastShot = {}, force = null, arrivals = 0, place = null, path = null, t = 0, phase = "", ph = 0, next = null, saved = null, last = null, stopping = false;
-  const pick = () => { const c = NAMES.filter((n) => n !== last); return c[Math.floor(Math.random() * c.length)]; };
+  /* (the island, the great hall and the maze together come up about as often as one other place: "too many museum shots, external and internal" (the owner, 2026-12-20)) */
+  const OFTEN = { island: 0.4, museum: 0.4, maze: 0.4 };
+  const pick = () => { const c = NAMES.filter((n) => n !== last), w = c.map((n) => OFTEN[n] ?? 1); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < c.length; i++) if ((r -= w[i]) < 0) return c[i]; return c[c.length - 1]; };
   /* (the next place is loaded while this one still shows; it's swapped in only once the screen is black) */
   function go(name) { next = name; loaded = null; S.load(name).then(() => { if (on && next === name) loaded = name; }).catch((e) => { console.error(e); if (on && next === name) { last = name; go(pick()); } }); }
   function arrive() { const name = loaded; loaded = null; next = null; const L = PLACES[name], c = L.map((_, i) => i).filter((i) => L.length < 2 || i !== lastShot[name]), i = force ?? c[Math.floor(Math.random() * c.length)]; force = null; lastShot[name] = i; const sh = L[i]();
@@ -88,14 +90,14 @@ export function makeAttract(S) { // S: the beach page's hooks (shore.js): B, OFF
     start(only) { if (on) return; on = true; stopping = false; saved = S.save(); last = null; black.style.opacity = 0; phase = "out"; ph = 0; place = saved.where; path = null; document.documentElement.classList.add("nocursor"); go(only || pick()); },
     stop() { if (!on || stopping) return; stopping = true; phase = "out"; ph = +black.style.opacity || 0; /* (down to black from wherever it's got to, then back where you were) */ },
     // dev: straight to a place (its shot number shot, or any), t seconds in
-    jump(name, at = 0, shot = null) { force = shot; const n0 = arrivals; if (!on) this.start(name); else { phase = "out"; ph = 1; go(name); } const w = () => { if (arrivals > n0 && place === name && path) { t = at; phase = "run"; black.style.opacity = 0; } else setTimeout(w, 100); }; w(); },
+    jump(name, at = 0, shot = null) { force = shot; const n0 = arrivals; if (!on) this.start(name); else { phase = "out"; ph = 1; go(name); } const w = () => { if (arrivals > n0 && place === name && path) { if (at >= 0) { t = at; phase = "run"; black.style.opacity = 0; } } else setTimeout(w, 100); }; w(); }, /* (at < 0: its own fade in, as a run would) */
     frame(dt) {
       if (path) { t += dt; if (path.at) view(dt); } S.frame(place, dt);
       if (phase === "out") { ph += dt / FADE_OUT; const k = Math.min(1, ph); black.style.opacity = Math.max(k, +black.style.opacity || 0).toFixed(3); 
         if (ph >= 1) { if (stopping) { on = false; stopping = false; path = null; place = null; next = null; camera.near = 0.05; S.restore(saved); document.documentElement.classList.remove("nocursor"); black.style.transition = "opacity 1200ms"; black.style.opacity = 0; setTimeout(() => { black.style.transition = "none"; }, 1300); return; } phase = "wait"; } }
       else if (phase === "wait") { black.style.opacity = 1; if (loaded) arrive(); }
       else if (phase === "entering") black.style.opacity = 1;
-      else if (phase === "settle") { black.style.opacity = 1; ph += dt / SETTLE; if (ph >= 1) { phase = "in"; ph = 0; } }
+      else if (phase === "settle") { black.style.opacity = 1; ph += dt / SETTLE; if ((ph >= 1 && (!path?.far || !S.moving || S.moving())) || ph > 20) { phase = "in"; ph = 0; } } /* (out in space, black until its move has begun) */
       else if (phase === "in") { ph += dt / FADE_IN; black.style.opacity = (1 - smooth(ph)).toFixed(3); if (ph >= 1) phase = "run"; }
       else if (phase === "run" && path && t >= path.secs - FADE_OUT) { phase = "out"; ph = 0; go(pick()); }
     },
