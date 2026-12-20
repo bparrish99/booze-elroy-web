@@ -89,6 +89,6 @@ export function makeCar(scene, { paint, drivable, cars, carSize, spot }) {
       body.visible = !S.drive; pit.visible = S.drive; if (S.drive) cab.update(dt, S, ctl); /* (from the seat: the cockpit, not the body) */
       G.position.set(S.x, S.y, S.z); G.rotation.y = -S.yaw; body.rotation.set(S.roll, 0, S.pitch); tilt.rotation.set(S.roll, 0, S.pitch);
       for (const wl of wheels) { wl.turn.rotation.y = wl.front ? -S.steer : 0; wl.spin.rotation.z = -S.spin; }
-      lit.color.setRGB(S.drive ? 6 : 0.5, S.drive ? 5.6 : 0.48, S.drive ? 4.6 : 0.4); tail.color.setRGB(S.drive ? (k && k.go < 0 && vf > 0.3 ? 9 : 2.6) : 0.35, S.drive ? 0.08 : 0.01, S.drive ? 0.04 : 0.005); pool.material.uniforms.uK.value += ((S.drive ? 1 : 0) - pool.material.uniforms.uK.value) * Math.min(1, dt * 4); } };
+      const on = S.drive && !S.dark; /* (L: the headlights off and on; the owner, 2026-12-19) */ lit.color.setRGB(on ? 6 : 0.5, on ? 5.6 : 0.48, on ? 4.6 : 0.4); tail.color.setRGB(S.drive ? (k && k.go < 0 && vf > 0.3 ? 9 : 2.6) : 0.35, S.drive ? 0.08 : 0.01, S.drive ? 0.04 : 0.005); pool.material.uniforms.uK.value += ((on ? 1 : 0) - pool.material.uniforms.uK.value) * Math.min(1, dt * 4); } };
   api.frame(0, null); return api;
 }

@@ -217,3 +217,4 @@ THE CAR'S KEYS (2026-12-19, night; the owner: "in the car, let's change CTRL to 
   - The fourteen named stores: the same places before and after.
 - THE BULLETIN BOARD (2026-12-19): widened to 2.5 m, two lamps; LIVE JAZZ on the left, CHERRY ON TOP on the right (black and gold, NOW OPEN · 80 FLOORS UP, the cherries in neon, 2 FOR 1, DRINKS · ALL NIGHT, MARTINI AVE & 1ST ST, the express elevator to the 80th floor · dress to impress).
 - THE CAR'S HAND BRAKE ON SPACE (2026-12-19, night): Ctrl as the hand brake ran into the browser (outside full screen, Ctrl+W closes the tab); Space added as the hand brake (Ctrl still works), the hint now shows Space. The owner: "space works great, let's just leave it at that".
+- THE CAR'S LIGHTS (2026-12-19, night): the owner: "how about L for lights". L in the car turns the headlights off and on (the pool of light on the road, the lamps on the nose, the green headlight lamp on the dash); on each time you get in; the hint shows it.
