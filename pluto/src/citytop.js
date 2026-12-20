@@ -13,7 +13,7 @@ import { makeGhost } from "./citybar.js";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // where it is: the lot (x 259-291, z 35-77), its middle; the shaft's top, the lounge's floor and height; the round room's radii (core, back bar, counter, stools, the
 // fixed floor, the windows); the ring's turn (radians a second)
-export const TOP = { CX: 275, CZ: 56, SHAFT: 318, Y1: 321, H: 4.4, RC: 3.2, RB: 3.9, RK0: 5.4, RK1: 6.15, RS: 6.85, RF: 9.2, RW: 17.2, SPIN: 2 * PI / 720, LH: 7, FLOOR: 80 };
+export const TOP = { CX: 275, CZ: 56, SHAFT: 318, Y1: 321, H: 4.4, RC: 3.2, RB: 3.9, RK0: 5.4, RK1: 6.15, RS: 6.85, RF: 9.2, RW: 17.2, LEAN: 1.5, SPIN: 2 * PI / 720, LH: 7, FLOOR: 80 };
 export const LOBBY = { X0: 259.3, X1: 290.7, Z0: 35.3, Z1: 76.7, Y: 0.15, GX: 259.25, CORE: [272.2, 49, 282, 63], D1: [52.4, 54.2], D2: [57.8, 59.6], RV: 56 };
 const CAR = { x0: 272.2, x1: 274.6, z0: 54.9, z1: 57.1, d0: 55.35, d1: 56.65, H: 2.7, IN: 272.36 }, RIDE = 16, ACC = 2.5;
 const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };
@@ -68,7 +68,7 @@ function bagger() { const B = new Map(), m4 = new THREE.Matrix4(), q = new THREE
     into(parent) { for (const [mat, L] of B) { const o = new THREE.Mesh(mergeGeometries(L), mat); o.frustumCulled = false; parent.add(o); } B.clear(); } }; return api; }
 
 export function makeTop({ scene, renderer, U, GLSL }) {
-  const { CX, CZ, SHAFT, Y1, H, RC, RB, RK0, RK1, RS, RF, RW } = TOP, LY = LOBBY.Y;
+  const { CX, CZ, SHAFT, Y1, H, RC, RB, RK0, RK1, RS, RF, RW } = TOP, RWT = RW + TOP.LEAN, LY = LOBBY.Y; /* (the glass leans out: at the floor RW, at the top RWT; the owner, 2026-12-19: "windows angled out so you can see over the sides a little more") */
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.1).texture; /* (blurred more: at a glancing look its bright panels burned white patches across the marble) */ pm.dispose();
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.7, fog: false, envMap: env, envMapIntensity: 0.08, ...o });
   const glow = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0] * k, c[1] * k, c[2] * k), toneMapped: false, fog: false });
@@ -174,9 +174,10 @@ export function makeTop({ scene, renderer, U, GLSL }) {
   const GAP = 0.21, KG = 0.2; /* (the half-angle of the core's door; of the passage through the bar, at the counter) */
   { const b = bagger(), put = (g, m, x = 0, y = 0, z = 0, ry = 0) => b.put(g, m, CX + x, Y1 + y, CZ + z, ry);
     put(annulus(0, RF, 0, 2 * PI, 96, 0.001, true, 3), M.black); put(annulus(RF - 0.06, RF + 0.06, 0, 2 * PI, 128, 0.006), M.brass); /* (the fixed floor, black marble; the brass seam where the ring turns) */
-    put(annulus(RW - 0.32, RW, 0, 2 * PI, 36, 0.48), M.black); put(band(RW - 0.32, 0, RW - 0.32, 0.48, 0, 2 * PI, 36, false), M.wal); put(annulus(RF + 0.06, RW - 0.32, 0, 2 * PI, 36, -0.02), M.dark); /* (the sill all round, a ledge to lean on; the floor under the ring) */
-    for (let k = 0; k < 36; k++) { const a = k * PI / 18; put(new THREE.BoxGeometry(0.08, H - 0.48, 0.1), M.bronze, (RW - 0.02) * Math.cos(a), 0.48 + (H - 0.48) / 2, (RW - 0.02) * Math.sin(a), -a); } /* (the mullions, one at each facet's corner) */
-    put(annulus(0, RW + 0.05, 0, 2 * PI, 72, H, false), M.dark); put(band(RW - 0.9, H - 0.35, RW - 0.9, H, 0, 2 * PI, 72, false), M.dark); put(annulus(RW - 0.9, RW, 0, 2 * PI, 72, H - 0.35, false), M.dark); put(annulus(RW - 0.86, RW - 0.7, 0, 2 * PI, 72, H - 0.36, false), M.warm); /* (the ceiling, a soffit round the windows with a line of warm light in it) */
+    put(annulus(RW - 0.32, RW + 0.02, 0, 2 * PI, 36, 0.004), M.black); put(annulus(RF + 0.06, RW - 0.32, 0, 2 * PI, 36, -0.02), M.dark); /* (a black marble border at the glass's foot; the floor under the ring) */
+    for (const y of [0.98, 0.5]) put(arcTube(RW - 0.12, y, 0, 2 * PI, y > 0.9 ? 0.026 : 0.014, 144), M.brass); for (let k = 0; k < 72; k++) { const a = (k + 0.5) * PI / 36; put(new THREE.CylinderGeometry(0.016, 0.02, 0.98, 8), M.brass, (RW - 0.12) * Math.cos(a), 0.49, (RW - 0.12) * Math.sin(a)); } /* (a brass rail to lean on, low, the glass going on down past it to the floor) */
+    { const hh = H - 0.3 - 0.02, L = Math.hypot(TOP.LEAN, hh), tilt = Math.atan2(TOP.LEAN, hh), rm = (RW + RWT) / 2 - 0.03; for (let k = 0; k < 36; k++) { const a = k * PI / 18; put(new THREE.BoxGeometry(0.08, L, 0.1).rotateZ(-tilt), M.bronze, rm * Math.cos(a), 0.02 + hh / 2, rm * Math.sin(a), -a); } } /* (the mullions, one at each facet's corner) */
+    put(annulus(0, RWT + 0.05, 0, 2 * PI, 72, H, false), M.dark); put(band(RWT, H - 0.31, RWT, H, 0, 2 * PI, 36, false), M.dark); put(annulus(RW - 0.9, RWT, 0, 2 * PI, 72, H - 0.31, false), M.dark); put(band(RW - 0.9, H - 0.35, RW - 0.9, H, 0, 2 * PI, 72, false), M.dark); put(annulus(RW - 0.9, RW, 0, 2 * PI, 72, H - 0.35, false), M.dark); put(annulus(RW - 0.86, RW - 0.7, 0, 2 * PI, 72, H - 0.36, false), M.warm); /* (the ceiling, a soffit round the windows with a line of warm light in it) */
     // the core: dark walnut round the elevator, the door's little vestibule; the back bar round it: glass shelves of bottles in front of a warm glowing band
     put(band(RC, 0, RC, H, PI + GAP, 3 * PI - GAP, 64, true, 1.6, 3.2), M.wal); put(new THREE.BoxGeometry(0.4, H - 2.3, (CAR.d1 - CAR.d0) + 0.02), M.wal, CAR.x0 - 0.2 - CX, 2.3 + (H - 2.3) / 2, 0);
     for (const s of [-1, 1]) put(new THREE.PlaneGeometry(0.42, 2.3), M.brass, CAR.x0 - 0.21 - CX, 1.15, s * (CAR.d1 - CAR.d0) / 2, s > 0 ? PI : 0);
@@ -196,7 +197,7 @@ export function makeTop({ scene, renderer, U, GLSL }) {
     for (const a of stoolA) { const x = RS * Math.cos(a), z = RS * Math.sin(a); put(new THREE.CylinderGeometry(0.2, 0.23, 0.02, 18), M.chrome, x, 0.01, z); put(new THREE.CylinderGeometry(0.028, 0.028, 0.72, 8), M.chrome, x, 0.38, z); put(new THREE.TorusGeometry(0.16, 0.012, 6, 20).rotateX(PI / 2), M.chrome, x, 0.3, z); put(new THREE.CylinderGeometry(0.2, 0.19, 0.1, 20), M.velvet, x, 0.8, z); }
     b.into(topG); topG.userData.stoolA = stoolA;
     // the glass: a faceted ring, recessed a little behind the sill's face
-    { const g = band(RW, 0.48, RW, H - 0.3, 0, 2 * PI, 36, false), o = new THREE.Mesh(g, glassM); o.position.set(CX, Y1, CZ); o.renderOrder = 5; topG.add(o); }
+    { const g = band(RW, 0.0, RWT, H - 0.3, 0, 2 * PI, 36, false), o = new THREE.Mesh(g, glassM); o.position.set(CX, Y1, CZ); o.renderOrder = 5; topG.add(o); }
     // the bottles on the back bar's shelves (one draw), each its own color, lit from behind
     { const bot = new THREE.LatheGeometry([[0, 0], [0.04, 0], [0.041, 0.2], [0.034, 0.25], [0.014, 0.29], [0.014, 0.36], [0, 0.36]].map(([a, c]) => new THREE.Vector2(a, c)), 10), BC = [0x2c5a1c, 0x5a2a0c, 0x8a5a1a, 0xc8c0a0, 0x1a3a5a, 0x6a1010, 0xb07020, 0x203a20, 0xd8d0b0, 0x401010], L = [];
       for (const y of [0.97, 1.47, 1.97]) { const n = Math.floor((2 * PI - 0.72) * (RC + 0.2) / 0.105); for (let i = 0; i < n; i++) { if (r1() < 0.1) continue; const a = PI + BB + 0.03 + i / n * (2 * PI - 2 * BB - 0.06), r = RC + 0.15 + 0.15 * r1(); L.push([r * Math.cos(a), y, r * Math.sin(a), 0.8 + 0.45 * r1(), BC[Math.floor(r1() * BC.length)]]); } }
@@ -272,14 +273,14 @@ export function makeTop({ scene, renderer, U, GLSL }) {
     fragmentShader: `${GLSL}\nuniform sampler2D uTx; uniform float uK; varying vec3 vW; varying vec2 vUv; void main() { vec3 c = texture2D(uTx, vUv).rgb * uK; float d = length(vW - cameraPosition); gl_FragColor = vec4(c * exp(-d * uDen * 0.8), 1.0); }` });
   { const b = bagger(), at = (g, m, y = 0) => b.put(g, m, CX, y, CZ);
     at(band(15.7, SHAFT, RW + 0.2, Y1, 0, 2 * PI, 72), fogM([0.03, 0.025, 0.02], 0.9)); at(annulus(0, 15.7, 0, 2 * PI, 72, SHAFT, false), fogM([0.02, 0.02, 0.02]));
-    at(band(RW + 0.2, Y1, RW + 0.2, Y1 + 0.48, 0, 2 * PI, 36), fogM([0.045, 0.035, 0.025])); at(annulus(RW, RW + 0.2, 0, 2 * PI, 36, Y1 + 0.48), fogM([0.045, 0.035, 0.025]));
-    at(band(RW + 0.3, Y1 + H - 0.3, RW + 0.3, Y1 + H + 3.2, 0, 2 * PI, 72), fogM([0.04, 0.032, 0.024])); at(annulus(RW, RW + 0.3, 0, 2 * PI, 72, Y1 + H - 0.3, false), fogM([0.04, 0.032, 0.024]));
-    at(band(RW + 0.3, Y1 + H + 3.2, 6.5, Y1 + H + 6.2, 0, 2 * PI, 72), fogM([0.025, 0.022, 0.02])); at(band(0.55, Y1 + H + 6.0, 0.14, Y1 + 41, 0, 2 * PI, 12), fogM([0.05, 0.05, 0.05])); at(annulus(0, 6.5, 0, 2 * PI, 72, Y1 + H + 6.2), fogM([0.025, 0.022, 0.02]));
+    at(band(RW + 0.2, Y1 - 0.1, RW + 0.2, Y1 + 0.02, 0, 2 * PI, 36), fogM([0.045, 0.035, 0.025])); at(annulus(RW, RW + 0.2, 0, 2 * PI, 36, Y1 + 0.02), fogM([0.045, 0.035, 0.025]));
+    at(band(RWT + 0.3, Y1 + H - 0.3, RWT + 0.3, Y1 + H + 3.2, 0, 2 * PI, 72), fogM([0.04, 0.032, 0.024])); at(annulus(RWT, RWT + 0.3, 0, 2 * PI, 72, Y1 + H - 0.3, false), fogM([0.04, 0.032, 0.024]));
+    at(band(RWT + 0.3, Y1 + H + 3.2, 6.5, Y1 + H + 6.2, 0, 2 * PI, 72), fogM([0.025, 0.022, 0.02])); at(band(0.55, Y1 + H + 6.0, 0.14, Y1 + 41, 0, 2 * PI, 12), fogM([0.05, 0.05, 0.05])); at(annulus(0, 6.5, 0, 2 * PI, 72, Y1 + H + 6.2), fogM([0.025, 0.022, 0.02]));
     b.into(out);
     { const [c, x] = canvas(4096, 320), seg = 4096; cherries(x, 260, 168, 110, true); const pass = (col, lw, bl, a) => { x.save(); x.globalAlpha = a; x.strokeStyle = col; x.lineWidth = lw; x.shadowColor = col; x.shadowBlur = bl; x.font = "bold 210px 'Arial Narrow', 'Liberation Sans Narrow', Arial, sans-serif"; x.textAlign = "left"; x.textBaseline = "middle"; const s = "CHERRY  ON  TOP"; let w = x.measureText(s).width; const sx = Math.min(1, 3500 / w); x.translate(430, 165); x.scale(sx, 1); x.strokeText(s, 0, 0); x.restore(); };
       pass("#ff2440", 26, 40, 0.35); pass("#ff2440", 11, 14, 0.85); pass("#fff0f0", 4, 0, 0.95); void seg; const t = tex(c); t.wrapS = THREE.RepeatWrapping; t.repeat.x = -3; /* (read from outside: the band runs the other way) */
-      const o = new THREE.Mesh(band(RW + 0.34, Y1 + H + 0.1, RW + 0.34, Y1 + H + 2.9, 0, 2 * PI, 144, true, (RW + 0.34) * 2 * PI, 2.8), neonFog(t, 2.2)); o.position.set(CX, 0, CZ); o.renderOrder = 6; out.add(o); }
-    { const g = band(RW + 0.05, Y1 + 0.5, RW + 0.05, Y1 + H - 0.3, 0, 2 * PI, 36), m = new THREE.ShaderMaterial({ uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, vertexShader: "varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+      const o = new THREE.Mesh(band(RWT + 0.34, Y1 + H + 0.1, RWT + 0.34, Y1 + H + 2.9, 0, 2 * PI, 144, true, (RWT + 0.34) * 2 * PI, 2.8), neonFog(t, 2.2)); o.position.set(CX, 0, CZ); o.renderOrder = 6; out.add(o); }
+    { const g = band(RW + 0.05, Y1 + 0.05, RWT + 0.05, Y1 + H - 0.3, 0, 2 * PI, 36), m = new THREE.ShaderMaterial({ uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, vertexShader: "varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
       fragmentShader: `${GLSL}\nvarying vec3 vW; varying vec2 vUv; void main() { float d = length(vW - cameraPosition), far = smoothstep(30.0, 160.0, d); float v = vUv.y / ${(H - 0.8).toFixed(2)}; vec3 c = vec3(1.0, 0.6, 0.3) * (0.1 + 0.22 * smoothstep(0.75, 1.0, v) + 0.12 * (1.0 - smoothstep(0.0, 0.2, v))) * (0.85 + 0.3 * h2(floor(vec2(vUv.x * 0.6, 0.0)))); gl_FragColor = vec4(c * far * exp(-d * uDen * 0.8), 1.0); }` });
       const o = new THREE.Mesh(g, m); o.position.set(CX, 0, CZ); o.renderOrder = 6; out.add(o); } /* (from the street, the room's glow through the glass: a lit ring up in the dark, where you can't see the room itself) */ }
 
