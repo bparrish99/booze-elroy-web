@@ -21,7 +21,7 @@ import { airUniforms } from "./globe.js";
 import { makeVoyage } from "./voyage.js";
 
 import { makeOther } from "./crossing.js";
-import { wordWatch } from "./attract.js";
+import { wordWatch, straightRuns } from "./attract.js";
 import { pieces } from "./says.js";
 
 // (from the museum: this page is in a frame over the beach's, loaded out of sight, THE ELROY PROJECT's hall first; asleep until you step through the portal: arrive())
@@ -243,6 +243,7 @@ function tracks() {
 // ---- the camera: from the mast, or following behind. Playing the wall never moves it: you play from where you sit (the author). `glide` only brightens the paint a little
 let chase = null, glide = 0, at = null, bob = 0, rockSeen = false; const V = () => new THREE.Vector3(), eye = V(), aim = V(), m4 = new THREE.Matrix4(), roll = V();
 function view(dt) {
+  if (D.on && D.kind === "rock") { demoRock(dt); return; } /* (THE ATTRACT MODE round the rock: this page draws round its eye, so the camera's place is cam, the camera itself at 0) */
   if (foot) { walk.yaw += look.x; walk.pitch -= look.y; look.x = look.y = 0; eye.set(walk.x, walk.eye(dt), walk.z); const p = Math.cos(walk.pitch); aim.set(p * Math.cos(walk.yaw), Math.sin(walk.pitch), p * Math.sin(walk.yaw)); hatL += ((hat ? 1 : 0) - hatL) * Math.min(1, dt * 6); shared.uHat.value.set(aim.x, aim.y, aim.z, hatL < 0.01 ? 0 : hatL); hatLight.intensity = 18 * hatL; hatLight.target.position.copy(aim); aim.add(eye); roll.set(0, 1, 0); chase = null; glide += ((playing ? 1 : 0) - glide) * Math.min(1, dt * 2.2); camera.up.copy(roll); cam.copy(eye); camera.position.set(0, 0, 0); camera.lookAt(aim.sub(eye)); camera.updateMatrixWorld(); return; }
   shared.uHat.value.w = hatLight.intensity = 0;
   if (!look.drag && !playing /* (nothing moves your view while you play: the owner, 2026-12-12) */ && Math.hypot(rover.vx, rover.vz) > 2) { look.t += dt; if (look.t > 1.2) { look.x *= Math.exp(-dt * 1.6); look.y *= Math.exp(-dt * 1.6); } }
@@ -289,24 +290,36 @@ const DEMO_MOVE = { base: { dolly: 2.5, rise: 0.5, pan: 0.9, tilt: 0.03 }, stati
 /* (the base and the station: never their long hallways (the owner, 2026-12-20): each shot starts in one of their rooms, [the place, x, z, facing]) */
 const DEMO_SPOT = { "base:lab": ["base", 12, -12, -Math.PI / 2], "base:garden": ["base", 12, 12, Math.PI / 2], "base:bed": ["base", 30, -12.3, -Math.PI / 2], "base:lounge": ["base", 38.5, 0, 0], "base:garage": ["base", 25, 14, 0.9],
   "station:lounge": ["station", 17, 0, 0], "station:games": ["station", 21.5, 9.3, 2.56], "station:bunks": ["station", 21.5, -9.3, -2.56] };
-const D = { on: false, t: 0, t0: 0, p: null, q: null, m: null, dir: 1 }, DV = new THREE.Vector3(), DUP = new THREE.Vector3(0, 1, 0);
-function demoFarFrame(dt) { keys.clear(); look.x = look.y = 0; if (trip.at) tripFrame(dt); say("", 0); D.t += dt; /* (nothing on screen) */ if (D.t < 0.35 || !D.m) return; /* (a moment for the place to put its camera where you'd stand) */
+/* (Pluto's own: the bar (and its cellar) as the lift brings you in from the hangar, the surface as you come out of the bar; the rock's shot is its own, an arc round it) */
+async function demoPluto(j) { trip.drop(); if (j === "rock") { cabOff(); rockOn(); pass.scene = scene; bloom.strength = 0.32; bloom.threshold = 1; bloom.radius = 0.75; cap.value = 60000; camera.near = 0.08; camera.far = 14000; camera.updateProjectionMatrix(); rover.mesh.visible = caveMesh.visible = barDoor.mesh.visible = trail.mesh.visible = puffs.visible = true; foot = false; inside = true; lights = true; rover.reset(BUTTE.x + Math.cos(BUTTE.ang) * 150, BUTTE.z + Math.sin(BUTTE.ang) * 150, BUTTE.ang + Math.PI); out = true;
+    const a0 = BUTTE.ang + (Math.random() - 0.5) * 1.6, sw = (Math.random() < 0.5 ? 1 : -1) * 0.75, r0 = 75 + Math.random() * 35, r1 = 65 + Math.random() * 35, h0 = 3 + Math.random() * 5, h1 = 4 + Math.random() * 9;
+    D.arc = (f) => { const a = a0 + sw * f, r = r0 + (r1 - r0) * f, x = BUTTE.x + Math.cos(a) * r, z = BUTTE.z + Math.sin(a) * r; return [x, ground.height(x, z) + h0 + (h1 - h0) * f, z]; }; return; }
+  bar = await getBar(); openBar(false); say("", 0); if (j === "cellar") { const L = bar.lift; Object.assign(bar.me, { x: L.X + 1.7, z: L.Z, y: L.Y, yaw: Math.PI, pitch: 0 }); } }
+function demoRock(dt) { D.t += dt; const f = smooth(0, 1, D.t / 18), p = D.arc(f); cam.set(p[0], p[1], p[2]); camera.position.set(0, 0, 0); camera.up.set(0, 1, 0); camera.lookAt(near(BUTTE.x - p[0]), data.padH + BUTTE.artY * 0.8 - p[1], near(BUTTE.z - p[2])); camera.updateMatrixWorld(); if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); } say("", 0); cc.classList.remove("on"); $("brake").classList.remove("on"); $("controls").classList.remove("on"); }
+const D = { on: false, kind: "", arc: null, t: 0, t0: 0, p: null, q: null, m: null, dir: 1 }, DV = new THREE.Vector3(), DUP = new THREE.Vector3(0, 1, 0);
+/* (THE CITY: always its streets and its towers (the owner, 2026-12-20: the first shot "was just panning up the side of a building"): down one of its long avenues (the maze's straight runs, 10 tiles and more), over the middle of the street, low among the traffic lights or up at the third floor or high over it all, looking along it) */
+const cityRuns = straightRuns(10), CITY_T = 16; /* (city.js T: a tile in metres; that module loads only when you go there) */
+function cityShot() { const R = cityRuns[Math.floor(Math.random() * cityRuns.length)], [a, b] = Math.random() < 0.5 ? [R[0], R[1]] : [R[1], R[0]], P = (q) => [(q[0] + 0.5) * CITY_T, (q[1] + 0.5) * CITY_T], A = P(a), B = P(b), len = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len, go = Math.min(len - 40, 190), k = Math.random(), h0 = k < 0.4 ? 5 : k < 0.75 ? 14 : 45, h1 = h0 * (0.8 + Math.random() * 0.8);
+  return (f) => { const d = go * f, h = h0 + (h1 - h0) * f, x = A[0] + ux * d, z = A[1] + uz * d; return [x, h, z, x + ux * 60, h * 0.55, z + uz * 60]; }; }
+function demoFarFrame(dt) { keys.clear(); look.x = look.y = 0; if (trip.at) tripFrame(dt); else if (bar?.on) { barFrame(dt); cab?.place?.(bar.glassAt(innerWidth, innerHeight), false, cabDist()); } say("", 0); D.t += dt; /* (nothing on screen) */ if (D.t < 0.35 || !D.m) return; /* (a moment for the place to put its camera where you'd stand) */
+  if (D.abs) { const c = D.abs(smooth(0, 1, D.t / 18)); camera.position.set(c[0], c[1], c[2]); camera.up.set(0, 1, 0); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld(); camera.fov = 62; camera.near = 0.5; camera.updateProjectionMatrix(); return; }
   if (!D.p) { D.p = camera.position.clone(); D.q = camera.quaternion.clone(); D.t0 = D.t; }
   const f = smooth(0, 1, (D.t - D.t0) / 17.5), m = D.m, fw = DV.set(0, 0, -1).applyQuaternion(D.q); fw.y = 0; fw.normalize();
   camera.position.copy(D.p).addScaledVector(fw, m.dolly * f); camera.position.y += m.rise * f; camera.quaternion.copy(D.q); camera.rotateOnWorldAxis(DUP, m.pan * D.dir * (f - 0.5)); camera.rotateX(-m.tilt * f); camera.updateMatrixWorld(); if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); } }
 const demoFar = {
-  async enter(j) { if (!started) start(); if (playing) leave(); if (locked()) document.exitPointerLock(); D.on = true; asleep = false; awoke = 99; keys.clear(); say("", 0); D.m = null; const sp = DEMO_SPOT[j]; await trip.jump(sp ? sp[0] : j); if (sp) (sp[0] === "base" ? trip.base : trip.orbit).enter(sp[1], sp[2], sp[3]); audio?.ctx.resume(); D.t = 0; D.p = null; D.m = DEMO_MOVE[j] || DEMO_MOVE[j.split(":")[0]] || DEMO_MOVE.lab; D.dir = Math.random() < 0.5 ? 1 : -1; prev = performance.now(); },
-  leave() { D.on = false; asleep = true; awoke = 99; keys.clear(); cabOff(); setTimeout(() => { if (asleep) audio?.ctx.suspend(); }, 400); },
+  async enter(j) { if (!started) start(); if (playing) leave(); if (locked()) document.exitPointerLock(); D.on = true; D.kind = ""; D.abs = null; cc.style.visibility = "hidden"; asleep = false; awoke = 99; keys.clear(); say("", 0); D.m = null; if (bar?.on) { bar.on = false; barSound?.stop(); } const sp = DEMO_SPOT[j]; D.kind = j === "rock" ? "rock" : j === "bar" || j === "cellar" ? "bar" : "trip"; if (D.kind === "trip") await trip.jump(sp ? sp[0] : j); else await demoPluto(j); if (sp) (sp[0] === "base" ? trip.base : trip.orbit).enter(sp[1], sp[2], sp[3]); audio?.ctx.resume(); D.t = 0; D.p = null; D.m = DEMO_MOVE[j] || DEMO_MOVE[j.split(":")[0]] || DEMO_MOVE.lab; if (j === "city") D.abs = cityShot(); D.dir = Math.random() < 0.5 ? 1 : -1; prev = performance.now(); },
+  leave() { D.on = false; cc.style.visibility = ""; asleep = true; awoke = 99; keys.clear(); cabOff(); setTimeout(() => { if (asleep) audio?.ctx.suspend(); }, 400); },
   home() { return trip.jump("project"); }, /* (after a run from the beach: back to where the portal brings you, out of sight) */
   save: () => ({ at: trip.at }),
-  restore(sv) { D.on = false; asleep = false; keys.clear(); say("", 0); trip.jump(sv.at).catch(console.error); audio?.ctx.resume(); prev = performance.now(); canvas.focus(); }, /* (typed out here: back in the same place, where you'd arrive in it) */
+  restore(sv) { D.on = false; cc.style.visibility = ""; asleep = false; keys.clear(); say("", 0); trip.jump(sv.at).catch(console.error); audio?.ctx.resume(); prev = performance.now(); canvas.focus(); }, /* (typed out here: back in the same place, where you'd arrive in it) */
 };
 if (HOST) { addEventListener("keydown", (e) => { if (HOST.demo?.on) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) HOST.demo.stop(); } }, true); addEventListener("keydown", wordWatch(() => started && !asleep && !playing && !warping && !!trip.at, () => { if (locked()) document.exitPointerLock(); keys.clear(); HOST.demoGo(); }, () => keys.has("KeyD")), true); }
 let warming = false; const warmT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
 let prev = performance.now(), drawn = 0, acc = 0, slow = 0, n = 0; const DT = 1 / 120;
 function tick(now) {
   requestAnimationFrame(tick); const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; n++; if (resize) { resize = false; size(); }
-  if (D.on) { demoFarFrame(dt); if (audio) audio.frame(QUIET, -0.19); last.uniforms.uT.value = now / 1000; comp.render(dt); return; } /* (THE ATTRACT MODE) */
+  if (D.on && D.kind === "rock") { keys.clear(); look.x = look.y = 0; } /* (the surface: its own frame below, the camera taken over just before the picture) */
+  else if (D.on) { demoFarFrame(dt); if (audio) audio.frame(QUIET, -0.19); last.uniforms.uT.value = now / 1000; comp.render(dt); return; } /* (THE ATTRACT MODE) */
   pollPad(dt);
   if (maze && maze.on) { mazeFrame(dt); compass(); if (hintT > 0 && (hintT -= dt) <= 0) say("", 0); if (audio) audio.frame(QUIET, -0.19); last.uniforms.uT.value = now / 1000; comp.render(dt); pace(real); return; }
   if (asleep) { if (!trip.at) { at = wall(); if (askTrip && art) { askTrip = null; trip.jump("project").catch(sleepBad); } return; } if (!awoke) { if (!warming) { warming = true; renderer.setRenderTarget(warmT); const p = renderer.compileAsync(pass.scene, camera); renderer.setRenderTarget(null); p.catch(() => {}).then(() => { awoke = 1; }); } return; } if (awoke++ > 12) { if (awoke === 14) { cab?.run(false); sleepOk(); } return; } } // (made ready out of sight, a few pictures nobody sees, then still)

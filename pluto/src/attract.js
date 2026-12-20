@@ -12,6 +12,9 @@ import { path as MAZE, T } from "./mazehallgeo.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 
+// the maze's straight corridors (the museum's walk-through, the city's streets: the same pac maze, flooded from Pac-Man's start), min tiles or longer, [first tile, last tile]
+export function straightRuns(min) { const open = new Set(MAZE.map(([i, j]) => i + "," + j)), runs = []; for (const [di, dj] of [[1, 0], [0, 1]]) for (const [i, j] of MAZE) { if (open.has((i - di) + "," + (j - dj))) continue; let n = 0; while (open.has((i + di * (n + 1)) + "," + (j + dj * (n + 1)))) n++; if (n >= min) runs.push([[i, j], [i + di * n, j + dj * n]]); } return runs; }
+
 // the secret word, on either page: D and E also walk and act there, so an E straight after a tapped D (not one held to walk) and the M after it are held back
 // (on the beach's daybed E would start the panel's game); returns a keydown handler for the capture phase
 export function wordWatch(ok, go, held) { let typed = "", at = 0; return (e) => { if (e.repeat || e.key.length !== 1 || !ok()) return; const now = performance.now(), c = e.key.toLowerCase(); if (now - at > 1200) typed = ""; typed = (typed + c).slice(-4); at = now;
@@ -40,7 +43,7 @@ export function makeAttract(S) { // S: the beach page's hooks (shore.js): B, OFF
     const W = P.map((p, i) => { const q = P[Math.min(P.length - 1, i + 2)], w = lakeAt(p), t = lakeAt(q); return [...w, t[0], i < nT ? w[1] + 0.2 : t[1], t[2]]; });
     const sp = S.spot(), end = W[W.length - 1]; end[3] = end[0] + sp.f.x * 30; end[4] = end[1] + sp.f.y * 30; end[5] = end[2] + sp.f.z * 30; for (const k of [3, 4, 5]) W[W.length - 2][k] = end[k]; return W; };
   /* (the maze's straight corridors 9 tiles or longer, [first tile, last tile]) */
-  const mazeRuns = (() => { const open = new Set(MAZE.map(([i, j]) => i + "," + j)), runs = []; for (const [di, dj] of [[1, 0], [0, 1]]) for (const [i, j] of MAZE) { if (open.has((i - di) + "," + (j - dj))) continue; let n = 0; while (open.has((i + di * (n + 1)) + "," + (j + dj * (n + 1)))) n++; if (n >= 8) runs.push([[i, j], [i + di * n, j + dj * n]]); } return runs; })();
+  const mazeRuns = straightRuns(8);
   const SHOT = 18; /* (seconds a scene, fades included) */
   const PLACES = {
     beach: [ /* (in from the sea to the pier's end; along the water past the panel; round the seaward side of the coaster to the lighthouse; pulling back off the lighthouse; across to the big fall; rising off the cove) */
@@ -64,7 +67,7 @@ export function makeAttract(S) { // S: the beach page's hooks (shore.js): B, OFF
       const p0 = P(a, h), p1 = P(b, h), mid = [(p0[0] + p1[0]) / 2, h + 0.15, (p0[2] + p1[2]) / 2]; return pathOf([[...p0, p0[0] + dx, 1.4, p0[2] + dz], [...mid, mid[0] + dx, 1.4, mid[2] + dz], [...p1, p1[0] + dx, 1.4, p1[2] + dz]], SHOT); }],
   };
   /* (out in space, on the other page (main.js demoFar): each a jump there, as the dev shortcuts, then a gentle move from where you'd arrive; that page draws them) */
-  const FAR = { base: ["base:lab", "base:garden", "base:bed", "base:lounge", "base:garage"], station: ["station:lounge", "station:games", "station:bunks"], lab: ["lab", "mushrooms", "grotto"], garden: ["garden"], city: ["city"] }; /* (the base and the station: from inside their rooms, never their hallways: the owner, 2026-12-20; the hangar and the ship left out for now: dark, and a dashboard of hints; the lab's ramp too: a dark tunnel) */
+  const FAR = { base: ["base:lab", "base:garden", "base:bed", "base:lounge", "base:garage"], station: ["station:lounge", "station:games", "station:bunks"], lab: ["lab", "mushrooms", "grotto"], garden: ["garden"], city: ["city"], pluto: ["rock"], bar: ["bar"] }; /* (pluto: an arc round the magic rock, its game on the wall; the ghost pen bar; its cellar left out for now: the shot looked at the lift's inside) */ /* (the base and the station: from inside their rooms, never their hallways: the owner, 2026-12-20; the hangar and the ship left out for now: dark, and a dashboard of hints; the lab's ramp too: a dark tunnel) */
   if (S.far) for (const [n, jumps] of Object.entries(FAR)) PLACES["far:" + n] = jumps.map((j) => () => ({ secs: SHOT, far: j }));
   const NAMES = Object.keys(PLACES);
 
