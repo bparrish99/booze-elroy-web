@@ -293,7 +293,7 @@ ${LETGLSL}
         tl = t; if (lay(P, D, 2.2, vec4(0.2, W - 0.2, 0.0, 1.05), tl, R)) { t = tl; Q = R; al = mix(vec3(0.25, 0.14, 0.07), vec3(0.4, 0.3, 0.2), step(0.98, Q.y)); }
         tl = t; if (lay(P, D, 2.35, vec4(W * 0.55, W * 0.8, 1.05, 1.5), tl, R)) { t = tl; Q = R; al = vec3(0.6) * (0.7 + 0.5 * step(0.5, fract(Q.x * 6.0))); em = vec3(1.5, 0.1, 0.05) * step(length(Q.xy - vec2(W * 0.75, 1.42)), 0.02); } }
       return (al * Lt * (1.0 - 0.3 * clamp(Q.z / DEP, 0.0, 1.0)) + em) * 0.8; }
-    void main() { vec3 n = normalize(vN), w = vW; float sd = floor(vF.x + 0.5), st = floor(vF.y + 0.5), fw = vF.z, top = vG.x, litF = vG.y, band = vG.z; float y = w.y;
+    void main() { if (vW.x > 272.0 && vW.x < 274.8 && vW.z > 54.7 && vW.z < 57.3 && vW.y > 2.0 && vW.y < 320.95) discard; /* (CHERRY ON TOP's elevator shaft: the tower's ledges and roofs went through the car, "hit in the head by descending girders") */ vec3 n = normalize(vN), w = vW; float sd = floor(vF.x + 0.5), st = floor(vF.y + 0.5), fw = vF.z, top = vG.x, litF = vG.y, band = vG.z; float y = w.y;
       vec3 amb = vec3(0.006, 0.0055, 0.005) + vec3(0.016, 0.010, 0.006) * smoothstep(30.0, 200.0, y);
       if (n.y > 0.5) { vec3 c = vec3(0.05, 0.048, 0.045) * (0.7 + 0.5 * n2(w.xz * 0.7)) * (amb * 3.0 + lightAt(w.xz) * 0.02); gl_FragColor = vec4(fogged(c, w), 1.0); return; }
       vec3 street = lightAt(w.xz + n.xz * 2.5) * exp(-max(y - 0.5, 0.0) / 6.0) * 0.5 + portalGlow(w, n);
