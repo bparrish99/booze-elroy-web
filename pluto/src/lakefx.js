@@ -128,7 +128,7 @@ export function makeLakeFx(after) {
     const blue = speck([140, 175, 255]);
     for (const p of glints) { const e = Math.sin(Math.PI * p.age / p.life); cx.globalAlpha = 0.55 * e * e; const z = p.sz; cx.drawImage(blue, p.x - z, p.y - z, 2 * z, 2 * z); }
     for (const p of trail) { // a bright bead in a soft halo, its actor's color passing into one of the cavern's; most breathing, one in five twinkling, one in fifteen shining with a four-point glint
-      const u = Math.min(1, p.age / 0.6), q = Math.round(u * 6) / 6 * 0.3, /* (mostly its actor's color, at most 30% toward the cavern's: the owner) */ col = [0, 1, 2].map((i) => Math.round(p.from[i] + (p.to[i] - p.from[i]) * q)), f = Math.min(1, p.age * 10) * Math.min(1, (p.life - p.age) / 0.4);
+      const u = Math.min(1, p.age / 0.6), q = Math.round(u * 6) / 6 * 0.67, /* (two thirds of the way toward the cavern's color: the owner) */ col = [0, 1, 2].map((i) => Math.round(p.from[i] + (p.to[i] - p.from[i]) * q)), f = Math.min(1, p.age * 10) * Math.min(1, (p.life - p.age) / 0.4);
       const tw = p.kind === 1 ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 3 + p.ph), 2) : 0.8 + 0.2 * Math.sin(p.age * p.fq + p.ph); cx.globalAlpha = f * tw; const z = p.sz; cx.drawImage(speck(col), p.x - z, p.y - z, 2 * z, 2 * z);
       if (p.kind === 2) { const sh = Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 1.5 + p.ph), 6); if (sh > 0.02) { cx.globalAlpha = f * sh; const L = 5 * p.sz; cx.drawImage(STAR, p.x - L, p.y - L, 2 * L, 2 * L); } } }
     drawScores();
