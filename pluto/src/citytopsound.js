@@ -3,12 +3,11 @@
 // chord's tones and the pentatonic, sometimes a broken chord rising; a 32-bar tune (A A B A), round and round, new every chorus. The piano itself: each
 // note a few stretched partials (a real string's are a little sharp going up), each dying away at its own rate, a felt hammer's knock, a room round it.
 // Heard only up there, from the piano as the ring carries it round; soft under the room.
-// The elevator: its ride a real recording (freesound 633121, Garuda1982: elevator ride in an office building, CC0), up with the car's speed; its arrival
-// a real glass's ding (freesound 467299, XfiXy8: "Elevator Ding", a wine glass flicked, CC0): once going up, twice coming down, as elevators do.
-// Its doors: a real elevator door sliding (freesound 476800, jamie7001: "elevator door and ding", a Chicago building, CC0), cut to the slide.
-import rideU from "./city/liftride.mp3";
+// The elevator: its arrival a real glass's ding (freesound 467299, XfiXy8: "Elevator Ding", a wine glass flicked, CC0): once going up, twice coming down,
+// as elevators do. Its ride and its doors made here (the owner, 2026-12-20: the recorded ride and door "clunky and bad. declasse... a less mechanical-sounding
+// option"): a luxury express is all but silent: air rushing past in the shaft, brighter and fuller with the speed, nothing that
+// knocks or grinds; the doors a soft hush as they glide. (The office building's ride, freesound 633121, and the Chicago door, 476800, were these before.)
 import dingU from "./city/liftding.mp3";
-import doorU from "./city/liftdoor.mp3";
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function makeTopSound(ctx) {
   const node = (t, o = {}) => { const n = ctx["create" + t](); for (const k in o) if (n[k] instanceof AudioParam) n[k].value = o[k]; else n[k] = o[k]; return n; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; }, sr = ctx.sampleRate;
@@ -49,16 +48,20 @@ export function makeTopSound(ctx) {
   const rideG = node("Gain", { gain: 0 }), rideLP = node("BiquadFilter", { type: "lowpass", frequency: 1800, Q: 0.4 }); chain(rideLP, rideG, out); let ride = null;
   const seam = (b, xf = 1.2) => { const n = Math.floor(xf * b.sampleRate), L = b.length - n, o = ctx.createBuffer(1, L, b.sampleRate), d = o.getChannelData(0), s0 = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = s0[i]; for (let i = 0; i < n; i++) { const q = i / n; d[i] = s0[i] * Math.sin(q * Math.PI / 2) + s0[L + i] * Math.cos(q * Math.PI / 2); } return o; };
   const level = (b, want) => { let q = 0, n = 0; const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 4) { q += d[i] * d[i]; n++; } const k = want / (Math.sqrt(q / n) || 1); for (let c = 0; c < b.numberOfChannels; c++) { const e = b.getChannelData(c); for (let i = 0; i < e.length; i++) e[i] *= k; } return b; };
-  load("ride", rideU, (b) => { const o = seam(level(b, 0.12)); ride = node("BufferSource", { buffer: o, loop: true }); ride.connect(rideLP); ride.start(0, Math.random() * o.duration); return o; }); load("ding", dingU); load("door", doorU, (b) => level(b, 0.2));
+  /* (the air in the shaft: soft brown noise through a gentle band that opens with the speed; no hum: a low one reads as mains hum, which the owner dislikes) */
+  const air = ctx.createBuffer(2, sr * 4, sr); for (let c = 0; c < 2; c++) { const d = air.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } } const airB = seam(air, 0.8);
+  ride = node("BufferSource", { buffer: airB, loop: true }); const airBP = node("BiquadFilter", { type: "bandpass", frequency: 320, Q: 0.5 }); chain(ride, airBP, rideLP); ride.start(0, Math.random() * 3);
+  load("ding", dingU);
   const ding = (t, rate) => { if (!BUF.ding) return; const s = node("BufferSource", { buffer: BUF.ding }), g = node("Gain", { gain: 0.07 }); s.playbackRate.value = rate; chain(s, g, out); s.start(t); };
-  const door = (t, k) => { if (!BUF.door) return; const s = node("BufferSource", { buffer: BUF.door }), g = node("Gain", { gain: k }), lp = node("BiquadFilter", { type: "lowpass", frequency: 2400, Q: 0.4 }); s.playbackRate.value = rnd(0.95, 1.05); chain(s, lp, g, out); s.start(t); };
+  const door = (t, k) => { const s = node("BufferSource", { buffer: airB }), bp = node("BiquadFilter", { type: "bandpass", frequency: 700, Q: 0.6 }), g = node("Gain", { gain: 0 }), D = 1.5; bp.frequency.setValueAtTime(520, t); bp.frequency.linearRampToValueAtTime(900, t + D * 0.5); bp.frequency.linearRampToValueAtTime(600, t + D);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(k * 0.55, t + 0.45); g.gain.linearRampToValueAtTime(0, t + D); chain(s, bp, g, out); s.start(t, Math.random() * 2); s.stop(t + D + 0.05); }; /* (a hush as they glide, swelling and gone: no slide, no stop) */
   let dings = -1, mix = 0, lastD = 0, dDir = 0;
   return {
     beat: () => (on ? (ctx.currentTime - t0) / BEAT : performance.now() / 1000 * 1.07),
     // h: city.js hear() (where you are, which floor, the lift), pianoAt: where the piano is now
     frame(dt, h, pianoAt) { if (ctx.state !== "running") return; const t = ctx.currentTime; if (!mix) { mix = 1; out.gain.setTargetAtTime(1, t, 0.5); }
       const L = h.lift; if (L) { { const dir = Math.sign(Math.round((L.D - lastD) * 1e4)); if (dir !== 0 && dir !== dDir && h.top > 0.3 && h.topLvl === L.lvl) door(t + 0.02, h.top > 0.8 && h.topLvl !== 1 || Math.hypot(h.x - 273.4, h.z - 56) < 1.4 ? 0.1 : 0.06); if (dir !== 0 || L.D <= 0 || L.D >= 1) dDir = dir; lastD = L.D; } /* (the doors: a real recording of an elevator's doors sliding, freesound 476800, jamie7001, CC0; each time they start to open or to close) */ if (dings < 0) dings = L.ding; if (L.ding !== dings) { dings = L.ding; if (h.top > 0.8) { ding(t + 0.05, 1); if (L.lvl === 0) ding(t + 0.75, 0.84); } } /* (once arriving up, twice down) */
-        const v = Math.abs(L.v || 0), inCar = h.top > 0.8 && h.topLvl !== 1 || (h.topLvl === 1 && L.st === "ride"); rideG.gain.setTargetAtTime(inCar && L.st === "ride" ? 0.03 + 0.07 * Math.min(1, v / 20) : 0, t, 0.35); if (ride) ride.playbackRate.setTargetAtTime(0.85 + 0.25 * Math.min(1, v / 24), t, 0.3); rideLP.frequency.setTargetAtTime(500 + 1600 * Math.min(1, v / 24), t, 0.3); }
+        const v = Math.abs(L.v || 0), inCar = h.top > 0.8 && h.topLvl !== 1 || (h.topLvl === 1 && L.st === "ride"); const sp = Math.min(1, v / 24); rideG.gain.setTargetAtTime(inCar && L.st === "ride" ? 0.04 + 0.1 * sp : 0, t, 0.6); airBP.frequency.setTargetAtTime(240 + 420 * sp, t, 0.6); rideLP.frequency.setTargetAtTime(700 + 1300 * sp, t, 0.6); /* (slow to change: it glides up to speed and back down) */ }
       if (h.topLvl === 1 && h.top >= 1) { seen = performance.now() / 1000; if (!on) { on = true; bar = 8 * Math.floor(rnd(0, 4)); beats = bar * 4; clearInterval(timer); timer = setInterval(tick, 120); }
         const d = Math.hypot(pianoAt.x - h.x, pianoAt.z - h.z); pAll.gain.setTargetAtTime(0.5 * (0.55 + 0.45 / (1 + (d / 7) ** 2)), t, 0.3); pPan.pan.setTargetAtTime(clamp(Math.sin(Math.atan2(pianoAt.z - h.z, pianoAt.x - h.x) - h.yaw), -1, 1) * 0.35 * Math.min(1, d / 6), t, 0.3); } },
     quiet() { if (mix) { mix = 0; out.gain.setTargetAtTime(0, ctx.currentTime, 0.25); } },
