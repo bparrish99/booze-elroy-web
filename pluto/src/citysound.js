@@ -9,6 +9,7 @@
 // THE CAR: engine 748027 (Dmitry_mansurev64: sedan engine loop), its pitch and brightness with the revs, through four gears; squeal 71736 (audible-edge: Chrysler LHS tire squeal), under the hand brake and in a slide;
 // wetroad 795866 (a car's interior on a wet highway, its low end cut: the tires' hiss and spray), up with the speed; crash 151624 (qubodup: clank car crash collision) and thump 329516 (hood impact) when it hits something, by how hard.
 import { makeJazz } from "./citybarsound.js";
+import { makeTopSound } from "./citytopsound.js";
 import airU from "./city/air.mp3";
 import nightU from "./city/night.mp3";
 import night2U from "./city/night2.mp3";
@@ -66,13 +67,13 @@ export function makeCitySound(ctx) {
   const sr = ctx.sampleRate, noise = ctx.createBuffer(2, sr * 17, sr); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const hissG = node("Gain", { gain: 0 }), hs = node("BufferSource", { buffer: noise, loop: true }), hissP = node("StereoPanner", { pan: 0 }); chain(hs, F("bandpass", 2600, 0.5), F("highpass", 900, 0.5), hissG, hissP, out); hs.start(0, rnd(0, 15));
   const buzzG = node("Gain", { gain: 0 }), buzzP = node("StereoPanner", { pan: 0 }); chain(buzzG, F("lowpass", 1400, 0.5), buzzP, out); for (const [f, a] of [[120, 1], [240, 0.5], [360, 0.25], [480, 0.12]]) { const o = node("Oscillator", { type: "sine", frequency: f }), g = node("Gain", { gain: a }); chain(o, g, buzzG); o.start(); }
-  let steps = -1, mixNow = 0, T = 0, rumT = rnd(40, 90); const band = makeJazz(ctx); /* (THE OTHER THREE at THE NINTH KEY) */
+  let steps = -1, mixNow = 0, T = 0, rumT = rnd(40, 90); const band = makeJazz(ctx); /* (THE OTHER THREE at THE NINTH KEY) */ const top = makeTopSound(ctx); /* (CHERRY ON TOP: its piano, its elevator) */
   const pan = (h, x, z) => clamp(Math.sin(Math.atan2(z - h.z, x - h.x) - h.yaw), -1, 1) * 0.8;
   const api = {
     // h: city.js hear(): where you are, the tunnel's depth, the nearest steaming manhole and lit shop
     frame(dt, h, quiet) {
-      if (ctx.state !== "running") return; T += dt; feed(); band.frame(h, quiet); if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.5); }
-      const tun = h.tunnel, bin = h.bar || 0; to(outF.frequency, Math.min(18000 - 16500 * tun, 18000 - 17300 * bin), 0.6); /* (down THE NINTH KEY's steps and in the bar, the street muffled away above) */ to(verbG.gain, 0.9 * tun, 0.8);
+      if (ctx.state !== "running") return; T += dt; feed(); band.frame(h, quiet); top.frame(dt, h, h.piano || { x: 0, z: 0 }); if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.5); }
+      const tun = h.tunnel, bin = Math.max(h.bar || 0, 0.92 * (h.top || 0)); /* (CHERRY ON TOP: the lobby's glass, the elevator, 80 floors up: the street far away) */ to(outF.frequency, Math.min(18000 - 16500 * tun, 18000 - 17300 * bin), 0.6); /* (down THE NINTH KEY's steps and in the bar, the street muffled away above) */ to(verbG.gain, 0.9 * tun, 0.8);
       { const c = h.car; if (c) { const k = c.drive ? 1 : 0, mu = 1 - 0.8 * bin; /* (the owner, 2026-12-19: "the car sounds need to be louder and more effective") */
         if (eng) to(eng.playbackRate, 0.5 + 1.3 * c.rpm, 0.03); if (eng2) to(eng2.playbackRate, 0.25 + 0.65 * c.rpm, 0.03); /* (the revs: fast, so the shifts are heard) */
         to(carLP.frequency, 600 + 2600 * c.rpm + 4200 * c.load * (0.3 + 0.7 * c.rpm), 0.05); to(carG.gain, k * mu * (0.32 + 0.5 * c.load + 0.35 * c.rpm), c.drive ? 0.06 : 0.5); to(subG.gain, k * mu * (0.5 + 0.6 * c.load) * (1 - 0.4 * c.rpm), 0.08); /* (on the gas: louder and brighter; off it, the engine just turning over) */
@@ -84,13 +85,13 @@ export function makeCitySound(ctx) {
       const s = h.shop; to(buzzG.gain, s ? 0.006 * Math.max(0, 1 - s.d / 7) : 0, 0.4); if (s) to(buzzP.pan, pan(h, s.x, s.z), 0.2);
       { const hc = h.heli, B2 = BEDS.heli, lp = B2.chain[1], hp = B2.chain[2]; if (hc) { const d = Math.hypot(hc.x - h.x, hc.y - 1.6, hc.z - h.z), k = 1 / (1 + (d / 260) * (d / 260)); to(B2.g.gain, 0.85 * k * (1 - 0.5 * h.tunnel) * (1 - 0.8 * bin), 0.5); to(lp.frequency, 700 + 3800 * 300 / (300 + d), 0.5); to(hp.pan, pan(h, hc.x, hc.z) * 0.8, 0.3); } else to(B2.g.gain, 0, 1.0); } /* (the helicopter: nearer, louder and brighter; far, a dull thud under the city's hum) */
       { const f = h.fount, B2 = BEDS.fount, d = Math.max(0, f.d - 7); to(B2.g.gain, d > 70 ? 0 : 0.42 / (1 + (d / 9) * (d / 9)) * (1 - d / 70), 0.4); to(B2.chain[1].pan, f.d < 8 ? 0 : pan(h, f.x, f.z) * 0.7, 0.3); to(B2.chain[0].frequency, 2500 + 6500 / (1 + d / 10), 0.4); } /* (Ghost Pen Park's fountain) */
-      rumT -= dt; if (rumT < 0) { rumT = rnd(150, 360); if (B.rumble) { const s = node("BufferSource", { buffer: B.rumble }), g = node("Gain", { gain: 0.3 * (1 - 0.5 * tun) }), p = node("StereoPanner", { pan: rnd(-0.4, 0.4) }); s.playbackRate.value = rnd(0.88, 1.0); chain(s, F("lowpass", 420, 0.5), F("lowpass", 700, 0.5), g, p, out); s.start(); } } /* (a train under the street now and then, felt more than heard) */
+      rumT -= dt; if (rumT < 0) { rumT = rnd(150, 360); if (B.rumble) { const s = node("BufferSource", { buffer: B.rumble }), g = node("Gain", { gain: 0.3 * (1 - 0.5 * tun) * (h.topLvl === 1 ? 0 : 1) }), p = node("StereoPanner", { pan: rnd(-0.4, 0.4) }); s.playbackRate.value = rnd(0.88, 1.0); chain(s, F("lowpass", 420, 0.5), F("lowpass", 700, 0.5), g, p, out); s.start(); } } /* (a train under the street now and then, felt more than heard) */
       if (h.steps !== steps) { const first = steps < 0; steps = h.steps; if (!first) api.step(h.run, h.tunnel); }
     },
     step(run, tun) { const m = marks.steps; if (!B.steps || !m || !m.length) return; const [a, z] = m[Math.floor(Math.random() * m.length)]; const s = node("BufferSource", { buffer: B.steps }), g = node("Gain", { gain: 0 }), r = rnd(0.93, 1.06) * (run ? 0.92 : 1); s.playbackRate.value = r;
       chain(s, F("highpass", 90, 0.6), g, all); if (tun > 0.05) g.connect(verb); const t = now() + 0.01, len = (z - a) / r, vv = 0.3 * (run ? 1.3 : 1) * rnd(0.8, 1.1); g.gain.setValueAtTime(vv, t); g.gain.setValueAtTime(vv, t + len - 0.05); g.gain.linearRampToValueAtTime(0, t + len); s.start(t, a, z - a); s.stop(t + len + 0.05); },
-    quiet() { if (mixNow) { mixNow = 0; to(all.gain, 0, 0.25); } },
-    get loaded() { return Object.keys(B).length; }, marks, all, BEDS, band,
+    quiet() { if (mixNow) { mixNow = 0; to(all.gain, 0, 0.25); } top.quiet(); },
+    get loaded() { return Object.keys(B).length; }, marks, all, BEDS, band, top,
   };
   return api;
 }
