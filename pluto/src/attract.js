@@ -76,7 +76,7 @@ export function makeAttract(S) { // S: the beach page's hooks (shore.js): B, OFF
   const OFTEN = { island: 0.4, museum: 0.4, maze: 0.4 };
   const recent = [], RECENT = 6; /* (no place again until six others have been: the ghost pen bar came up three times in five (the owner, 2026-12-20)) */
   const spot = (n) => (n === "island" || n === "maze" ? "museum" : n); /* (the island, its hall and its maze: one place, for that) */
-  const pick = () => { let c = NAMES.filter((n) => n !== last && !recent.includes(spot(n))); if (!c.length) c = NAMES.filter((n) => n !== last); w = c.map((n) => OFTEN[n] ?? 1); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < c.length; i++) if ((r -= w[i]) < 0) return c[i]; return c[c.length - 1]; };
+  const pick = (ok = () => true) => { let c = NAMES.filter((n) => ok(n) && n !== last && !recent.includes(spot(n))); if (!c.length) c = NAMES.filter((n) => n !== last); const w = c.map((n) => OFTEN[n] ?? 1); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < c.length; i++) if ((r -= w[i]) < 0) return c[i]; return c[c.length - 1]; };
   /* (the next place is loaded while this one still shows; it's swapped in only once the screen is black) */
   function go(name) { next = name; loaded = null; S.load(name).then(() => { if (on && next === name) loaded = name; }).catch((e) => { console.error(e); if (on && next === name) { last = name; go(pick()); } }); }
   function arrive() { const name = loaded; loaded = null; next = null; const L = PLACES[name], c = L.map((_, i) => i).filter((i) => L.length < 2 || i !== lastShot[name]), i = force ?? c[Math.floor(Math.random() * c.length)]; force = null; lastShot[name] = i; const sh = L[i]();
@@ -89,7 +89,7 @@ export function makeAttract(S) { // S: the beach page's hooks (shore.js): B, OFF
 
   return {
     get on() { return on; }, get place() { return place; },
-    start(only) { if (on) return; on = true; stopping = false; saved = S.save(); last = null; black.style.opacity = 0; phase = "out"; ph = 0; place = saved.where; path = null; document.documentElement.classList.add("nocursor"); go(only || pick()); },
+    start(only) { if (on) return; on = true; stopping = false; saved = S.save(); last = null; black.style.opacity = 0; phase = "out"; ph = 0; place = saved.where; path = null; document.documentElement.classList.add("nocursor"); go(only || pick((n) => n === "beach" || n === "island")); if (S.far && !only) S.load("far:base").catch(() => {}); }, /* (the first scene the beach or the island, nothing to load, while the space page loads unseen: first time out there it takes ~10 s, all of it black (the owner, 2026-12-20, "goes to black and never starts")) */
     stop() { if (!on || stopping) return; stopping = true; phase = "out"; ph = +black.style.opacity || 0; /* (down to black from wherever it's got to, then back where you were) */ },
     // dev: straight to a place (its shot number shot, or any), t seconds in
     jump(name, at = 0, shot = null) { force = shot; const n0 = arrivals; if (!on) this.start(name); else { phase = "out"; ph = 1; go(name); } const w = () => { if (arrivals > n0 && place === name && path) { if (at >= 0) { t = at; phase = "run"; black.style.opacity = 0; } } else setTimeout(w, 100); }; w(); }, /* (at < 0: its own fade in, as a run would) */
