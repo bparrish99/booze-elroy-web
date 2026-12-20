@@ -21,6 +21,7 @@ import { airUniforms } from "./globe.js";
 import { makeVoyage } from "./voyage.js";
 
 import { makeOther } from "./crossing.js";
+import { wordWatch } from "./attract.js";
 import { pieces } from "./says.js";
 
 // (from the museum: this page is in a frame over the beach's, loaded out of sight, THE ELROY PROJECT's hall first; asleep until you step through the portal: arrive())
@@ -280,10 +281,32 @@ let sleepOk, sleepBad; const ready = new Promise((a, b) => { sleepOk = a; sleepB
 // the portal: out of it, from the museum; and into it, back there
 function arrive() { if (!started) start(); asleep = false; audio?.ctx.resume(); far?.hide?.(); getCab(); trip.arrive(); keys.clear(); prev = performance.now(); canvas.focus(); setTimeout(grab, 60); }
 let far = null; function through() { const f = far ||= HOST ? { ready: Promise.resolve(), show: () => HOST.arrive() } : makeOther("beach.html", "__shore"); Promise.all([f.ready, new Promise((r) => setTimeout(r, 300))]).then(() => { if (locked()) document.exitPointerLock(); keys.clear(); cabOff(); say("", 0); asleep = true; awoke = 99; setTimeout(() => { if (asleep) audio?.ctx.suspend(); }, 500); f.show(); }).catch((e) => { console.error(e); far = null; trip.arrive(); }); }
+// ---- THE ATTRACT MODE's half out here (attract.js, run by the beach page that holds this one in a frame; the owner, 2026-12-20): under its black a place is jumped
+// to (trip.jump, as the dev shortcuts), then the camera moves gently from where you'd arrive there (a free camera would go through walls: the arrival spot is always
+// clear), the place's own sounds going on round you. dolly: metres on along the floor; rise: metres up; pan: radians turned across the shot (either way); tilt: down
+const DEMO_MOVE = { base: { dolly: 2.5, rise: 0.5, pan: 0.9, tilt: 0.03 }, station: { dolly: 2, rise: 0.3, pan: 0.8, tilt: 0 }, "station:games": { dolly: 1, rise: 0.2, pan: 0.7, tilt: 0 }, "station:bunks": { dolly: 1, rise: 0.2, pan: 0.7, tilt: 0 }, hangar: { dolly: 5, rise: 1, pan: 0.7, tilt: 0.05 }, seat: { dolly: 0, rise: 0, pan: 0.6, tilt: 0 }, fly: { dolly: 0, rise: 0, pan: 0.9, tilt: 0 },
+  lab: { dolly: 3, rise: 0.3, pan: 0.7, tilt: 0 }, ramp: { dolly: 4, rise: 0.3, pan: 0.5, tilt: 0 }, mushrooms: { dolly: 3, rise: 0.6, pan: 0.8, tilt: 0 }, grotto: { dolly: 3, rise: 0.4, pan: 0.6, tilt: 0 }, garden: { dolly: 8, rise: 4, pan: 0.6, tilt: 0.12 }, city: { dolly: 10, rise: 18, pan: 0.5, tilt: 0.45 } };
+/* (the base and the station: never their long hallways (the owner, 2026-12-20): each shot starts in one of their rooms, [the place, x, z, facing]) */
+const DEMO_SPOT = { "base:lab": ["base", 12, -12, -Math.PI / 2], "base:garden": ["base", 12, 12, Math.PI / 2], "base:bed": ["base", 30, -12.3, -Math.PI / 2], "base:lounge": ["base", 38.5, 0, 0], "base:garage": ["base", 25, 14, 0.9],
+  "station:lounge": ["station", 17, 0, 0], "station:games": ["station", 21.5, 9.3, 2.56], "station:bunks": ["station", 21.5, -9.3, -2.56] };
+const D = { on: false, t: 0, t0: 0, p: null, q: null, m: null, dir: 1 }, DV = new THREE.Vector3(), DUP = new THREE.Vector3(0, 1, 0);
+function demoFarFrame(dt) { keys.clear(); look.x = look.y = 0; if (trip.at) tripFrame(dt); say("", 0); D.t += dt; /* (nothing on screen) */ if (D.t < 0.35 || !D.m) return; /* (a moment for the place to put its camera where you'd stand) */
+  if (!D.p) { D.p = camera.position.clone(); D.q = camera.quaternion.clone(); D.t0 = D.t; }
+  const f = smooth(0, 1, (D.t - D.t0) / 17.5), m = D.m, fw = DV.set(0, 0, -1).applyQuaternion(D.q); fw.y = 0; fw.normalize();
+  camera.position.copy(D.p).addScaledVector(fw, m.dolly * f); camera.position.y += m.rise * f; camera.quaternion.copy(D.q); camera.rotateOnWorldAxis(DUP, m.pan * D.dir * (f - 0.5)); camera.rotateX(-m.tilt * f); camera.updateMatrixWorld(); if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); } }
+const demoFar = {
+  async enter(j) { if (!started) start(); if (playing) leave(); if (locked()) document.exitPointerLock(); D.on = true; asleep = false; awoke = 99; keys.clear(); say("", 0); D.m = null; const sp = DEMO_SPOT[j]; await trip.jump(sp ? sp[0] : j); if (sp) (sp[0] === "base" ? trip.base : trip.orbit).enter(sp[1], sp[2], sp[3]); audio?.ctx.resume(); D.t = 0; D.p = null; D.m = DEMO_MOVE[j] || DEMO_MOVE[j.split(":")[0]] || DEMO_MOVE.lab; D.dir = Math.random() < 0.5 ? 1 : -1; prev = performance.now(); },
+  leave() { D.on = false; asleep = true; awoke = 99; keys.clear(); cabOff(); setTimeout(() => { if (asleep) audio?.ctx.suspend(); }, 400); },
+  home() { return trip.jump("project"); }, /* (after a run from the beach: back to where the portal brings you, out of sight) */
+  save: () => ({ at: trip.at }),
+  restore(sv) { D.on = false; asleep = false; keys.clear(); say("", 0); trip.jump(sv.at).catch(console.error); audio?.ctx.resume(); prev = performance.now(); canvas.focus(); }, /* (typed out here: back in the same place, where you'd arrive in it) */
+};
+if (HOST) { addEventListener("keydown", (e) => { if (HOST.demo?.on) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) HOST.demo.stop(); } }, true); addEventListener("keydown", wordWatch(() => started && !asleep && !playing && !warping && !!trip.at, () => { if (locked()) document.exitPointerLock(); keys.clear(); HOST.demoGo(); }, () => keys.has("KeyD")), true); }
 let warming = false; const warmT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
 let prev = performance.now(), drawn = 0, acc = 0, slow = 0, n = 0; const DT = 1 / 120;
 function tick(now) {
   requestAnimationFrame(tick); const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; n++; if (resize) { resize = false; size(); }
+  if (D.on) { demoFarFrame(dt); if (audio) audio.frame(QUIET, -0.19); last.uniforms.uT.value = now / 1000; comp.render(dt); return; } /* (THE ATTRACT MODE) */
   pollPad(dt);
   if (maze && maze.on) { mazeFrame(dt); compass(); if (hintT > 0 && (hintT -= dt) <= 0) say("", 0); if (audio) audio.frame(QUIET, -0.19); last.uniforms.uT.value = now / 1000; comp.render(dt); pace(real); return; }
   if (asleep) { if (!trip.at) { at = wall(); if (askTrip && art) { askTrip = null; trip.jump("project").catch(sleepBad); } return; } if (!awoke) { if (!warming) { warming = true; renderer.setRenderTarget(warmT); const p = renderer.compileAsync(pass.scene, camera); renderer.setRenderTarget(null); p.catch(() => {}).then(() => { awoke = 1; }); } return; } if (awoke++ > 12) { if (awoke === 14) { cab?.run(false); sleepOk(); } return; } } // (made ready out of sight, a few pictures nobody sees, then still)
@@ -315,5 +338,5 @@ let resize = false; function pace(real) { // a slower computer gets a softer pic
   if (started && real < 0.2) { slow += ((real > 0.024 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && scale > 0.6 && !q.has("full")) { scale *= 0.82; slow = 0; resize = true; } }
 }
 if (HOST) cover.style.display = "none"; else msg.innerHTML = "<kbd>L</kbd> &nbsp;lights"; cover.classList.add("ready"); requestAnimationFrame(tick);
-window.__pluto = { ready, arrive, back: arrive, get far() { return far; }, trip, camera, get maze() { return maze; }, get bar() { return bar; }, barDoor, intoBar, outOfBar, walk, hop, get foot() { return foot; }, get cab() { return cab; }, frame1: () => comp.render(0.02), intoMaze, outOfMaze, toScreen(u, v) { const p = new THREE.Vector3((0.5 - u) * BUTTE.artW, BUTTE.artY + (0.5 - v) * BUTTE.artH, 1.2).applyMatrix4(butte.matrix).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, rover, ground, cave, trail, play, leave, start, cam, keys, look, renderer, data, set: (o) => { if ("inside" in o) inside = o.inside; if ("lights" in o) lights = o.lights; }, state: () => ({ playing, at, glide, scale }) };
+window.__pluto = { demo: demoFar, ready, arrive, back: arrive, get far() { return far; }, trip, camera, get maze() { return maze; }, get bar() { return bar; }, barDoor, intoBar, outOfBar, walk, hop, get foot() { return foot; }, get cab() { return cab; }, frame1: () => comp.render(0.02), intoMaze, outOfMaze, toScreen(u, v) { const p = new THREE.Vector3((0.5 - u) * BUTTE.artW, BUTTE.artY + (0.5 - v) * BUTTE.artH, 1.2).applyMatrix4(butte.matrix).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, rover, ground, cave, trail, play, leave, start, cam, keys, look, renderer, data, set: (o) => { if ("inside" in o) inside = o.inside; if ("lights" in o) lights = o.lights; }, state: () => ({ playing, at, glide, scale }) };
 void L;
