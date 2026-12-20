@@ -33,10 +33,10 @@ export function makeAttract(S) { // S: the beach page's hooks (shore.js): B, OFF
     beach: () => pathOf(beachW([[70, 3.5, 230, 0, 4, 20], [48, 3.5, 140, -9, 6, 32], [58, 6, 84, -9, 7, 32], [16, 7.5, 54, -15, 6, 30], [-25, 5, 62, -85, 9, 48], [-80, 15, 108, -90, 9, 45], [-150, 24, 118, -60, 6, 38], [-120, 42, 210, 0, 4, 40]]), 170),
     // the island: once round most of it, high and slow, the museum in the middle of the view
     island: () => { const I = { x: -140, z: 640 }, W = []; for (let k = 0; k <= 8; k++) { const a = -0.25 * Math.PI + k * (1.35 * Math.PI) / 8, r = 205 - 30 * Math.sin(k / 8 * Math.PI), h = 16 + 22 * Math.sin(k / 8 * Math.PI); W.push([I.x + Math.sin(a) * r, h, I.z - Math.cos(a) * r, I.x, 10, I.z]); } return pathOf(beachW(W), 170); },
-    // behind the big fall: out of the spray, up the winding tunnel at a rower's height, into the cavern, a long slow loop high among its lights, and down onto
+    // behind the big fall: the last bend of the tunnel at a rower's height, out into the cavern, a long slow loop high among its lights, and down onto
     // THE PICTURE's own spot at the far end, where the lights come together as the maze and its five; held there a while
-    lake: () => { const P = []; for (let a = 2; a <= 112; a += 10) P.push([a, tunC(a), SEA + 1.5]); P.push([126, 4, 2.5], [165, -9, 7], [230, 5, 14], [300, 12, 19], [370, 28, 17], [430, 62, 11], [490, 78, 6], [475, 55, 2.4], [LSPOT.a, LSPOT.c, LSPOT.y]);
-      const W = P.map((p, i) => { const q = P[Math.min(P.length - 1, i + 2)], w = lakeAt(p), t = lakeAt(q); return [...w, t[0], i < 11 ? w[1] + 0.2 : t[1], t[2]]; }); /* (looking two waypoints on: round the tunnel's bends before you reach them) */
+    lake: () => { const P = []; for (let a = 88; a <= 112; a += 8) P.push([a, tunC(a), SEA + 1.5]); const nT = P.length; /* (from just before the tunnel opens into the cavern, not the fall: the owner, 2026-12-20) */ P.push([126, 2, 2.5], [165, -14, 8], [230, 5, 14], [300, 12, 19], [370, 28, 17], [430, 62, 11], [490, 78, 6], [475, 55, 2.4], [LSPOT.a, LSPOT.c, LSPOT.y]);
+      const W = P.map((p, i) => { const q = P[Math.min(P.length - 1, i + 2)], w = lakeAt(p), t = lakeAt(q); return [...w, t[0], i < nT ? w[1] + 0.2 : t[1], t[2]]; }); /* (looking two waypoints on: round the tunnel's bends before you reach them) */
       const sp = S.spot(), end = W[W.length - 1]; end[3] = end[0] + sp.f.x * 30; end[4] = end[1] + sp.f.y * 30; end[5] = end[2] + sp.f.z * 30; W[W.length - 2][3] = end[3]; W[W.length - 2][4] = end[4]; W[W.length - 2][5] = end[5];
       return pathOf(W, 165, 25); },
     // the museum's great hall: in at the front doors, then slowly round the statue in the middle, the displays going by on the walls behind it
