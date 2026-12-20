@@ -4,6 +4,8 @@
 // Pac-Man and the ghosts are, its mode, its picture), never changes it: the game's RNG and timing untouched (Math.random here is ours).
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a);
 const COL = { pac: [255, 226, 90], blinky: [255, 70, 60], pinky: [255, 150, 210], inky: [70, 230, 255], clyde: [255, 170, 70], scared: [90, 120, 255], white: [235, 235, 255], eyes: [170, 200, 255] };
+const CAVE = [[255, 200, 90], [200, 230, 90], [100, 225, 140], [70, 215, 205], [95, 145, 255], [145, 110, 255], [255, 120, 190]]; // the cavern's lights: gold, yellow-green, green, teal, blue, indigo (lake.worker.js), and the picture's pink
+const STAR = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); for (const [w, h] of [[64, 3], [3, 64]]) { const g = w > h ? x.createLinearGradient(0, 0, 64, 0) : x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,0.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(32 - w / 2, 32 - h / 2, w, h); } return c; })(); // (the four-point glint)
 const sprites = new Map(); // a soft speck per color: a white-hot core in the color, fading out (the cavern's own lights)
 function speck([r, g, b]) {
   const k = r + "," + g + "," + b; if (sprites.has(k)) return sprites.get(k);
@@ -31,13 +33,56 @@ export function makeLakeFx(after) {
     for (let i = 0; i < 224 * 288; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; if (b > 120 && r < 110 && g < 110 && b > r * 1.6) { walls.push(i); m.data[i * 4 + 3] = 255; } }
     mx.putImageData(m, 0, 0);
   }
-  function catchScore(src, x, y) { // the ghost's score as the game draws it (cyan): its lit pixels, each to come off on its own
-    const x0 = Math.round(x) - 10, y0 = Math.round(y) - 10, d = src.getImageData(x0, y0, 20, 20).data, px = [];
-    for (let k = 0; k < 400; k++) { const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2]; if (g > 140 && b > 140 && r < 160) px.push({ x: x0 + (k % 20), y: y0 + Math.floor(k / 20), c: [r, g, b] }); }
-    if (!px.length) return; const top = Math.min(...px.map((p) => p.y)), bot = Math.max(...px.map((p) => p.y)), lo = Math.min(...px.map((p) => p.x)), hi = Math.max(...px.map((p) => p.x));
-    for (const p of px) { p.at = 0.3 + (1 - (p.y - top) / Math.max(1, bot - top)) * 0.35 + ((p.x - lo) / Math.max(1, hi - lo)) * 0.15 + Math.random() * 0.15; /* (top first, rising off like the cavern's lights) */
-      p.free = -1; p.vx = rnd(-2, 2); p.vy = rnd(-9, -4); p.ph = rnd(0, TAU); p.fq = rnd(3, 7); p.life = rnd(1.6, 2.8); p.sz = rnd(2.2, 3.4); }
-    scores.push({ age: 0, px, blot: px.slice() });
+  // THE SCORE: the Sun style's own (../../src/render.js spawnScore / sunScores, ported as it is, the owner: "that's the exact effect I want"): it blazes
+  // white-hot keeping a little of its own color, comes apart pixel by pixel, downwind side first, each pixel blown off on the wind, cooling (white, gold,
+  // orange, deep red) and fading; what's still whole drifts off and slowly turns. Its time in 60ths of a second, as there
+  const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.76, LIFE = 60, WIND_T = Math.random() * 1000, WIND_A = Math.random() * TAU;
+  const SPARK_HUE = (k) => (k < 0.25 ? [255, 250, 225] : k < 0.5 ? [255, 215, 90] : k < 0.75 ? [255, 140, 30] : [200, 50, 10]);
+  function solarWind(t) { t += WIND_T; return { a: WIND_A + t * 0.025 + 2.2 * Math.sin(t * 0.041) + 0.9 * Math.sin(t * 0.11 + 1.1) + 0.25 * Math.sin(t * 0.43 + 2.3), v: 0.3 + 0.12 * Math.sin(t * 0.31 + 0.5) + 0.07 * Math.sin(t * 0.73 + 2) }; }
+  const glows = new Map();
+  function glowOf(r, gg, b) {
+    const k = r + "," + gg + "," + b; if (glows.has(k)) return glows.get(k);
+    const c = document.createElement("canvas"); c.width = 16; c.height = 16;
+    const c2 = c.getContext("2d"), gr = c2.createRadialGradient(8, 8, 0, 8, 8, 5), m = (v, w) => Math.round(v * 0.3 + w * 0.7);
+    gr.addColorStop(0, `rgba(${m(255, r)},${m(245, gg)},${m(200, b)},1)`); gr.addColorStop(0.35, `rgba(${m(255, r)},${m(190, gg)},${m(90, b)},0.55)`); gr.addColorStop(1, "rgba(255,120,20,0)");
+    c2.fillStyle = gr; c2.fillRect(0, 0, 16, 16); glows.set(k, c); return c;
+  }
+  function catchScore(src, cx0, cy0) { // the score as the game draws it (cyan), read off its picture: its lit pixels about Pac-Man's middle, where it stands
+    const x0 = Math.round(cx0) - 10, y0 = Math.round(cy0) - 10, d = src.getImageData(x0, y0, 20, 20).data, px = [], blot = [];
+    for (let k = 0; k < 400; k++) { const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2]; if (g > 140 && b > 140 && r < 160) { const x = x0 + (k % 20), y = y0 + Math.floor(k / 20); blot.push([x, y]); px.push([x + 0.5 - cx0, y + 0.5 - cy0, r, g, b]); } }
+    if (!px.length) return; const W = solarWind(T);
+    const ux = Math.cos(W.a), uy = Math.sin(W.a), along = px.map(([x, y]) => x * ux + y * uy), lo = Math.min(...along), hi = Math.max(...along), tint = px[Math.floor(px.length / 2)];
+    scores.push({ blot, age: 0, cx: cx0, cy: cy0, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
+      drift: rnd(0.45, 1.7), slant: rnd(-0.6, 0.6), spin: (Math.random() < 0.5 ? -1 : 1) * rnd(0.0025, 0.013), wob: rnd(0.3, 0.8), wobF: rnd(0.03, 0.08), wobP: rnd(0, 6.3), glow: glowOf(tint[2], tint[3], tint[4]),
+      parts: px.map(([x, y, r, gg, b], k) => ({ lx: x, ly: y, x: 0, y: 0, vx: 0, vy: 0, free: -1, rgb: [r, gg, b], at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6 })) });
+  }
+  const body = (f, p) => { const c = Math.cos(f.ang), sn = Math.sin(f.ang); return [f.cx + f.dx + p.lx * c - p.ly * sn, f.cy + f.dy + p.lx * sn + p.ly * c]; };
+  function stepScores(dt) { // dt in 60ths
+    const W = solarWind(T);
+    if (dt > 0) for (const f of scores) {
+      f.age += dt; const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12), da = W.a + f.slant, dv = W.v * 0.32 * f.drift;
+      f.bvx += (Math.cos(da) * dv - f.bvx) * e; f.bvy += (Math.sin(da) * dv - f.bvy) * e; f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * (1 + f.wob * Math.sin(f.age * f.wobF + f.wobP)) * dt;
+      for (const p of f.parts) {
+        if (p.free < 0) { if (f.age < p.at) continue; p.free = 0; [p.x, p.y] = body(f, p); p.vx = f.bvx; p.vy = f.bvy; }
+        p.free += dt; const e2 = 1 - Math.pow(0.95, dt), ta = W.a + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
+        p.vx += (Math.cos(ta) * W.v * p.sp - p.vx) * e2; p.vy += (Math.sin(ta) * W.v * p.sp - p.vy) * e2; p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+    }
+    scores = scores.filter((f) => !f.parts.every((p) => p.free >= LIFE));
+  }
+  function drawScores() { // (in game pixels)
+    const mix = (c, o) => [c[0] + (o[0] - c[0]) * SCORE_TINT, c[1] + (o[1] - c[1]) * SCORE_TINT, c[2] + (o[2] - c[2]) * SCORE_TINT];
+    for (const f of scores) {
+      const whole = f.parts.filter((p) => p.free < 0).length / f.parts.length;
+      for (const p of f.parts) {
+        let c, a, x, y;
+        if (p.free < 0) { const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = mix([255, 255 - 25 * warm, 235 - 120 * warm], p.rgb); a = 1; const b = body(f, p); x = b[0] - 0.5; y = b[1] - 0.5;
+          cx.globalCompositeOperation = "lighter"; cx.globalAlpha = 0.085 * whole; cx.drawImage(f.glow, x - 7.5, y - 7.5); }
+        else { const k2 = p.free / LIFE; if (k2 >= 1) continue; c = mix(SPARK_HUE(0.2 + 0.8 * k2), p.rgb); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3)); x = Math.round(p.x); y = Math.round(p.y); }
+        cx.globalCompositeOperation = "source-over"; cx.globalAlpha = a; cx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; cx.fillRect(x, y, 1, 1);
+        cx.globalCompositeOperation = "lighter"; cx.globalAlpha = a * 0.5; cx.fillRect(x, y, 1, 1);
+      }
+    }
   }
 
   // each frame, after the game's picture is copied (src: that copy's 2d context, which the score's pixels are wiped from while ours stand in)
@@ -52,22 +97,22 @@ export function makeLakeFx(after) {
     if (inGame && mode === "ready" && modeT > 0.05 && wallsFor !== G.levelNumber) { readWalls(src); wallsFor = G.levelNumber; }
     if (inGame && mode === "ateGhost" && modeT > 0.05 && !seen.score && G.chars && G.chars.pac) { seen.score = true; catchScore(src, X(G.chars.pac.x), Y(G.chars.pac.y)); }
     if (mode !== "ateGhost") seen.score = false;
-    if (mode === "ateGhost") for (const s of scores) if (s.age < 1.2) for (const p of s.blot) src.clearRect(p.x, p.y, 1, 1); // (the game's own copy of the score away: ours stands in its place)
+    if (mode === "ateGhost") for (const f of scores) for (const [x, y] of f.blot) src.clearRect(x, y, 1, 1); // (the game's own copy of the score away: ours stands in its place)
 
     // trails: a speck now and then where each one passes, more when it moves, none while it stands
     if (run > 0 && inGame && G.chars && /^(normal|ateGhost)$/.test(mode)) for (const n of Object.keys(G.chars)) {
       const c = G.chars[n]; if (!c || c.hidden || (n !== "pac" && !c.target)) continue; const x = X(c.x), y = Y(c.y), o = seen[n];
       seen[n] = { x, y }; if (!o) continue; const mv = Math.hypot(x - o.x, y - o.y); if (mv < 0.05 || mv > 12) continue; /* (still, or through the tunnel) */
       const fr = c.frightened && c.frightened !== 0, col = n === "pac" ? COL.pac : c.dead ? COL.eyes : fr ? (G.frightened < 120 && Math.floor(G.frightened / 14) % 2 === 0 ? COL.white : COL.scared) : COL[n] || COL.white;
-      if (Math.random() < Math.min(0.95, mv * 0.8)) trail.push({ x: x + rnd(-2.5, 2.5), y: y + rnd(-2.5, 2.5), vx: rnd(-1.5, 1.5), vy: rnd(-3, -0.5), age: 0, life: rnd(0.9, 1.8), sz: rnd(2.6, 4.2) * (c.dead ? 0.7 : 1), ph: rnd(0, TAU), fq: rnd(5, 11), s: speck(col) });
+      if (Math.random() < Math.min(0.7, mv * 0.5)) { const th = rnd(0, TAU), sp = rnd(6, 26), kind = Math.random(); trail.push({ x: x + rnd(-1.5, 1.5), y: y + rnd(-1.5, 1.5), vx: Math.cos(th) * sp, vy: Math.sin(th) * sp, age: 0, life: rnd(2.6, 5.5), sz: rnd(1.3, 2.4) * (c.dead ? 0.75 : 1), ph: rnd(0, TAU), fq: rnd(0.35, 1.15) * TAU, wf: rnd(0.2, 0.6), kind: kind < 0.2 ? 1 : kind > 0.935 ? 2 : 0, from: col, to: CAVE[Math.floor(Math.random() * CAVE.length)] }); }
     }
     // the walls' glints: a few at a time, each a slow breath of light on the rock
     if (run > 0 && walls.length && /^(ready|normal|ateGhost)$/.test(mode)) { if (glints.length < 34 && Math.random() < run * 22) { const i = walls[Math.floor(Math.random() * walls.length)]; glints.push({ x: (i % 224) + 0.5, y: Math.floor(i / 224) + 0.5, age: 0, life: rnd(1.4, 3.2), sz: rnd(2.5, 4.5) }); } }
 
-    for (const p of trail) { p.age += run; p.x += p.vx * run; p.y += p.vy * run; } trail = trail.filter((p) => p.age < p.life);
+    for (const p of trail) { p.age += run; const dr = Math.pow(0.04, run); p.vx *= dr; p.vy *= dr; p.x += (p.vx + 0.9 * Math.sin(p.age * p.wf * TAU + p.ph)) * run; p.y += (p.vy + 0.7 * Math.cos(p.age * p.wf * 5 + p.ph) - 0.6) * run; } /* (a burst that slows to a hang, then wanders a little, as the cavern's own) */
+    trail = trail.filter((p) => p.age < p.life); if (trail.length > 900) trail.splice(0, trail.length - 900);
     for (const p of glints) p.age += run; glints = glints.filter((p) => p.age < p.life);
-    for (const s of scores) { s.age += run; for (const p of s.px) if (p.free < 0 ? s.age >= p.at : true) { if (p.free < 0) p.free = 0; p.free += run; p.vx += Math.sin(p.free * 2 + p.ph) * 3 * run; p.x += p.vx * run; p.y += p.vy * run; p.vy *= Math.pow(0.6, run); } }
-    scores = scores.filter((s) => s.px.some((p) => p.free < 0 || p.free < p.life));
+    stepScores(run * 60);
 
     const sc = W / 224; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H);
     if (walls.length && /^(ready|normal|ateGhost)$/.test(mode)) { // the shimmer: two fields drifting across each other, through the walls' pixels only
@@ -79,12 +124,11 @@ export function makeLakeFx(after) {
     cx.setTransform(sc, 0, 0, sc, 0, 0); cx.globalCompositeOperation = "lighter";
     const blue = speck([140, 175, 255]);
     for (const p of glints) { const e = Math.sin(Math.PI * p.age / p.life); cx.globalAlpha = 0.55 * e * e; const z = p.sz; cx.drawImage(blue, p.x - z, p.y - z, 2 * z, 2 * z); }
-    for (const p of trail) { const f = 1 - p.age / p.life, tw = 0.55 + 0.45 * Math.sin(p.age * p.fq + p.ph); cx.globalAlpha = Math.min(1, p.age * 12) * f * tw; const z = p.sz * (0.6 + 0.4 * f); cx.drawImage(p.s, p.x - z, p.y - z, 2 * z, 2 * z); }
-    for (const s of scores) for (const p of s.px) {
-      if (p.free < 0) { cx.globalAlpha = 1; cx.fillStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.fillRect(p.x, p.y, 1, 1); continue; } // (whole: pixel for pixel as the game drew it)
-      const f = Math.max(0, 1 - p.free / p.life), tw = 0.6 + 0.4 * Math.sin(p.free * p.fq + p.ph); if (f <= 0) continue;
-      cx.globalAlpha = f * tw; const z = p.sz * (0.5 + 0.5 * Math.min(1, p.free * 3)) * (0.7 + 0.3 * f); cx.drawImage(speck(p.c), p.x + 0.5 - z, p.y + 0.5 - z, 2 * z, 2 * z);
-    }
+    for (const p of trail) { // a bright bead in a soft halo, its actor's color passing into one of the cavern's; most breathing, one in five twinkling, one in fifteen shining with a four-point glint
+      const u = Math.min(1, p.age / 1.4), q = Math.round(u * 6) / 6, col = [0, 1, 2].map((i) => Math.round(p.from[i] + (p.to[i] - p.from[i]) * q)), f = Math.min(1, p.age * 10) * Math.min(1, (p.life - p.age) / 1.2);
+      const tw = p.kind === 1 ? 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 3 + p.ph), 2) : 0.8 + 0.2 * Math.sin(p.age * p.fq + p.ph); cx.globalAlpha = f * tw; const z = p.sz; cx.drawImage(speck(col), p.x - z, p.y - z, 2 * z, 2 * z);
+      if (p.kind === 2) { const sh = Math.pow(0.5 + 0.5 * Math.sin(p.age * p.fq * 1.5 + p.ph), 6); if (sh > 0.02) { cx.globalAlpha = f * sh; const L = 5 * p.sz; cx.drawImage(STAR, p.x - L, p.y - L, 2 * L, 2 * L); } } }
+    drawScores();
     cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over";
   }
   return { frame, hide() { cv.style.display = "none"; } };
