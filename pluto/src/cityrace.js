@@ -37,6 +37,10 @@ export function makeRace({ scene, GLSL, U, T, MAP, START }) {
   const mid = document.createElement("canvas"); mid.width = 120; mid.height = 10; Object.assign(mid.style, { position: "fixed", left: "50%", top: "42%", transform: "translate(-50%,-50%)", width: "720px", height: "60px", imageRendering: "pixelated", pointerEvents: "none", zIndex: 30, display: "none" }); document.body.appendChild(mid);
   const text = (x, s, px, py, o) => { const u = s.toUpperCase(); let cx = px; for (const ch of u) { if (ch === ":" || ch === ".") { x.fillStyle = ["#dedeff", "#ff0000", "#ffb8ff", "#00ffff", "#ffb852", "#ffb8ae", "#ffff00"][o]; if (ch === ":") { x.fillRect(cx + 3, py + 2, 2, 2); x.fillRect(cx + 3, py + 5, 2, 2); } else x.fillRect(cx + 3, py + 6, 2, 2); cx += 8; continue; }
       const j = CHARS.indexOf(ch); if (j >= 0 && ch !== " " && font.complete) { const g = o * 64 + j; x.drawImage(font, (g % 16) * 8, Math.floor(g / 16) * 8, 8, 8, cx, py, 8, 8); } cx += 8; } };
+  // a yellow arrow under the HUD, pointing (as seen from the wheel) to the nearest dot left, when none is within three tiles (the owner, 2026-12-19)
+  const arrow = document.createElement("canvas"); arrow.width = 16; arrow.height = 16; Object.assign(arrow.style, { position: "fixed", left: "50%", top: "150px", width: "64px", height: "64px", marginLeft: "-32px", imageRendering: "pixelated", pointerEvents: "none", zIndex: 30, display: "none", transition: "opacity 0.3s" }); document.body.appendChild(arrow);
+  { const x = arrow.getContext("2d"); x.fillStyle = "#ffff00"; for (let r = 0; r < 7; r++) x.fillRect(8 - r - 1, 1 + r, 2 * r + 2, 1); x.fillRect(5, 8, 6, 7); } /* (the game's yellow, pixel by pixel) */
+  const pointer = (S) => { let n = null, nd = 1e9; for (const d of dots) { if (!d.on) continue; const k = Math.hypot(d.x - S.x, d.z - S.z); if (k < nd) { nd = k; n = d; } } if (!n || nd < 3 * T) { arrow.style.display = "none"; return; } const dx = n.x - S.x, dz = n.z - S.z, cx = Math.cos(S.yaw), cz = Math.sin(S.yaw); arrow.style.display = "block"; arrow.style.transform = `rotate(${Math.atan2(-dx * cz + dz * cx, dx * cx + dz * cz)}rad)`; };
   const centered = (x, s, py, o, w) => text(x, s, Math.round((w - s.length * 8) / 2), py, o);
   let best = Number(localStorage.getItem(KEY)) || 0;
   const drawHud = () => { const x = hud.getContext("2d"); x.clearRect(0, 0, 224, 40); x.imageSmoothingEnabled = false; centered(x, `TIME ${fmt(R.time)}`, 4, 0, 224); centered(x, best ? `BEST ${fmt(best)}` : "BEST -:--.--", 16, 6, 224); centered(x, `DOTS ${String(R.left).padStart(3, " ")}`, 28, 5, 224); };
@@ -57,17 +61,17 @@ export function makeRace({ scene, GLSL, U, T, MAP, START }) {
     start(audioOut) { prime(audioOut); stopScared(); setBlue(0); dots.forEach((d) => (d.on = true)); Object.assign(R, { st: "ready", t: 0, time: 0, left: dots.length, blue: 0, wak: 0, newBest: false }); inst.visible = true; hud.style.display = "block"; say("READY!", 6); R.jingle = (B.opening && B.opening.duration) || 4.3; R.sang = !!B.opening; play("opening"); drawHud(); },
     pause() { if (R.st !== "run" && R.st !== "ready") return; R.was = R.st; R.st = "pause"; say("PAUSED", 0); if (scared) scared.playbackRate.value = 0.0001; },
     resume() { if (R.st !== "pause") return; R.st = R.was; say(R.st === "ready" ? "READY!" : "", 6); if (scared) scared.playbackRate.value = 1; },
-    cancel() { if (R.st === "idle") return; R.st = "idle"; dots.forEach((d) => (d.on = false)); inst.visible = false; hud.style.display = "none"; say(""); stopScared(); setBlue(0); },
+    cancel() { if (R.st === "idle") return; R.st = "idle"; arrow.style.display = "none"; dots.forEach((d) => (d.on = false)); inst.visible = false; hud.style.display = "none"; say(""); stopScared(); setBlue(0); },
     frame(dt, S, t) { { const u = ring.material.uniforms.uLit, want = S.drive && api.inRing(S) && R.st !== "run" ? 1 : 0; u.value += (want - u.value) * Math.min(1, dt * 5); } 
       if (R.st === "idle") return; place(t);
       if (R.st === "pause") return;
       if (R.st === "ready") { R.t += dt; if (R.t >= R.jingle) { R.st = "run"; say(""); } return; }
-      if (R.st === "done") { R.endT += dt; if (R.endT > 9) { hud.style.display = "none"; say(""); R.st = "idle"; inst.visible = false; } return; }
+      if (R.st === "done") { R.endT += dt; if (R.endT > 9) { hud.style.display = "none"; arrow.style.display = "none"; say(""); R.st = "idle"; inst.visible = false; } return; }
       R.time += dt; const cx = Math.cos(S.yaw), cz = Math.sin(S.yaw);
-      for (const d of dots) { if (!d.on) continue; const dx = d.x - S.x, dz = d.z - S.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue; const a = Math.max(-1.5, Math.min(1.5, dx * cx + dz * cz)), ex = dx - a * cx, ez = dz - a * cz; /* (from the dot to the car's long middle line) */
-        if (Math.hypot(ex, ez) < (d.big ? 3.1 : 1.7)) { d.on = false; R.left--; play((R.wak++ & 1) ? "w2" : "w1"); if (d.big) { R.blue = BLUE_FOR; stopScared(); scared = play("scared", true); } } }
+      for (const d of dots) { if (!d.on) continue; const dx = d.x - S.x, dz = d.z - S.z; if (Math.abs(dx) > 12 || Math.abs(dz) > 12) continue; const a = Math.max(-1.5, Math.min(1.5, dx * cx + dz * cz)), ex = dx - a * cx, ez = dz - a * cz; /* (from the dot to the car's long middle line) */
+        if (Math.hypot(ex, ez) < (d.big ? 6 : 4.5)) { /* (way wider: the owner, 2026-12-19, "too finicky at the moment trying to nail each dot"; was 1.7 and 3.1) */ d.on = false; R.left--; play((R.wak++ & 1) ? "w2" : "w1"); if (d.big) { R.blue = BLUE_FOR; stopScared(); scared = play("scared", true); } } }
       if (R.blue > 0) { R.blue -= dt; setBlue(R.blue <= 0 ? 0 : R.blue < 2 ? (Math.floor(R.blue / 0.2) % 2 ? 0.35 : 1) : Math.min(1, (BLUE_FOR - R.blue) * 6)); if (R.blue <= 0) stopScared(); } /* (blue, and flashing as it wears off, as the ghosts do) */
-      if (!R.left) { R.st = "done"; R.endT = 0; stopScared(); setBlue(0); play("inter"); R.newBest = !best || R.time < best; if (R.newBest) { best = R.time; localStorage.setItem(KEY, String(best)); } say(R.newBest ? "NEW BEST!" : `TIME ${fmt(R.time)}`, R.newBest ? 6 : 0); }
+      pointer(S); if (!R.left) { R.st = "done"; arrow.style.display = "none"; R.endT = 0; stopScared(); setBlue(0); play("inter"); R.newBest = !best || R.time < best; if (R.newBest) { best = R.time; localStorage.setItem(KEY, String(best)); } say(R.newBest ? "NEW BEST!" : `TIME ${fmt(R.time)}`, R.newBest ? 6 : 0); }
       drawHud(); } };
   return api;
 }
