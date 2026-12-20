@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeGhost } from "./citybar.js";
+import { machineGlass, glassAt as glassRect } from "./machine.js";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // where it is: the lot (x 259-291, z 35-77), its middle; the shaft's top, the lounge's floor and height; the round room's radii (core, back bar, counter, stools, the
 // fixed floor, the windows); the ring's turn (radians a second)
@@ -67,7 +68,7 @@ function bagger() { const B = new Map(), m4 = new THREE.Matrix4(), q = new THREE
     box(x0, y0, z0, x1, y1, z1, mat) { api.put(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); },
     into(parent) { for (const [mat, L] of B) { const o = new THREE.Mesh(mergeGeometries(L), mat); o.frustumCulled = false; parent.add(o); } B.clear(); } }; return api; }
 
-export function makeTop({ scene, renderer, U, GLSL }) {
+export function makeTop({ scene, renderer, U, GLSL, SPR }) {
   const { CX, CZ, SHAFT, Y1, H, RC, RB, RK0, RK1, RS, RF, RW } = TOP, RWT = RW + TOP.LEAN, LY = LOBBY.Y; /* (the glass leans out: at the floor RW, at the top RWT; the owner, 2026-12-19: "windows angled out so you can see over the sides a little more") */
   const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.1).texture; /* (blurred more: at a glancing look its bright panels burned white patches across the marble) */ pm.dispose();
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.7, fog: false, envMap: env, envMapIntensity: 0.08, ...o });
@@ -149,9 +150,11 @@ export function makeTop({ scene, renderer, U, GLSL }) {
   const car = new THREE.Group(); scene.add(car); const lift = { lvl: 0, y: LY, D: 0, st: "idle", t: 0, n: 1, ding: 0, v: 0 };
   { const b = bagger(), { x1, z0, z1, d0, d1, H: CHh, IN } = CAR; b.box(IN, 0, z0, x1, 0.02, z1, M.carpet); b.box(IN, CHh, z0, x1, CHh + 0.05, z1, M.dark);
     b.put(new THREE.PlaneGeometry(z1 - z0, CHh), M.wal, x1, CHh / 2, (z0 + z1) / 2, -PI / 2); for (const [z, ry] of [[z0, 0], [z1, PI]]) b.put(new THREE.PlaneGeometry(x1 - IN, CHh), M.wal, (IN + x1) / 2, CHh / 2, z, ry);
-    { const [c, x] = canvas(256, 320), g = x.createLinearGradient(0, 0, 256, 320); g.addColorStop(0, "#5a4a3a"); g.addColorStop(0.45, "#2e261f"); g.addColorStop(1, "#1c1713"); x.fillStyle = g; x.fillRect(0, 0, 256, 320); let q = 7; const r = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+    { const [c, x] = canvas(1024, 1280); x.scale(4, 4); /* (drawn at four times: at 256 its letters were blurry and pixelly) */ const g = x.createLinearGradient(0, 0, 256, 320); g.addColorStop(0, "#5a4a3a"); g.addColorStop(0.45, "#2e261f"); g.addColorStop(1, "#1c1713"); x.fillStyle = g; x.fillRect(0, 0, 256, 320); let q = 7; const r = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
       for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${r() < 0.5 ? "20,14,10" : "140,115,85"},${0.05 + 0.08 * r()})`; x.beginPath(); x.arc(r() * 256, r() * 320, 4 + 22 * r(), 0, 2 * PI); x.fill(); } /* (antique glass: mottled, warm) */
       const sh = x.createLinearGradient(0, 0, 256, 120); sh.addColorStop(0.3, "rgba(255,225,180,0)"); sh.addColorStop(0.5, "rgba(255,225,180,0.16)"); sh.addColorStop(0.7, "rgba(255,225,180,0)"); x.fillStyle = sh; x.fillRect(0, 0, 256, 320);
+      if (SPR) { x.imageSmoothingEnabled = false; x.shadowColor = "rgba(255,60,60,0.6)"; x.shadowBlur = 10; x.drawImage(SPR, 16, 112, 16, 16, 128 - 40, 160 - 40, 80, 80); /* (just the cherry: the owner, "no more commentary necessary") */ x.shadowBlur = 0; } /* (the game's own cherry, the owner: "should be in the sign on the back wall of the elevator") */
+      x.strokeStyle = "rgba(232,198,106,0.55)"; x.lineWidth = 1.5; x.strokeRect(14, 14, 228, 292);
       b.put(new THREE.PlaneGeometry(1.4, 1.6), std({ map: tex(c), metalness: 0.3, roughness: 0.18 }), x1 - 0.01, 1.45, (z0 + z1) / 2, -PI / 2); for (const [w, h, dy, dz] of [[1.48, 0.04, 0.8, 0], [1.48, 0.04, -0.8, 0], [0.04, 1.64, 0, 0.72], [0.04, 1.64, 0, -0.72]]) b.box(x1 - 0.03, 1.45 + dy - h / 2, (z0 + z1) / 2 + dz - w / 2, x1 - 0.005, 1.45 + dy + h / 2, (z0 + z1) / 2 + dz + w / 2, M.brass); } /* (an antique mirror in brass: the scene has nothing for a true mirror to show, and a black one read as a hole) */
     for (const [a, c] of [[z0, d0], [d1, z1]]) b.put(new THREE.PlaneGeometry(c - a, CHh), M.bronze, IN, CHh / 2, (a + c) / 2, PI / 2); b.put(new THREE.PlaneGeometry(d1 - d0, CHh - 2.3), M.bronze, IN, 2.3 + (CHh - 2.3) / 2, (d0 + d1) / 2, PI / 2);
     for (const [ax, az, bx, bz] of [[x1 - 0.06, z0 + 0.1, x1 - 0.06, z1 - 0.1], [IN + 0.3, z0 + 0.06, x1 - 0.1, z0 + 0.06], [IN + 0.3, z1 - 0.06, x1 - 0.1, z1 - 0.06]]) { const L = Math.hypot(bx - ax, bz - az); b.put(new THREE.CylinderGeometry(0.022, 0.022, L, 8).rotateZ(PI / 2), M.brass, (ax + bx) / 2, 0.92, (az + bz) / 2, -Math.atan2(bz - az, bx - ax)); }
@@ -206,12 +209,12 @@ export function makeTop({ scene, renderer, U, GLSL }) {
   for (const [r, a, k, d] of [[11.5, 0.3, 4, 14], [11.5, 0.3 + 2 * PI / 3, 4, 14], [11.5, 0.3 + 4 * PI / 3, 4, 14], [0, 0, 5, 10]]) { const L = new THREE.PointLight(0xffb27a, k, d, 2); L.position.set(CX + r * Math.cos(a), Y1 + H - 0.5, CZ + r * Math.sin(a)); lights.add(L); }
 
   // ---- the ring: carpet, tables in white linen with a candle and a rose, velvet chairs, the grand piano
-  const ringC = []; /* (what you can't walk through, in the ring's own frame: [x, z, r]) */ const chairs = [];
+  const ringC = []; /* (what you can't walk through, in the ring's own frame: [x, z, r]) */ const chairs = [], MT = 12;
   const winT = [], innT = []; { const n = 20; for (let i = 0; i < n; i++) winT.push({ a: (i + 0.5) / n * 2 * PI, r: 15.85 }); for (let k = 1; k < 10; k++) innT.push({ a: k / 10 * 2 * PI, r: 12.0 }); }
   { const b = bagger(); b.put(annulus(RF + 0.06, RW - 0.32, 0, 2 * PI, 96, 0.004, true, 1), M.carpet);
     const table = (x, z, R) => { b.put(new THREE.CylinderGeometry(R, R + 0.05, 0.74, 28, 1, true), M.white, x, 0.37, z); b.put(new THREE.CircleGeometry(R, 28).rotateX(-PI / 2), M.white, x, 0.74, z); b.put(new THREE.CylinderGeometry(0.035, 0.03, 0.07, 12), M.amber, x, 0.775, z); b.put(new THREE.SphereGeometry(0.008, 6, 4), M.flame, x, 0.815, z); b.put(new THREE.CylinderGeometry(0.018, 0.024, 0.16, 10), std({ color: 0xbfd4da, roughness: 0.05, transparent: true, opacity: 0.5 }), x + 0.12, 0.82, z + 0.08); b.put(new THREE.SphereGeometry(0.03, 10, 8), std({ color: 0x9a0814, roughness: 0.5 }), x + 0.12, 0.95, z + 0.08); ringC.push([x, z, R + 0.08]); };
     const chair = (x, z, yaw) => { chairs.push({ x, z, yaw }); ringC.push([x, z, 0.27]); };
-    for (const T of winT) { const x = T.r * Math.cos(T.a), z = T.r * Math.sin(T.a); table(x, z, 0.42); for (const s of [-1, 1]) { const a = T.a + s * 0.8 / T.r, cx = T.r * Math.cos(a), cz = T.r * Math.sin(a); chair(cx, cz, Math.atan2(z - cz, x - cx)); } }
+    for (const T of winT) { if (T === winT[MT]) { const x = T.r * Math.cos(T.a), z = T.r * Math.sin(T.a); ringC.push([x, z, 0.46]); for (const s of [-1, 1]) { const a = T.a + s * 0.8 / T.r, cx = T.r * Math.cos(a), cz = T.r * Math.sin(a); chair(cx, cz, Math.atan2(z - cz, x - cx)); } continue; } /* (the cocktail-table machine's place: built below) */ const x = T.r * Math.cos(T.a), z = T.r * Math.sin(T.a); table(x, z, 0.42); for (const s of [-1, 1]) { const a = T.a + s * 0.8 / T.r, cx = T.r * Math.cos(a), cz = T.r * Math.sin(a); chair(cx, cz, Math.atan2(z - cz, x - cx)); } }
     for (const T of innT) { const x = T.r * Math.cos(T.a), z = T.r * Math.sin(T.a); table(x, z, 0.55); for (const [dr, da] of [[-0.92, 0], [0.92, 0], [0, 0.92], [0, -0.92]]) { const r = T.r + dr, a = T.a + da / T.r, cx = r * Math.cos(a), cz = r * Math.sin(a); chair(cx, cz, Math.atan2(z - cz, x - cx)); } }
     b.into(ring); }
   { const sv = new THREE.BoxGeometry(0.46, 0.09, 0.46).translate(0, 0.46, 0), bk = new THREE.BoxGeometry(0.07, 0.52, 0.44).translate(-0.21, 0.76, 0), vel = mergeGeometries([sv.toNonIndexed(), bk.toNonIndexed()]), legs = mergeGeometries([[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]].map(([a, c]) => new THREE.CylinderGeometry(0.016, 0.012, 0.42, 6).translate(a, 0.21, c).toNonIndexed()));
@@ -263,6 +266,19 @@ export function makeTop({ scene, renderer, U, GLSL }) {
   { const G = ghost(0xff0000, 0.82); G.position.set(PIA.r, 0.48, -1.62); G.rotation.y = 0; bowTie(G, 0, 0.5, 0.5, 0, std({ color: 0xf4f0e6, roughness: 0.5 }), 1.15); { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), std({ color: 0xf6f2ec, roughness: 0.6 })); fl.position.set(-0.3, 0.62, 0.42); G.add(fl); } ring.add(G); cast.blinky = G; }
   // the chairs you can sit in (not the cast's), on the ring: their places kept in its frame and turned with it
   for (const c of chairs) if (!taken.has(c)) seats.push({ x: 0, z: 0, yaw: 0, y: Y1 + 1.2 - 1.66, L: [c.x, c.z, c.yaw], lvl: 1 });
+  // ==== THE MACHINE: a BOOZE ELROY cocktail table by the window (the owner, 2026-12-19: "we DO need a Booze Elroy machine at the top, but it should be a cocktail table by the windows"; playing it leans you over the glass, as at the moon base's bar)
+  const tbl = (() => { const T = winT[MT], x = T.r * Math.cos(T.a), z = T.r * Math.sin(T.a), G = new THREE.Group(); G.position.set(x, 0, z); G.rotation.y = -(T.a + PI / 2); ring.add(G); /* (its local +x along the ring: the picture's top away from the player's end) */
+    const blueM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.55, 1.6), toneMapped: false, fog: false }), gloss = std({ color: 0x08080a, roughness: 0.18, metalness: 0.1, envMapIntensity: 0.5 }), L = 0.84, Wd = 0.6, Ht = 0.72, sw = 0.56, sd = 0.44, bx = (x0, y0, z0, x1, y1, z1, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); G.add(o); };
+    bx(-L / 2, 0.05, -Wd / 2, L / 2, Ht - 0.1, Wd / 2, gloss); bx(-L / 2 + 0.04, 0, -Wd / 2 + 0.04, L / 2 - 0.04, 0.05, Wd / 2 - 0.04, M.dark); /* (the body on a recessed plinth) */
+    bx(-L / 2, Ht - 0.1, -Wd / 2, -sw / 2, Ht, Wd / 2, gloss); bx(sw / 2, Ht - 0.1, -Wd / 2, L / 2, Ht, Wd / 2, gloss); bx(-sw / 2, Ht - 0.1, -Wd / 2, sw / 2, Ht, -sd / 2, gloss); bx(-sw / 2, Ht - 0.1, sd / 2, sw / 2, Ht, Wd / 2, gloss); bx(-sw / 2, Ht - 0.1, -sd / 2, sw / 2, Ht - 0.095, sd / 2, M.dark); /* (a well in the top for the picture: the body had covered it) */
+    for (const [a, b, c, d] of [[-L / 2, -Wd / 2, L / 2, -Wd / 2], [-L / 2, Wd / 2, L / 2, Wd / 2], [-L / 2, -Wd / 2, -L / 2, Wd / 2], [L / 2, -Wd / 2, L / 2, Wd / 2]]) bx(Math.min(a, c) - 0.004, Ht - 0.012, Math.min(b, d) - 0.004, Math.max(a, c) + 0.004, Ht - 0.004, Math.max(b, d) + 0.004, blueM); /* (a narrow line of blue light round the top's edge: the owner, "tasteful, narrow blue lighting, not thick yellow") */
+    { const [c, X] = canvas(512, 256); X.fillStyle = "#08080a"; X.fillRect(0, 0, 512, 256); X.textAlign = "center"; X.textBaseline = "middle"; X.fillStyle = "#ffd21a"; X.shadowColor = "#ffb000"; X.shadowBlur = 10; X.font = "900 64px 'Arial Black', Arial, sans-serif"; X.fillText("BOOZE ELROY", 256, 118, 470); X.shadowBlur = 0; X.fillStyle = "#c9a24a"; X.fillRect(40, 176, 432, 4); if (SPR) { X.imageSmoothingEnabled = false; for (const [n, px] of [[110, 60], [10, 440]]) X.drawImage(SPR, ((n - 1) % 12) * 16, Math.floor((n - 1) / 12) * 16, 16, 16, px - 24, 186, 48, 48); X.drawImage(SPR, 16, 112, 16, 16, 232, 186, 48, 48); }
+      const m = std({ map: tex(c), roughness: 0.2, envMapIntensity: 0.4 }); for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.08, 0.34), m); o.position.set(0, 0.42, s * (Wd / 2 + 0.002)); o.rotation.y = s > 0 ? 0 : PI; G.add(o); } } /* (its sides: the name, the cherry, Pac-Man and a ghost) */
+    /* (no sticks or buttons on the top: the owner, "the top of the table should be clear of controls or obstructions") */
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(sw, sd).rotateX(-PI / 2), std({ color: 0x111418, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.14, envMapIntensity: 1.2, depthWrite: false })); gl.position.y = Ht + 0.003; gl.renderOrder = 6; G.add(gl); /* (the glass over it) */
+    const yaw = -T.a - PI / 2, sc = /* (the picture's top along the ring, away from the player's end) */ { at: [x, Ht - 0.065, z], lean: PI / 2, w: 0.4, h: 0.514 * 0.8, yaw }; sc.h = 0.5; sc.w = 0.5 * 0.78; /* (the game's picture, a little smaller than the upright's: the table's glass) */ const mg = machineGlass(sc, null); mg.shot.position.set(x, Ht - 0.065, z); ring.add(mg.shot);
+    const pc = chairs.find((c) => Math.abs(turn(Math.atan2(c.z, c.x) - (T.a - 0.8 / T.r))) < 0.01); /* (turn(): past half a circle atan2 comes back negative) */ return { G, sc, mg, pc }; })();
+  const tableSeat = seats.find((q) => q.L && q.L[0] === tbl.pc.x && q.L[1] === tbl.pc.z);
   for (const a of topG.userData.stoolA) if (a !== cast.inkyA) seats.push({ x: CX + RS * Math.cos(a), z: CZ + RS * Math.sin(a), yaw: a + PI, y: Y1 + 1.62 - 1.66, lvl: 1 });
   const stools = topG.userData.stoolA.map((a) => [CX + RS * Math.cos(a), CZ + RS * Math.sin(a)]);
 
@@ -315,6 +331,11 @@ if (Math.hypot(x - 266.0, z - 66.5) < 1.75 && x < 266.1) return null;
     riding: () => lift.st === "ride" || lift.st === "close",
     atLift: (me) => (lift.st === "idle" && inCar(me.x, me.z) && lift.lvl === st.lvl ? (st.lvl ? "go down" : "go up") : ""),
     press(me) { if (!api.atLift(me)) return false; lift.st = "close"; lift.t = 0; return true; },
+    machine: tbl.mg, get tableSeat() { return tableSeat; },
+    atTable: (sit) => !!(sit && sit.s === tableSeat && sit.t >= 1 && !sit.up),
+    nearTable: (me) => st.lvl === 1 && (() => { const v = tbl.mg.shot.getWorldPosition(new THREE.Vector3()); return Math.hypot(me.x - v.x, me.z - v.z) < 9; })(),
+    glassAt: (w, h) => glassRect(tbl.sc, w, h), setGame(tx) { const u = tbl.mg.shot.material.uniforms; u.uArt.value = tx; u.uOn.value = tx ? 1 : 0; },
+    tableView(eye, at) { const s = tbl.mg.shot; s.updateMatrixWorld(); s.getWorldPosition(at); eye.set(0, -0.34, 0.6); s.localToWorld(eye); }, /* (where to lean to while it's played: over the near end, about 30 degrees off straight down) */
     pianoAt() { const c = Math.cos(st.th), q = Math.sin(st.th), x = PIA.r, z = -0.4; return { x: CX + x * c - z * q, z: CZ + x * q + z * c }; },
     up() { st.lvl = 1; Object.assign(lift, { lvl: 1, y: Y1, D: 0, st: "idle", t: 0, n: TOP.FLOOR, v: 0 }); drawNum(TOP.FLOOR); car.position.y = Y1; setDoors(); },
     reset() { st.lvl = 0; Object.assign(lift, { lvl: 0, y: LY, D: 0, st: "idle", t: 0, n: 1, v: 0 }); drawNum(1); car.position.y = LY; setDoors(); },
