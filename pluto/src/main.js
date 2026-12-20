@@ -301,7 +301,12 @@ const D = { on: false, kind: "", arc: null, t: 0, t0: 0, p: null, q: null, m: nu
 const cityRuns = straightRuns(10), CITY_T = 16; /* (city.js T: a tile in metres; that module loads only when you go there) */
 /* (GHOST PEN PARK: round it from over its lawns, high enough to see the whole of it, the fountain plaza in the middle; THE NINTH KEY: its neon stairwell from across the street, or the room downstairs, where you hear the band (the owner, 2026-12-20: "we DO need the ninth key")) */
 const CK = { x0: 376, x1: 396, z0: 435, z1: 447, floor: -3 }; /* (citybar.js BAR: the room under the block, its face on the sidewalk at z0) */
-function cityShot(kind) { const me = trip.city?.me;
+function cityShot(kind) { const me = trip.city?.me, top = trip.city?.top;
+  /* (CHERRY ON TOP, 80 floors up (the owner, 2026-12-20: "a shot inside the Cherry on Top bar, just to show that baby off"): round the round bar from among the tables, or from by the stools out through the windows over the city; up there as the express leaves you) */
+  if (top && (kind === "cherry" || kind === "cherryview")) { const T = top.TOP; top.up(); if (me) Object.assign(me, { x: T.CX + 12, z: T.CZ, y: T.Y1, ey: T.Y1 }); const a0 = Math.random() * 2 * Math.PI, sw = (Math.random() < 0.5 ? 1 : -1) * (kind === "cherry" ? 1.0 : 0.7);
+    if (kind === "cherry") return (f) => { const a = a0 + sw * f; return [T.CX + Math.cos(a) * 12.5, T.Y1 + 1.9 - 0.3 * f, T.CZ + Math.sin(a) * 12.5, T.CX, T.Y1 + 1.2, T.CZ]; };
+    return (f) => { const a = a0 + sw * f, b = a + 0.35 * sw; return [T.CX + Math.cos(a) * 10, T.Y1 + 1.7, T.CZ + Math.sin(a) * 10, T.CX + Math.cos(b) * 60, T.Y1 - 2, T.CZ + Math.sin(b) * 60]; /* (the skyline through the glass, not the carpet) */ }; }
+  if (top && top.lvl === 1) top.reset(); /* (back down to the street for the rest) */
   if (kind === "park") { const cx = 14 * CITY_T, cz = 14.5 * CITY_T, a0 = Math.random() * 2 * Math.PI, sw = (Math.random() < 0.5 ? 1 : -1) * 1.1, h0 = 14 + Math.random() * 8, h1 = 18 + Math.random() * 10; return (f) => { const a = a0 + sw * f; return [cx + Math.cos(a) * 48, h0 + (h1 - h0) * f, cz + Math.sin(a) * 30, cx, 0, cz]; }; }
   if (kind === "keyout") return (f) => [368 + 14 * f, 4 - 1.5 * f, 417 + 6 * f, 388, -0.5, 435];
   if (kind === "key") { if (me) Object.assign(me, { x: 386, z: 441, y: CK.floor, ey: CK.floor }); return (f) => [CK.x0 + 1.6 + 2.5 * f, CK.floor + 1.6, CK.z1 - 1.4 - 3.5 * f, CK.x1 - 2, CK.floor + 1.2, CK.z0 + 2 + 3 * f]; }
