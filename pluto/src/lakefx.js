@@ -16,7 +16,7 @@ function speck([r, g, b]) {
 // the walls' shimmer: light off moving water on wet rock, two drifting fields of soft blobs crossing, seen only through the walls' own pixels
 function caustic() {
   const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
-  for (let i = 0; i < 34; i++) { const px = rnd(0, 256), py = rnd(0, 256), r = rnd(12, 34);
+  for (let i = 0; i < 36; i++) { const px = (i % 6 + rnd(0.15, 0.85)) * 256 / 6, py = (Math.floor(i / 6) + rnd(0.15, 0.85)) * 256 / 6, r = rnd(14, 30); /* (one in each square of a 6 x 6 grid: thrown anywhere, they left gaps, and where three fields' gaps crossed, a wall sat plain blue for long: the owner) */
     for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { const gr = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); gr.addColorStop(0, "rgba(90,140,255,0.85)"); gr.addColorStop(0.5, "rgba(70,110,255,0.3)"); gr.addColorStop(1, "rgba(60,90,255,0)"); x.fillStyle = gr; x.fillRect(px + ox - r, py + oy - r, 2 * r, 2 * r); } }
   return c;
 }
