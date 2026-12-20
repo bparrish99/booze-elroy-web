@@ -1,7 +1,7 @@
 // THE CAR (the owner, 2026-12-19): "we need a car the player can drive in. It should be colored PAC-MAN YELLOW. It can be a fake car you create. I think you could make
 // a little wedge on its front black"; "it should appear close to the portal entrance"; "it should go pretty fast at top speed, and the shift key should be a hand brake,
 // for slidin'". A round little coupe of our own, Pac-Man's yellow, his mouth a black wedge cut into its nose (seen from the side it's him), parked at the curb across
-// from the portal. E by it gets in (from the driver's seat; C for the view from behind), W / S gas and brake (and reverse), A / D steer, Shift the hand brake: the back
+// from the portal. E by it gets in (from the driver's seat; C for the view from behind), W / S gas and brake (and reverse), A / D steer, Ctrl the hand brake (Shift since 2026-12-19 the boost): the back
 // wheels lock and let go of the road, and it slides. Walls and parked cars stop it; it keeps to the streets and sidewalks (not the park, not the bar's steps).
 import * as THREE from "three";
 import { carPhysics } from "./carphys.js";
@@ -58,7 +58,7 @@ export function makeCar(scene, { paint, drivable, cars, carSize, spot }) {
   const others = cars.map((C) => { const f = carSize[C.m]; return { x: C.x, z: C.z, c: Math.cos(C.yaw), s: Math.sin(C.yaw), hl: (f ? f.L : 4.4) / 2 + 0.05, hw: (f ? f.W : 1.8) / 2 + 0.05 }; });
   const inCar = (x, z, o) => { const dx = x - o.x, dz = z - o.z, a = dx * o.c + dz * o.s, b = -dx * o.s + dz * o.c; return Math.abs(a) < o.hl && Math.abs(b) < o.hw; };
   let near = []; const blocked = (x, z) => drivable(x, z) === null || near.some((o) => inCar(x, z, o));
-  const step = carPhysics(S, { blocked, pts }), TOPG = [11, 19, 27, 35, 45]; /* (each gear's top, m/s) */
+  const step = carPhysics(S, { blocked, pts }), TOPG = [11, 19, 27, 35, 45, 67]; /* (a sixth for the boost) */ /* (each gear's top, m/s) */
   const wheelH = () => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw), h = (fx, fz) => { const g = drivable(S.x + fx * c - fz * s, S.z + fx * s + fz * c); return g === null ? S.y : g; }; return [h(WB / 2, -TRACK / 2), h(WB / 2, TRACK / 2), h(-WB / 2, -TRACK / 2), h(-WB / 2, TRACK / 2)]; };
   const api = { S, group: G, CAR,
     get drive() { return S.drive; }, get speed() { const c = Math.cos(S.yaw), s = Math.sin(S.yaw); return S.vx * c + S.vz * s; },
@@ -72,7 +72,7 @@ export function makeCar(scene, { paint, drivable, cars, carSize, spot }) {
     seat: () => { G.updateMatrixWorld(true); const v = tilt.localToWorld(V3(...EYE)); return { x: v.x, z: v.z, y: v.y }; }, /* (the eye rides the body's lean) */
     camTilt: () => { const qy = new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -S.yaw); return qy.clone().multiply(new THREE.Quaternion().setFromEuler(tilt.rotation)).multiply(qy.invert()); }, /* (the body's lean, in the world: the view leans with it) */
     frame(dt, k) { dt = Math.min(dt, 0.05); near = others.filter((o) => Math.abs(o.x - S.x) < 9 && Math.abs(o.z - S.z) < 9);
-      const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n, ctl = { on: S.drive, go: k ? k.go : 0, side: k ? k.side : 0, hb: !!(k && k.fast) }; let hit = 0;
+      const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n, ctl = { on: S.drive, go: k ? k.go : 0, side: k ? k.side : 0, hb: !!(k && k.hb), boost: !!(k && k.fast) }; let hit = 0;
       for (let i = 0; i < n; i++) { S.hit = 0; step(h, ctl); hit = Math.max(hit, S.hit); } S.hitNow = hit; S.bumpNow = hit; if (hit > 1.5) S.shake = Math.min(1, S.shake + hit / 14);
       const vf = api.speed, sp = Math.hypot(S.vx, S.vz);
       // the ride: springs under the body (it squats, dives and leans), the ground under each wheel (up the curb, one side then the other)
@@ -81,7 +81,7 @@ export function makeCar(scene, { paint, drivable, cars, carSize, spot }) {
         const pT = Math.max(-0.07, Math.min(0.07, (S.ax || 0) * 0.0085)) + tp, rT = Math.max(-0.09, Math.min(0.09, -(S.ay || 0) * 0.0075)) + tr; /* (nose up under power, down under the brakes; leaning out of a turn) */
         S.pitchV += ((pT - S.pitch) * 95 - S.pitchV * 11) * dt; S.pitch += S.pitchV * dt; S.rollV += ((rT - S.roll) * 80 - S.rollV * 9) * dt; S.roll += S.rollV * dt; }
       // the gearbox and the revs: up at 6300, down under 2700; the tires spinning, they flare
-      if (S.drive) { let g = S.gear; const r = (gg) => 900 + Math.abs(vf) * 5600 / TOPG[gg - 1]; if (r(g) > 6300 && g < 5) g++; else if (g > 1 && r(g) < 2700 && r(g - 1) < 5600) g--; if (S.gear !== g) { S.gear = g; S.shift = 0.12; } let rv = r(g) + (S.spin2 || 0) * 2600; if (ctl.go && Math.abs(vf) < 4 && !ctl.hb) rv = Math.max(rv, 1800 + 1400 * Math.abs(ctl.go)); if (ctl.hb && ctl.go > 0) rv = Math.max(rv, 4200); S.shift = Math.max(0, (S.shift || 0) - dt); if (S.shift > 0) rv *= 0.82; S.revs += (Math.min(7000, rv) - S.revs) * Math.min(1, dt * (S.shift > 0 ? 25 : 10)); }
+      if (S.drive) { let g = S.gear; const r = (gg) => 900 + Math.abs(vf) * 5600 / TOPG[gg - 1]; if (r(g) > 6300 && g < 6 && (g < 5 || Math.abs(vf) > 43)) g++; else if (g > 1 && r(g) < 2700 && r(g - 1) < 5600) g--; if (S.gear !== g) { S.gear = g; S.shift = 0.12; } let rv = r(g) + (S.spin2 || 0) * 2600; if (ctl.go && Math.abs(vf) < 4 && !ctl.hb) rv = Math.max(rv, 1800 + 1400 * Math.abs(ctl.go)); if (ctl.hb && ctl.go > 0) rv = Math.max(rv, 4200); S.shift = Math.max(0, (S.shift || 0) - dt); if (S.shift > 0) rv *= 0.82; S.revs += (Math.min(7000, rv) - S.revs) * Math.min(1, dt * (S.shift > 0 ? 25 : 10)); }
       else S.revs += (0 - S.revs) * Math.min(1, dt * 3);
       S.rpm = Math.max(0, (S.revs - 800) / 6200); S.load = S.drive && ctl.go !== 0 && !(ctl.go < 0 && vf > 0.6) ? Math.abs(ctl.go) : 0;
       S.slide = sp < 3 ? 0 : Math.max(Math.min(1, Math.max(0, Math.max(S.slipR || 0, S.slipF || 0) - 0.13) / 0.3), S.lockR || (S.drive && ctl.hb && sp > 2) ? 1 : 0, (S.drift || 0) > 0.2 && sp > 4 ? 0.7 * S.drift : 0, (S.spin2 || 0) * 0.9, S.drive && ctl.go < 0 && vf > 8 ? 0.25 : 0); /* (the tires: past their grip, locked, spinning, or braking hard) */

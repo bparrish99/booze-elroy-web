@@ -3,11 +3,11 @@
 // A rigid body on the street's plane: mass and a turning inertia, rear-wheel drive, four tires as two axles, each one's sideways grip from its slip angle on a
 // Pacejka-like curve (rising to a peak, falling off past it, so a car sliding wide stays sliding until you catch it). Weight shifts forward under braking and back
 // under power, so braking into a corner tucks the nose in and lifting can swing the tail. The rear axle's grip is shared between driving and cornering (power out
-// of a corner and the tail steps out; floor it from a standstill and the tires spin). Shift: the hand brake locks the rear wheels: their sideways grip mostly gone,
+// of a corner and the tail steps out; floor it from a standstill and the tires spin). Ctrl (was Shift): the hand brake locks the rear wheels: their sideways grip mostly gone,
 // the car pivots round its front and slides; let go, gas, and counter-steer to hold the drift. A light stability help keeps it catchable (arcade, not a simulator).
 // Hitting things: an impulse at the point that touched, bounce and friction both, so a glancing blow kicks the car round and a corner clipped at speed spins it.
 // Directions: yaw 0 = +x; forward f = (cos, sin); right r = (-sin, cos); yaw rate w > 0 turns toward the right.
-export const PHYS = { m: 1250, I: 1750, a: 1.15, b: 1.25, h: 0.52, mu: 1.45, muX: 1.3, B: 12, C: 1.42, P: 210000, Fcap: 10500, cd: 2.6, roll: 240, top: 42, rev: 11 };
+export const PHYS = { m: 1250, I: 1750, a: 1.15, b: 1.25, h: 0.52, mu: 1.45, muX: 1.3, B: 12, C: 1.42, P: 210000, Fcap: 10500, cd: 2.6, roll: 240, top: 42, boostTop: 65, rev: 11 };
 const G = 9.81, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
 
 export function carPhysics(S, { blocked, pts }) {
@@ -26,7 +26,7 @@ export function carPhysics(S, { blocked, pts }) {
     const Nf = clamp(m * G * b / L - m * ax * h / L, 0.25 * m * G, 0.75 * m * G), Nr = m * G - Nf;
     // engine, brakes: what each axle's wheels want along themselves
     let drive = 0, brakeF = 0, brakeR = 0, wantDir = 0; const fwd = u > 0.6 ? 1 : u < -0.6 ? -1 : 0;
-    if (go > 0) { if (fwd < 0) { brakeF = 0.9; brakeR = 0.9; } else drive = go * Math.min(Fcap, P / Math.max(2, Math.abs(u))) * (u > PHYS.top ? 0 : 1); }
+    if (go > 0) { if (fwd < 0) { brakeF = 0.9; brakeR = 0.9; } else drive = go * (ctl.boost ? Math.min(Fcap * 1.25, P * 3.4 / Math.max(2, Math.abs(u))) : Math.min(Fcap, P / Math.max(2, Math.abs(u)))) * (u > (ctl.boost ? PHYS.boostTop : PHYS.top) ? 0 : 1); } /* (the boost (the owner, 2026-12-19: "I feel the need for speed"): over three times the power and a top speed of 65 m/s, about 145 mph) */
     else if (go < 0) { if (fwd > 0) { brakeF = 0.9; brakeR = 0.9; } else drive = go * Math.min(6500, 60000 / Math.max(2, Math.abs(u))) * (u < -PHYS.rev ? 0 : 1); }
     if (hb) { drive = 0; brakeR = 1; } /* (the hand brake: the clutch in, the back wheels locked) */
     // the rear axle: drive or the locked brake along it, the rest of its grip for cornering; wheelspin when asking more than it has
@@ -39,7 +39,8 @@ export function carPhysics(S, { blocked, pts }) {
     const Fxf = brakeF && Math.abs(ul) > 0.3 ? -sgn(ul) * muX * Nf * brakeF * 0.95 : 0, af = Math.atan2(vl, Math.max(Math.abs(ul), 3)), Fyf = -Math.sqrt(Math.max(0, (mu * Nf) ** 2 - Fxf * Fxf * 0.35)) * curve(af);
     // drag and rolling; the engine holding it back off the gas
     const drag = cd * u * Math.abs(u) + PHYS.roll * sgn(u) + (go === 0 && on ? 450 * sgn(u) : 0) + (!on ? 2600 * sgn(u) : 0);
-    let Fx = Fxr + Fxf * Math.cos(d) - Fyf * Math.sin(d) - drag, Fy = Fyr + Fxf * Math.sin(d) + Fyf * Math.cos(d);
+    const kick = ctl.boost && go > 0 && !hb && u > 8 && u < PHYS.boostTop ? Math.min(9000, P * 2.2 / Math.max(8, u)) * Math.min(1, (PHYS.boostTop - u) / 4) : 0; /* (the boost past what the tires would pass on: a push from behind, arcade-style, once rolling; nothing in a slide) */
+    let Fx = Fxr + kick + Fxf * Math.cos(d) - Fyf * Math.sin(d) - drag, Fy = Fyr + Fxf * Math.sin(d) + Fyf * Math.cos(d);
     let tq = a * (Fxf * Math.sin(d) + Fyf * Math.cos(d)) - b * Fyr;
     // a light hand: past a skid, pull the spin back toward what the wheels say (not on the hand brake)
     { const lim = mu * G * 1.05 / Math.max(2, Math.abs(u)), wk = clamp(u * Math.tan(d) / L, -lim, lim), ex = Math.abs(w) > Math.abs(wk) || w * wk < 0 ? w - wk : 0; if (!hb) tq += -I * ex * (Math.abs(beta) > 0.45 ? 1.8 : 1.0) * clamp(Math.abs(u) / 6, 0, 1); } /* (only ever calming a spin past what the wheels ask, never adding one) */
