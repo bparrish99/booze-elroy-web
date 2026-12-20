@@ -27,7 +27,7 @@ title -> umbrella (the only way in) -> the beach (shore.js / beach.js) -> the is
 
 ## Workflow and places
 - `npm run dev`: http://localhost:5180 (beach: /beach.html). `npm run build` (syncs the game first) -> ../public/pluto (committed). `npm run sync-game` copies ../public/index.html into public/game/ (never change the game for this project).
-- Dev shortcuts: beach.html `?place=museum|maze|portal|island|fall|lake`, `?t=<minutes>` the hour, `?garden`; index.html `?rock ?maze ?bar ?inbar ?cellar ?hangar ?ship ?fly ?station ?lab ?ramp ?cavern ?grotto ?base ?verse ?beach ?surface ?elroids ?city ?city&park ?city&jazz ?garden`, `/?project`.
+- Dev shortcuts: beach.html `?place=museum|maze|portal|island|fall|lake|lakegame` (lakegame: on THE PICTURE's spot, the game starting), `?t=<minutes>` the hour, `?garden`; index.html `?rock ?maze ?bar ?inbar ?cellar ?hangar ?ship ?fly ?station ?lab ?ramp ?cavern ?grotto ?base ?verse ?beach ?surface ?elroids ?city ?city&park ?city&jazz ?garden`, `/?project`.
 - Test hooks: window.__shore (beach page: B, lake, LW, me, camera, play, leave), window.__pluto (index page).
 - Two pages joined by the portal (crossing.js): beach.html (shore.js) and index.html (main.js, voyage.js), each holding the other in a frame.
 - Machines: `?cabinet` (bar / station / lounge / museum / garden, locked look, no boards), `?panel` (the beach's glass: the whole game), arcade.js `classic` (garden and lake: a Classic game in its own frame).
