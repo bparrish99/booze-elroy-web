@@ -7,7 +7,7 @@ import * as THREE from "three";
 const C = (26 / 9).toFixed(4); /* (a wave's speed, m/s) */
 export const BREAK = /* glsl */ `
 float seaCalm(vec2 p) { return (1. - coveK(p)) * (1. - smoothstep(130., 180., abs(p.x + 30.))); }
-float ahead(float ph) { return ph > .7 ? (1. - ph) * 26. : -ph * 26.; } // (meters shoreward of the crest; behind it, less than 0)
+float ahead(float ph) { return ph > .7 ? (1. - ph) * waveL() : -ph * waveL(); } // (meters shoreward of the crest; behind it, less than 0)
 float thrownFor(float uc) { return (18.8 - uc) / ${C}; } // (seconds since the lip went, the crest at uc)
 float fallFor(float A) { return sqrt(2. * max(A, .05) * .85 / 3.4); } /* (slower than it would truly fall: at true speed the curl was over in a blink and read as "the top of the wave exploding": the owner, 2026-12-23) */
 float landed(float sr, float e) { float r = 3.4 * clamp(e / .8, 0., 1.); return smoothstep(-.05, .1, e) * (sr > .8 ? smoothstep(r + .25, r - .35, abs(sr - 1.9)) : smoothstep(1.05 - r * .4, 1.3 - r * .4, sr < .4 ? (sr + .5) / .9 + .25 : 1.25)); } // (the white, from where the lip comes down outward, back over the wave last)
@@ -29,7 +29,7 @@ const WAVES = 5; export function breakerMesh(mat) {
   for (let w = WAVES - 1; w >= 0; w--) { const b = o / 3; for (const s of ss) for (const x of xs) { pos[o++] = x; pos[o++] = s; pos[o++] = w; } for (let j = 0; j < NS - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = b + j * NX + i; idx[n++] = a; idx[n++] = a + 1; idx[n++] = a + NX; idx[n++] = a + 1; idx[n++] = a + NX + 1; idx[n++] = a + NX; } } /* (the further wave, and the back of each, first) */
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.show = (n) => { n = Math.max(0, Math.min(WAVES, n)); g.setDrawRange((WAVES - n) * per, n * per); }; return mesh;
 }
-export const CREST = /* glsl */ `uniform float uK0; float crestV(float x, float k) { float v = 16.; for (int i = 0; i < 10; i++) v -= (swell(x, v) - k) * 22.; return v; }`; // (how far out wave k's crest is at x)
+export const CREST = /* glsl */ `uniform float uK0; float crestV(float x, float k) { float v = 16.; for (int i = 0; i < 10; i++) v -= (swell(x, v) - k) * 22. * uLam; return v; }`; // (how far out wave k's crest is at x)
 // the whitewater itself: soft lit puffs thrown up along the bank's front, carried with it, falling back; all worked out on the card
 export function makePuffs(root, U, COMMON, uK0) {
   const N = 5200, a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random(); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute("aR", new THREE.BufferAttribute(a, 4));
@@ -59,7 +59,7 @@ export function makeSpray(root, U, W, SEA) {
   const put = (x, y, z, vx, vy, vz, L, s, isPuff) => { const i = next; next = (next + 1) % N; P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; V[i * 3] = vx; V[i * 3 + 1] = vy; V[i * 3 + 2] = vz; life[i] = full[i] = L; size[i] = s; puff[i] = isPuff ? 1 : 0; };
   return { frame(t, dt, eye) { const G = 1 + 0.35 * (W.big() - 1); /* (a storm's spray: higher, further, bigger puffs) */ // (eye: local x of whoever looks: spray only within ~70 m of them)
     owed = Math.min(40, owed + dt * 1200); for (; owed >= 1; owed -= 1) { const x = eye + (Math.random() + Math.random() - 1) * 70; if (x < -205 || x > 92) continue; /* a try: is a wave going over here? */
-      for (let j = 0, v = rnd(10, 24) + W.out(), k = Math.ceil(W.swell(x, v, t) - 0.5); j < 1; j++) { for (let it = 0; it < 4; it++) v -= (W.swell(x, v, t) - k) * 23; const pw = W.power(k, x), u = v - W.brk(k, x, pw); if (u < 13.2 || u > 18 || pw < 0.5 || Math.random() > W.calm(x, v + W.shoreZ(x)) * (pw - 0.3) * 1.3) continue;
+      for (let j = 0, v = rnd(10, 24) + W.out(), k = Math.ceil(W.swell(x, v, t) - 0.5); j < 1; j++) { for (let it = 0; it < 4; it++) v -= (W.swell(x, v, t) - k) * 23 * W.lam(); const pw = W.power(k, x), u = v - W.brk(k, x, pw); if (u < 13.2 || u > 18 || pw < 0.5 || Math.random() > W.calm(x, v + W.shoreZ(x)) * (pw - 0.3) * 1.3) continue;
         const z = W.shoreZ(x) + v, y = W.waterH(x, z, t), landing = u < 16; // (first off the tip of the lip, then up from where it lands)
         for (let n = landing ? 5 : 1; n > 0; n--) { const big = Math.random() < 0.1; if (landing) put(x + rnd(-0.3, 0.3), SEA + rnd(0.15, 0.5), z - rnd(1.2, 2.2), rnd(-0.9, 0.9), rnd(0.4, 1.7) * pw * G * G, -rnd(1.5, 4) * G, rnd(0.5, 1) * G, big ? rnd(0.5, 1) * G * G : rnd(0.008, 0.03), big); else put(x + rnd(-0.3, 0.3), y - 0.05, z - rnd(0.6, 1.5) * pw, rnd(-0.5, 0.5), rnd(-0.3, 0.4) * G, -rnd(2, 3.4) * G, rnd(0.35, 0.8) * G, big ? rnd(0.3, 0.7) * G : rnd(0.006, 0.022), big); } } }
     for (let i = 0; i < N; i++) { const o = i * 3; if (life[i] <= 0) { S[i * 2 + 1] = 0; continue; } life[i] -= dt; const f = Math.max(0, life[i] / full[i]), drag = puff[i] ? 2.2 : 0.5; V[o + 1] -= (puff[i] ? 1.4 : 9.4) * dt; V[o] *= 1 - drag * dt; V[o + 2] *= 1 - drag * dt; if (puff[i]) V[o + 1] *= 1 - drag * dt; for (let q = 0; q < 3; q++) P[o + q] += V[o + q] * dt; if (P[o + 1] < SEA) life[i] = 0;

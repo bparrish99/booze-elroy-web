@@ -8,14 +8,14 @@
 import * as THREE from "three";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (a, b) => a + Math.random() * (b - a);
 const QUICK = 45, STEP = 15, HOUR = 225; /* (seconds: how fast a storm comes or goes when called by the owner's key; how fast each kind comes by the other key; one hour of the beach's day) */
-export function weatherUniforms(U) { Object.assign(U, { uWx: { value: new THREE.Vector4() }, uSk: { value: new THREE.Vector4() }, uGloom: { value: 0 }, uFar: { value: 0 }, uWet: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.2, 1) }, uCldX: { value: 0 }, uSwellK: { value: 1 }, uHid: { value: 0 } }); }
+export function weatherUniforms(U) { Object.assign(U, { uWx: { value: new THREE.Vector4() }, uSk: { value: new THREE.Vector4() }, uGloom: { value: 0 }, uFar: { value: 0 }, uWet: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.2, 1) }, uCldX: { value: 0 }, uSwellK: { value: 1 }, uLam: { value: 1 }, uTau: { value: 0 }, uHid: { value: 0 } }); }
 // what each kind is. gray, gloom: a closed sky, and how dark; puff, veil, mist, as uSk; rain, and how much of it comes in bursts; wind, how far it wanders, how hard it's pushed by squalls;
 // swell; calm: glassy water; bolt: lightning; far: it's beyond the horizon; hush: how quiet the birds and crickets go. t: seconds [to come on, shortest, longest]. dry: it may lie over the
 // sunset and the fireworks
 const FAIR = { gray: 0, gloom: 0, puff: 0, veil: 0, mist: 0, rain: 0, burst: 0, wind: 1, vary: 0.72, push: 0, swell: 1, calm: 0, bolt: 0, far: 0, hush: 0 }, KEYS = Object.keys(FAIR);
 // never the same weather twice (the owner, 2026-12-23: "I don't want the "exact same weather" each time a new pattern arrives"): each time a kind comes it's rolled afresh, a little more or less of everything it has
 const roll = (k) => { const v = { ...KINDS[k].v }, m = (n, a, b, top = 1) => { v[n] = Math.min(top, v[n] * rnd(a, b)); }; if (k === "storm") { m("wind", 0.93, 1.08, 9); m("push", 0.8, 1.3, 9); m("swell", 0.92, 1.08, 9); m("burst", 0.5, 1.3); return v; } /* (a big storm is always a big storm) */
-  v.puff = clamp(v.puff + rnd(-0.28, 0.28), -1, 1); if (k === "fair" || k === "breezy" || k === "swell") v.veil = Math.max(0, rnd(-0.35, 0.35)); m("gray", 0.92, 1.05); m("gloom", 0.65, 1.35); m("veil", 0.65, 1.15); m("mist", 0.6, 1.1); m("rain", 0.6, 1.4); m("burst", 0.5, 1.4, 0.9); m("wind", 0.78, 1.25, 9); m("vary", 0.6, 1.35, 9); m("push", 0.6, 1.5, 9); v.swell = 1 + (v.swell - 1) * rnd(0.65, 1.35); return v; };
+  v.puff = clamp(v.puff + rnd(-0.28, 0.28), -1, 1); if (k === "fair" || k === "breezy" || k === "swell") v.veil = Math.max(0, rnd(-0.35, 0.35)); m("gray", 0.92, 1.05); m("gloom", 0.65, 1.35); m("veil", 0.65, 1.15); m("mist", 0.6, 1.1); m("rain", 0.6, 1.4); m("burst", 0.5, 1.4, 0.9); m("wind", 0.78, 1.25, 9); m("vary", 0.6, 1.35, 9); m("push", 0.6, 1.5, 9); v.swell = 1 + (v.swell - 1) * (k === "swell" ? rnd(0.85, 1.2) : rnd(0.65, 1.35)); /* (a long swell is always a good one: the owner, 2026-12-23) */ return v; };
 const kind = (name, t, dry, v) => ({ name, t, dry, v: { ...FAIR, ...v } });
 export const KINDS = {
   fair: kind("fair", [100, 150, 380], 1, {}),
@@ -24,7 +24,7 @@ export const KINDS = {
   broken: kind("sun and cloud", [130, 170, 400], 1, { puff: 0.75, wind: 1.25, vary: 0.5 }),
   veil: kind("high thin cloud", [150, 160, 360], 1, { veil: 0.85, puff: -0.4, wind: 0.75, vary: 0.35 }),
   breezy: kind("a stiff breeze", [110, 150, 380], 1, { puff: 0.3, wind: 2.25, vary: 0.45, push: 0.35, swell: 1.35 }),
-  swell: kind("a long swell", [150, 160, 360], 1, { puff: -0.3, wind: 0.55, vary: 0.2, swell: 1.75, calm: 0.3 }),
+  swell: kind("a long swell", [150, 160, 360], 1, { puff: -0.3, wind: 0.55, vary: 0.2, swell: 2.05, calm: 0.3 }),
   overcast: kind("overcast", [150, 130, 330], 0, { gray: 0.94, gloom: 0.25, wind: 0.95, vary: 0.45 }),
   drizzle: kind("drizzle", [90, 100, 260], 0, { gray: 0.97, gloom: 0.42, rain: 0.15, burst: 0.4, mist: 0.18, wind: 0.75, vary: 0.3, hush: 0.12 }),
   rain: kind("steady rain", [120, 130, 320], 0, { gray: 1, gloom: 0.62, rain: 0.46, burst: 0.3, mist: 0.1, wind: 1.55, vary: 0.35, push: 0.2, swell: 1.2, hush: 0.3 }),
