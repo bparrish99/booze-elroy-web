@@ -5,17 +5,18 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { CAB } from "./beachboat.js";
+import { dressCabana } from "./beachcabana2.js";
 const PI = Math.PI;
 const PH = 0.18, HALF = 2.2, POST = 1.95, TOP = 3.85, APEX = 4.95; /* (a meter taller since 2026-12-11: the big game on the sand is seen whole from the daybed, under the valance) */ // (the platform's top, its half-size, where the posts stand, the eaves, the peak)
 function stripes() { const c = document.createElement("canvas"); c.width = 512; c.height = 64; const x = c.getContext("2d"); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "#b4492f" : "#efe4cc"; x.fillRect(i * 64, 0, 64, 64); }
   const d = x.getImageData(0, 0, 512, 64); for (let i = 0; i < d.data.length; i += 4) { const p = i / 4, u = p % 512, v = Math.floor(p / 512), n = ((u % 2) ^ (v % 2)) * 10 - 5 + ((u * 7 + v * 13) % 11) - 5; for (let k = 0; k < 3; k++) d.data[i + k] = Math.max(0, Math.min(255, d.data[i + k] + n)); } x.putImageData(d, 0, 0); // (a canvas weave)
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 export function makeCabana(root, X) { // X: hz, sandH, U, time
-  const { hz } = X, yaw = Math.atan2(CAB.fx, CAB.fz), c = Math.cos(yaw), s = Math.sin(yaw), G = new THREE.Group(), y0 = X.sandH(CAB.x, CAB.z) + 0.06; G.position.set(CAB.x, y0, CAB.z); G.rotation.y = yaw; root.add(G);
+  const { hz } = X, yaw = Math.atan2(CAB.fx, CAB.fz), c = Math.cos(yaw), s = Math.sin(yaw), G = new THREE.Group(), y0 = X.sandH(CAB.x, CAB.z) + 0.06; G.position.set(CAB.x, y0, CAB.z); G.rotation.y = yaw; root.add(G); const old = new THREE.Group(); let into = old; G.add(old); /* (old: what the one made in Blender replaces: beachcabana2.js) */
   const toL = (x, z) => { const dx = x - CAB.x, dz = z - CAB.z; return [dx * c - dz * s, dx * s + dz * c]; }, toW = (u, w) => [CAB.x + u * c + w * s, CAB.z - u * s + w * c]; // (local x = (cos, -sin), local z = (sin, cos): three's rotation.y)
   const teak = hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.5, 0.33, 0.2), roughness: 0.7 })), teakD = hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.38, 0.24, 0.14), roughness: 0.75 }));
   const linen = hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.93, 0.9, 0.84), roughness: 0.92 })), canvasT = stripes();
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); G.add(m); return m; };
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); into.add(m); return m; };
   // the platform: boards across, a fascia round it, a step at the front
   for (let i = 0; i < 29; i++) { const z = -HALF + 0.08 + i * 0.152; add(new THREE.BoxGeometry(HALF * 2, 0.04, 0.14), (i % 3 ? teak : teakD), 0, PH - 0.02, z); }
   for (const [w, d, x, z] of [[HALF * 2 + 0.06, 0.04, 0, HALF], [HALF * 2 + 0.06, 0.04, 0, -HALF], [0.04, HALF * 2, HALF, 0], [0.04, HALF * 2, -HALF, 0]]) add(new THREE.BoxGeometry(w, PH + 0.3, d), teakD, x, (PH - 0.3) / 2, z);
@@ -63,7 +64,7 @@ export function makeCabana(root, X) { // X: hz, sandH, U, time
   { const towel = add(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 14), hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.16, 0.42, 0.45), roughness: 0.95 })), 0.7, dbY + 0.29, dbZ + dbD / 2 - 0.2, 0, 0, PI / 2); void towel; }
   // the side table: a martini (Elroy's drink) and a hurricane lantern, its candle flickering
   const tb = [1.45, -0.75]; add(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 24), teak, tb[0], PH + 0.55, tb[1]); add(new THREE.CylinderGeometry(0.04, 0.05, 0.52, 10), teakD, tb[0], PH + 0.28, tb[1]); add(new THREE.CylinderGeometry(0.2, 0.22, 0.03, 20), teakD, tb[0], PH + 0.02, tb[1]);
-  const glassM = hz(new THREE.MeshStandardMaterial({ color: 0xdfeff2, roughness: 0.05, transparent: true, opacity: 0.35, envMapIntensity: 2, side: THREE.DoubleSide, depthWrite: false }));
+  into = G; const glassM = hz(new THREE.MeshStandardMaterial({ color: 0xdfeff2, roughness: 0.05, transparent: true, opacity: 0.35, envMapIntensity: 2, side: THREE.DoubleSide, depthWrite: false }));
   { const g = new THREE.LatheGeometry([[0.004, 0], [0.035, 0.003], [0.004, 0.008], [0.004, 0.09], [0.06, 0.15], [0.062, 0.152]].map(([r, y]) => new THREE.Vector2(r, y)), 24), m = add(g, glassM, tb[0] - 0.08, PH + 0.57, tb[1] + 0.06); m.renderOrder = 9;
     const drink = add(new THREE.ConeGeometry(0.052, 0.05, 20, 1, true), hz(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.85, 0.82, 0.6), roughness: 0.1, transparent: true, opacity: 0.6, depthWrite: false })), tb[0] - 0.08, PH + 0.57 + 0.115, tb[1] + 0.06, PI); drink.renderOrder = 8;
     add(new THREE.SphereGeometry(0.012, 10, 8), hz(new THREE.MeshStandardMaterial({ color: 0x5a7a20, roughness: 0.5 })), tb[0] - 0.08, PH + 0.57 + 0.12, tb[1] + 0.06); add(new THREE.CylinderGeometry(0.002, 0.002, 0.1, 4), teak, tb[0] - 0.075, PH + 0.57 + 0.14, tb[1] + 0.06, 0, 0, 0.4); }
@@ -75,7 +76,7 @@ export function makeCabana(root, X) { // X: hz, sandH, U, time
     const L = new THREE.PointLight(new THREE.Color(1, 0.6, 0.28), 0.9, 4.5, 1.8); L.position.y = 0.05; flame.add(L); flame.light = L; }
   // two teak loungers on the sand in front, backs raised toward the cabana, a towel on each
   const loungers = [[-0.8, 3.6, [0.7, 0.28, 0.18]], [0.8, 3.6, [0.16, 0.42, 0.45]]];
-  for (const [lx, lz, col] of loungers) { const [wx, wz] = toW(lx, lz), gy = X.sandH(wx, wz) - y0, L = new THREE.Group(); L.position.set(lx, gy, lz); G.add(L);
+  for (const [lx, lz, col] of loungers) { const [wx, wz] = toW(lx, lz), gy = X.sandH(wx, wz) - y0, L = new THREE.Group(); L.position.set(lx, gy, lz); old.add(L);
     for (let i = 0; i < 9; i++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.09), teak); sl.position.set(0, 0.34, 0.12 + i * 0.11); L.add(sl); } // the seat's slats (toward the sea)
     const back = new THREE.Group(); back.position.set(0, 0.36, 0.08); back.rotation.x = 0.85; L.add(back); for (let i = 0; i < 6; i++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.09), teak); sl.position.set(0, 0, -0.06 - i * 0.11); back.add(sl); }
     for (const sx of [-0.32, 0.32]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 1.95), teakD); rail.position.set(sx, 0.3, 0.45); L.add(rail); for (const z of [-0.4, 1.3]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), teakD); leg.position.set(sx, 0.13, z); L.add(leg); } }
@@ -93,10 +94,11 @@ export function makeCabana(root, X) { // X: hz, sandH, U, time
   function floor(x, z) { const [u, w] = toL(x, z); return Math.abs(u) <= HALF + 0.05 && Math.abs(w) <= HALF + 0.05 ? y0 + PH : Math.abs(u) < 0.8 && w > HALF && w < HALF + 0.4 ? y0 + 0.08 : null; }
   // the breeze off the sea: the canvas and the curtains move (gusts as the palms'), the flame flickers
   function frame(dt, T) { const gust = X.weather.gust * Math.min(X.weather.wind, 2.3), t = X.weather.t; /* (the canvas is tied down: it can only take so much) */
-    for (const f of flutter) { const P = f.g.attributes.position.array, B = f.base, n = B.length / 3, sp = f.fast ? 3.1 : f.curtain ? 1.3 : 2.2;
+    nu?.frame(); if (old.visible) for (const f of flutter) { const P = f.g.attributes.position.array, B = f.base, n = B.length / 3, sp = f.fast ? 3.1 : f.curtain ? 1.3 : 2.2;
       for (let i = 0; i < n; i++) { const a = f.amp(i), y = B[i * 3 + 1], ph = t * sp + f.ph + y * 1.6 + B[i * 3] * 0.9 + B[i * 3 + 2] * 0.7, k = a * gust * (0.65 + 0.35 * Math.sin(ph) + (f.curtain ? 0.25 * Math.sin(ph * 2.3 + 1) : 0));
         P[i * 3] = B[i * 3] + f.dir[0] * k; P[i * 3 + 1] = B[i * 3 + 1] + f.dir[1] * k * (f.curtain ? 0 : 1); P[i * 3 + 2] = B[i * 3 + 2] + f.dir[2] * k; }
       f.g.attributes.position.needsUpdate = true; f.g.computeVertexNormals(); }
     const fl = 0.85 + 0.1 * Math.sin(T * 17) + 0.06 * Math.sin(T * 29 + 1) + 0.04 * Math.sin(T * 43); flame.scale.setScalar(fl); flame.glow.material.opacity = 0.5 * fl; flame.light.intensity = (0.9 + 2.2 * X.day().night) * fl; }
-  return { walk, floor, seats, frame, group: G, flame };
+  const nu = X.cabNew && dressCabana(G, X.cabNew, { hz, weather: () => X.weather, loungers: loungers.map(([x, z, c], i) => { const [wx, wz] = toW(x, z); void c; return { x, y: X.sandH(wx, wz) - y0, z, color: new THREE.Color(...[[0.44, 0.115, 0.055], [0.05, 0.19, 0.215]][i]) }; }) }); const show = (v) => { v = !!(v && nu); old.visible = !v; if (nu) nu.group.visible = v; return v; };
+  return { walk, floor, seats, frame, group: G, flame, show };
 }

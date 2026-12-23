@@ -1,9 +1,13 @@
-# The beach's palms, cabana and sand, made in Blender
+# The beach's palms, cabana, lifeguard station and sand, made in Blender
 
 What makes `src/beach/`. Blender 5.3.1, run without its window; nothing here is needed to build or play the game.
 
     blender -b --factory-startup --python-exit-code 1 --python palm.py -- <pluto>/shots/beach
 
 - `palm.py`: fronds, crowns, bark (loaded by `src/beachpalm.js`).
+- `cabana.py`: the cabana, the loungers, the teak's and the cloth's pictures (`src/beachcabana2.js`).
+- `tower.py`: the lifeguard station, in the same teak and cloth (`src/beachtower.js`). FOOT is the sand's height at the stairs' bottom: if the sand or the station moves, measure it again.
+- `sand.py`: ripples, churned sand, grains (`src/beachsand.js`).
+- `kit.py`: what the cabana and the station are both made with: boards with worn edges, turned pieces, ropes, cushions and blankets by Blender's cloth, the shade, the packing.
 
 Then `pack.sh` (webp and gzip, into `src/beach/`).
