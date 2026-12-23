@@ -13,6 +13,9 @@ export function weatherUniforms(U) { Object.assign(U, { uWx: { value: new THREE.
 // swell; calm: glassy water; bolt: lightning; far: it's beyond the horizon; hush: how quiet the birds and crickets go. t: seconds [to come on, shortest, longest]. dry: it may lie over the
 // sunset and the fireworks
 const FAIR = { gray: 0, gloom: 0, puff: 0, veil: 0, mist: 0, rain: 0, burst: 0, wind: 1, vary: 0.72, push: 0, swell: 1, calm: 0, bolt: 0, far: 0, hush: 0 }, KEYS = Object.keys(FAIR);
+// never the same weather twice (the owner, 2026-12-23: "I don't want the "exact same weather" each time a new pattern arrives"): each time a kind comes it's rolled afresh, a little more or less of everything it has
+const roll = (k) => { const v = { ...KINDS[k].v }, m = (n, a, b, top = 1) => { v[n] = Math.min(top, v[n] * rnd(a, b)); }; if (k === "storm") { m("wind", 0.93, 1.08, 9); m("push", 0.8, 1.3, 9); m("swell", 0.92, 1.08, 9); m("burst", 0.5, 1.3); return v; } /* (a big storm is always a big storm) */
+  v.puff = clamp(v.puff + rnd(-0.28, 0.28), -1, 1); if (k === "fair" || k === "breezy" || k === "swell") v.veil = Math.max(0, rnd(-0.35, 0.35)); m("gray", 0.92, 1.05); m("gloom", 0.65, 1.35); m("veil", 0.65, 1.15); m("mist", 0.6, 1.1); m("rain", 0.6, 1.4); m("burst", 0.5, 1.4, 0.9); m("wind", 0.78, 1.25, 9); m("vary", 0.6, 1.35, 9); m("push", 0.6, 1.5, 9); v.swell = 1 + (v.swell - 1) * rnd(0.65, 1.35); return v; };
 const kind = (name, t, dry, v) => ({ name, t, dry, v: { ...FAIR, ...v } });
 export const KINDS = {
   fair: kind("fair", [100, 150, 380], 1, {}),
@@ -64,13 +67,13 @@ const fbm = (x, y) => { let a = 0.5, s = 0; for (let i = 0; i < 5; i++) { s += a
 const puffAt = (d, drift, puff) => { if (d.y < 0.004) return 0; const k = 0.9 / (d.y + 0.06), n = fbm((d.x * k + drift) * 0.35 + 3, d.z * k * 0.35 + 1); return sm(0.52 - 0.15 * puff, 0.8 - 0.2 * puff, n) * sm(0.004, 0.05, d.y) * (1 - sm(0.3, 0.75, d.y) * (1 - clamp(puff, 0, 1))); };
 export function makeWeather(U) {
   const q = new URLSearchParams(location.search), held = q.has("storm") ? "storm" : KINDS[q.get("weather")] ? q.get("weather") : null; /* (looking: ?weather=<kind> stays) */
-  let now = "fair", from = { ...FAIR }, u = 1, rate = 1, hold = 0, clock = 0, visit = 0, sinceBig = 0, b0 = 0, strike = 9, flashT = 9, flashK = 0, farK = 0, second = 0.2; const cur = { ...FAIR }, first = Object.keys(KINDS);
-  const turn = (k, secs) => { from = { ...cur }; now = k; u = 0; rate = 1 / secs; const [, a, b] = KINDS[k].t; hold = rnd(a, b); if (k === "storm") sinceBig = 0; };
+  let now = "fair", to = FAIR, from = { ...FAIR }, u = 1, rate = 1, hold = 0, clock = 0, visit = 0, sinceBig = 0, b0 = 0, strike = 9, flashT = 9, flashK = 0, farK = 0, second = 0.2; const cur = { ...FAIR }, first = Object.keys(KINDS);
+  const turn = (k, secs) => { from = { ...cur }; now = k; to = roll(k); u = 0; rate = 1 / secs; const [, a, b] = KINDS[k].t; hold = rnd(a, b); if (k === "storm") sinceBig = 0; };
   const pick = (h) => { const o = []; let sum = 0; for (const [k, w0] of Object.entries(NEXT[now])) { const K = KINDS[k]; let w = w0 * (LIKES[k]?.(h) ?? 1); if (!K.dry && !clears(k, h)) w = 0; if (k === "storm" && (visit < 40 * 60 || sinceBig < 150 * 60 || (h > 12.4 && h < 22.8))) w = 0; if (w > 0) { o.push([k, w]); sum += w; } } let r = Math.random() * sum; for (const [k, w] of o) if ((r -= w) <= 0) return k; return "fair"; };
   const W = { wind: 1, storm: 0, cover: 0, rain: 0, flash: 0, t: 0, gust: 0.55, thunder: [], bolt: null, shade: 0, veil: 0, mist: 0, gloom: 0, dark: 0, open: 1, look: 0,
     get kind() { return now; },
     /* each visit starts to the same fair sunset, the first change a few minutes in */
-    arrive() { now = held || "fair"; Object.assign(cur, KINDS[now].v); from = { ...cur }; u = 1; hold = held ? 1e9 : rnd(120, 260); clock = visit = 0; sinceBig = 1e9; b0 = rnd(0, 6); W.shade = 0; U.uWet.value = cur.rain > 0.3 ? 1 : 0; W.thunder.length = 0; W.bolt = null; flashT = 9; },
+    arrive() { now = held || "fair"; to = roll(now); U.uCldX.value = rnd(0, 3000); /* (another stretch of sky each visit) */ Object.assign(cur, to); from = { ...cur }; u = 1; hold = held ? 1e9 : rnd(120, 260); clock = visit = 0; sinceBig = 1e9; b0 = rnd(0, 6); W.shade = 0; U.uWet.value = cur.rain > 0.3 ? 1 : 0; W.thunder.length = 0; W.bolt = null; flashT = 9; },
     /* the owner's keys: a storm now, or the one that's here sent on its way; and each kind in turn, by name */
     call() { const on = now !== "storm"; turn(on ? "storm" : "fair", QUICK); return on; },
     go(k, secs = STEP) { turn(k, secs); }, /* (for looking: __shore.B.weather.go("mist", 1)) */
@@ -78,7 +81,7 @@ export function makeWeather(U) {
     frame(dt, hour) { clock += dt; visit += dt; if (now !== "storm") sinceBig += dt;
       if (u < 1) u = Math.min(1, u + dt * rate); else if ((hold -= dt) < 0) { const k = pick(hour); turn(k, Math.max(KINDS[k].t[0], 0.6 * KINDS[now].t[0])); }
       if (!held && !KINDS[now].dry && rate !== 1 / STEP && rate !== 1 / QUICK && kept(hour)) turn("fair", 100); /* (the day hurried along by its key: it can't lie over the sunset after all) */
-      for (const k of KEYS) { const a = from[k], b = KINDS[now].v[k], [t0, t1] = WHEN[k] || [0.1, 0.9]; cur[k] = a + (b - a) * (Math.abs(b) >= Math.abs(a) ? sm(t0, t1, u) : sm(1 - t1, 1 - t0, u)); }
+      for (const k of KEYS) { const a = from[k], b = to[k], [t0, t1] = WHEN[k] || [0.1, 0.9]; cur[k] = a + (b - a) * (Math.abs(b) >= Math.abs(a) ? sm(t0, t1, u) : sm(1 - t1, 1 - t0, u)); }
       const wave = Math.sin(clock * 0.071) * Math.sin(clock * 0.043 + 2), squall = 0.5 + 0.5 * wave;
       W.storm = cur.hush; W.cover = cur.gray; W.gloom = cur.gloom; W.veil = cur.veil; W.mist = cur.mist; W.rain = cur.rain * (1 - cur.burst + cur.burst * squall); W.wind = Math.max(0.1, cur.wind + cur.vary * Math.sin(clock / 70) * Math.sin(clock / 43 + b0) + cur.push * wave);
       W.t += dt * (0.55 + 0.45 * Math.min(W.wind, 4.2)); W.gust = 0.55 + 0.45 * Math.sin(W.t * 0.21) * Math.sin(W.t * 0.13 + 1.7); /* (the wind's own clock: a stronger one moves things faster, and never in a jump) */
