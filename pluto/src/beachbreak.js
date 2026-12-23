@@ -6,6 +6,8 @@
 import * as THREE from "three";
 const C = (26 / 9).toFixed(4); /* (a wave's speed, m/s) */
 export const BREAK = /* glsl */ `
+uniform sampler2D uChurnT; uniform float uNewW; /* (uNewW: 1 the foam made in Blender, 0 the first one: beachfoam.js loadWater) */
+vec2 churnQ(vec2 q, float k) { return vec2(q.x + .22 * sin(q.y * .9 + uT * .5) + k * 1.37, q.y * 1.15 - uT * .55 + k * .71) / 4.; } // (q: x along the shore, y meters ahead of the crest: the same place for the shape and for the picture on it, tumbling forward)
 float seaCalm(vec2 p) { return (1. - coveK(p)) * (1. - smoothstep(130., 180., abs(p.x + 30.))); }
 float ahead(float ph) { return ph > .7 ? (1. - ph) * waveL() : -ph * waveL(); } // (meters shoreward of the crest; behind it, less than 0)
 float thrownFor(float uc) { return (18.8 - uc) / ${C}; } // (seconds since the lip went, the crest at uc)
@@ -19,7 +21,9 @@ vec3 surf(vec2 p) { float v = p.y - shoreZ(p.x); vec3 sw = swellP(p), P = vec3(p
     if (sr < .8) { bool over = sr < .4; w = over ? (sr + .5) / .9 : 1. - (sr - .4) / .4; float o0 = over ? mix(-.5, .1, w) * W : .1 * W; o = o0 + w * w * X; y = waterH(vec2(p.x, p.y + s - o0)) - Y * w * w * w - (over ? 0. : .16 * A * (1. - w)); } /* (the lip: out from the crest, over, and back along its underside) */
     else { o = .1 * W + (s - .8 * W) * 4.9 / 4.2; float h = (o / W - .6) / .5; y = waterH(vec2(p.x, p.y + s - o)) - .16 * A * exp(-(sr - .8) / .25) - .2 * A * exp(-h * h); } /* (the hollow face under it) */
     y = max(y, waterH(vec2(p.x, p.y + s - 5. * W)) - .12 * A); T = mix(P, vec3(p.x, y, p.y + s - o), q * smoothstep(0., .14, t)); }
-  if (m > 0.) { float e = max(t - TL, 0.), c = mix(1.5, .5, smoothstep(0., 1.2, e)), f = sr - c, bank = exp(-f * f / (sr > c ? 1.5 : 5.)) * smoothstep(0., .5, e); P.y += A * live * bank * (.26 * exp(-e / 1.8) + .16) * (.45 + 1.1 * lumps(vec2(p.x, s), k)); P.z -= A * live * bank * .5 * (lumps(vec2(p.x + 9., s), k) - .4); } /* (the bank of whitewater: it leaps up where the lip lands, then sinks, lumpy, tumbling forward) */
+  if (m > 0. && uNewW > .5) { float e = max(t - TL, 0.), big_ = vn(vec2(p.x * .22 + k * 3.7, uT * .12)) * .65 + vn(vec2(p.x * .75 - k * 2.1, uT * .3)) * .35, c = mix(1.45, .55, smoothstep(0., 1.2, e)) + .9 * (big_ - .5), f = sr - c, bank = (f > 0. ? exp(-f * f / .85) : exp(-f * f / 6.)) * smoothstep(0., .55, e), h = textureLod(uChurnT, churnQ(vec2(p.x, s), k), 4.).b, hh_ = A / (1. + .55 * max(A - .8, 0.)) * live * bank * (.45 + 1.1 * big_); /* (the whitewater, heaped: a lumpy front with a long back, higher here and lower there, sinking as it runs in; big waves' not as much bigger: as tall as they were it was a wall of crumpled paper) */
+    P.y += hh_ * (.34 * exp(-e / 2.4) + .20) * (.45 + 1.1 * h); P.z -= hh_ * .40 * (h - .35); }
+  else if (m > 0.) { float e = max(t - TL, 0.), c = mix(1.5, .5, smoothstep(0., 1.2, e)), f = sr - c, bank = exp(-f * f / (sr > c ? 1.5 : 5.)) * smoothstep(0., .5, e); P.y += A * live * bank * (.26 * exp(-e / 1.8) + .16) * (.45 + 1.1 * lumps(vec2(p.x, s), k)); P.z -= A * live * bank * .5 * (lumps(vec2(p.x + 9., s), k) - .4); } /* (the bank of whitewater: it leaps up where the lip lands, then sinks, lumpy, tumbling forward) */
   return mix(T, P, m); }
 `;
 // a wave's own surface: x along the shore, y meters ahead of its crest, z which wave (up to WAVES of them, only as many drawn as bandK leaves room for: show); the vertex shader finds where that wave is
@@ -31,16 +35,19 @@ const WAVES = 5; export function breakerMesh(mat) {
 }
 export const CREST = /* glsl */ `uniform float uK0; float crestV(float x, float k) { float v = 16.; for (int i = 0; i < 10; i++) v -= (swell(x, v) - k) * 22. * uLam; return v; }`; // (how far out wave k's crest is at x)
 // the whitewater itself: soft lit puffs thrown up along the bank's front, carried with it, falling back; all worked out on the card
-export function makePuffs(root, U, COMMON, uK0) {
+export function makePuffs(root, U, COMMON, uK0) { const uSplT = { value: null };
   const N = 5200, a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random(); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute("aR", new THREE.BufferAttribute(a, 4));
-  const uEye = { value: 0 }, m = new THREE.ShaderMaterial({ uniforms: { ...U, uK0, uEye }, transparent: true, depthWrite: false, vertexShader: COMMON + BREAK + CREST + `uniform float uEye; attribute vec4 aR; varying float vA, vS, vR; void main() {
+  const uEye = { value: 0 }, m = new THREE.ShaderMaterial({ uniforms: { ...U, uK0, uEye, uSplT }, transparent: true, depthWrite: false, vertexShader: COMMON + BREAK + CREST + `uniform float uEye; attribute vec4 aR; varying float vA, vS, vR, vB; void main() {
       float life = .55 + .55 * aR.y, c = uT / life + aR.z * 7., n = floor(c), f = c - n; vec2 r = vec2(hh(vec2(n, aR.x * 9000.)), hh(vec2(n + 77., aR.w * 9000.))); /* (each life in a new place) */
       float cell = 64., x = (aR.x + r.x * .13) * cell; x = uEye + mod(x - uEye + cell * .5, cell) - cell * .5; float k = uK0 + step(.5, aR.w), vc = crestV(x, k), pw = power(k, x), t = thrownFor(vc - brk(k, x, pw)), W = swWide(), A = 1.05 * pw * uSwellK; vec2 p = vec2(x, vc + shoreZ(x)); float calm = seaCalm(p), TL = fallFor(A), e = t - TL;
       float on = smoothstep(0., .25, e) * (.25 + .75 * exp(-max(e, 0.) / 1.3)) * smoothstep(.4, .75, pw) * smoothstep(8., 11., vc) * calm * step(-205., x) * step(x, 92.), o = (mix(1.5 - 2.2 * smoothstep(0., 1.1, e), 2.1, r.y) + .4 * f) * W; vec3 q = surf(p - vec2(0., o)); q.y += (.03 + (.2 + .55 * aR.y) * f * (1. - f)) * A; q.z -= .5 * f * A * aR.y;
-      vec4 mv = modelViewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * mv; float px = mix(.16, .5, aR.w) * (.6 + .7 * f) * (.7 + .3 * uSwellK) * projectionMatrix[1][1] * 450. / max(-mv.z, .3); gl_PointSize = clamp(px, 1., 220.); vR = aR.x * 60.; vS = r.x;
-      vA = on * .36 * smoothstep(0., .2, f) * smoothstep(1., .45, f) * smoothstep(.5, 2.2, -mv.z) * smoothstep(1.5, 5., px); if (vA < .004) gl_Position = vec4(2., 2., 2., 1.); }`,
-    fragmentShader: `uniform sampler2D uFoamT; uniform vec3 uFoam, uSun; varying float vA, vS, vR; void main() { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard; vec4 f = texture2D(uFoamT, q * .035 + vec2(vR * .37, vS)); float a = vA * smoothstep(1., .2, r + (f.r - .4) * .7); if (a < .004) discard; vec3 n = normalize(vec3(q.x, -q.y + .5, sqrt(max(1. - r * r, 0.)))); gl_FragColor = vec4(uFoam * (.6 + .26 * max(n.y, 0.) + .2 * f.r), a); }` });
-  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 3; root.add(pts); return { pts, frame(eye) { uEye.value = eye; } };
+      vec4 mv = modelViewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * mv; float px = mix(.16, .5, aR.w) * (.6 + .7 * f) * (.7 + .3 * uSwellK) * projectionMatrix[1][1] * 450. / max(-mv.z, .3); gl_PointSize = clamp(px, 1., 220.); vR = aR.x * 60.; vS = r.x; vB = f; float kind = 0.;
+      if (uNewW > .5) { kind = 1.; float size = mix(.22, .8, aR.w * aR.w) * (.5 + .5 * uSwellK) * (.6 + .6 * f); q.y += size * (.10 - .22 * f); /* (well down in the heap, only its tips clear: standing on it they were tufts of grass) */ mv = modelViewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * mv; px = size * projectionMatrix[1][1] * 450. / max(-mv.z, .3); gl_PointSize = clamp(px, 1., 256.); on *= step(aR.y, .5); }
+      vA = on * mix(.36, .6, kind) * smoothstep(0., .2, f) * smoothstep(1., .45, f) * smoothstep(.5, 2.2, -mv.z) * smoothstep(1.5, 5., px); if (vA < .004) gl_Position = vec4(2., 2., 2., 1.); }`,
+    fragmentShader: `uniform sampler2D uFoamT, uSplT; uniform float uNewW, uMoonK; uniform vec3 uFoam, uSun; varying float vA, vS, vR, vB; void main() {
+      if (uNewW > .5) { float c = floor(fract(vR * 7.13 + vS) * 8.); vec2 g = gl_PointCoord; if (fract(vR * 3.7) > .5) g.x = 1. - g.x; vec4 t = texture2D(uSplT, (vec2(mod(c, 4.), floor(c / 4.)) + vec2(g.x, 1. - g.y)) / vec2(4., 2.)); float a = vA * smoothstep(.55 * vB, .55 * vB + .45, t.b); if (a < .01) discard; vec2 e = t.rg * 2. - 1.; float up = .5 + .5 * e.y; gl_FragColor = vec4(uFoam * (.50 + .42 * up), a); return; } /* (a splash: its thin parts go first) */
+      vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard; vec4 f = texture2D(uFoamT, q * .035 + vec2(vR * .37, vS)); float a = vA * smoothstep(1., .2, r + (f.r - .4) * .7); if (a < .004) discard; vec3 n = normalize(vec3(q.x, -q.y + .5, sqrt(max(1. - r * r, 0.)))); gl_FragColor = vec4(uFoam * (.6 + .26 * max(n.y, 0.) + .2 * f.r), a); }` });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 3; root.add(pts); return { pts, set splash(t) { uSplT.value = t; }, frame(eye) { uEye.value = eye; } };
 }
 // the grid: rows along the shore's own line, 13 cm apart where the waves break, wider elsewhere; its outer edge the rectangle the far sea leaves open
 export function seaGrid(shoreZ) {

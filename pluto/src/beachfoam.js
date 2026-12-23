@@ -2,6 +2,18 @@
 // r: the foam as a height, high along the walls of its bubbles, low in their middles, so raising a threshold through it (foamAt in FOAM) opens holes, then leaves a
 // net, then torn strands, as real foam dies; g: fine bubbles; b: the net of light the ripples throw on the bottom (caustics); a: soft patches.
 import * as THREE from "three";
+import LACE from "./beach/water-lace.webp?url";
+import CHURN from "./beach/water-churn.webp?url";
+import AO from "./beach/water-ao.webp?url";
+import SPLASH from "./beach/water-splash.webp?url";
+// the foam made in Blender (the owner, 2026-12-23: "them breaking waves still look, you know, like something from 1998"): scripts/beach/water.py. lace: in the same four parts as the
+// first one's (r, g, b, a, below); churn: the boiling whitewater, which way it faces (rg), its height (b), its shade (a); splash: 4 x 2 of them
+export async function loadWater(renderer) {
+  const [l, c, a, s] = await Promise.all([LACE, CHURN, AO, SPLASH].map((u) => new THREE.TextureLoader().loadAsync(u))); for (const t of [l, c, a]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+  const sc = new THREE.Scene(), cam = new THREE.Camera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), was = renderer.getRenderTarget(); q.frustumCulled = false; sc.add(q);
+  const pack = (t, last) => { const N = 1024, rt = new THREE.WebGLRenderTarget(N, N, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy: 8 }), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: t }, a: { value: a } }, vertexShader: "varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: `uniform sampler2D t, a; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).rgb, texture2D(a, v).${last}); }` }); q.material = m; renderer.setRenderTarget(rt); renderer.render(sc, cam); m.dispose(); return rt.texture; };
+  const lace = pack(l, "g"), churn = pack(c, "r"); renderer.setRenderTarget(was); q.geometry.dispose(); for (const t of [l, c, a]) t.dispose(); return { lace, churn, splash: s };
+}
 export function foamTexture(renderer, N = 1024) {
   const rt = new THREE.WebGLRenderTarget(N, N, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy: 8 });
   const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: "varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: `varying vec2 v;
