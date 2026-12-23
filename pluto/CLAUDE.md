@@ -2,10 +2,10 @@
 
 A 3D world in the browser (Three.js + Vite, plain JS) around Booze Elroy: live at booze-elroy.com/pluto and through the title's umbrella (the beach). The owner directs and playtests and doesn't read code: explain changes by how they look, sound and feel.
 
-**pluto/NOTES.md holds every place's spec, the owner's words, what was tried and dropped.** Before working on a place, grep it for that place's name (BEHIND THE BIG FALL / THE PICTURE, THE INKY EXPRESS, THE SHARK, FIREWORKS, THE BOTANICAL GARDEN, THE CITY, THE COVE, THE GIFT SHOP, THE GULLS, THE WAVES, THE BEACH FROM THE TITLE, THE JOURNEY TURNED AROUND, the museum / THE MAZE / great hall, the base on Charon, VERSE PROJECT, the starship, the bar, the lab / mushroom cavern / grotto, the caves, the rover) and read the entry: old "tried and rejected" notes are real constraints. Append new decisions there in its style (the owner's words, the date, why); only standing rules go here.
+**pluto/NOTES.md holds every place's spec, the owner's words, what was tried and dropped.** Before working on a place, grep it for that place's name (BEHIND THE BIG FALL / THE PICTURE, THE SUN PANEL, THE INKY EXPRESS, THE SHARK, FIREWORKS, THE BOTANICAL GARDEN, THE CITY, THE COVE, THE GIFT SHOP, THE GULLS, THE WAVES, THE BEACH FROM THE TITLE, THE JOURNEY TURNED AROUND, the museum / THE MAZE / great hall, the base on Charon, VERSE PROJECT, the starship, the bar, the lab / mushroom cavern / grotto, the caves, the rover) and read the entry: old "tried and rejected" notes are real constraints. Append new decisions there in its style (the owner's words, the date, why); only standing rules go here.
 
 ## The journey
-title -> umbrella (the only way in) -> the beach (shore.js / beach.js) -> the island's museum -> the maze's staff door -> portal -> THE ELROY PROJECT on Charon -> the base -> the starship -> Pluto's hidden hangar -> the bar -> the caves. Every visit starts at the beach; no progress saved. Hidden: behind the big fall (lake, THE PICTURE), the garden and the city (portal panel), the cove, the coaster, the cliff walk.
+title -> umbrella (the only way in) -> the beach (shore.js / beach.js) -> the island's museum -> the maze's staff door -> portal -> THE ELROY PROJECT on Charon -> the base -> the starship -> Pluto's hidden hangar -> the bar -> the caves. Every visit starts at the beach; no progress saved. Hidden: behind the big fall (lake, THE PICTURE), the garden and the city (portal panel), the cove, the coaster, the cliff walk, the little lava island behind the museum's (THE SUN PANEL).
 
 ## Standing rules
 - Mid-line comments are ALWAYS `/* */`, never `//`: these long lines swallowed code four times.
@@ -27,7 +27,7 @@ title -> umbrella (the only way in) -> the beach (shore.js / beach.js) -> the is
 
 ## Workflow and places
 - `npm run dev`: http://localhost:5180 (beach: /beach.html). `npm run build` (syncs the game first) -> ../public/pluto (committed). `npm run sync-game` copies ../public/index.html into public/game/ (never change the game for this project).
-- Dev shortcuts: beach.html `?place=museum|maze|portal|island|fall|lake|lakegame` (lakegame: on THE PICTURE's spot, the game starting), `?t=<minutes>` the hour, `?garden`; index.html `?rock ?maze ?bar ?inbar ?cellar ?hangar ?ship ?fly ?station ?lab ?ramp ?cavern ?grotto ?base ?verse ?beach ?surface ?elroids ?city ?city&park ?city&jazz ?garden`, `/?project`.
+- Dev shortcuts: beach.html `?place=museum|maze|portal|island|fall|lake|lakegame|sun` (sun: on the hidden island's pier, the boat alongside; with `&t=-5` the sun is about in the glass, `&t=20` moonlight; lakegame: on THE PICTURE's spot, the game starting), `?t=<minutes>` the hour, `?garden`; index.html `?rock ?maze ?bar ?inbar ?cellar ?hangar ?ship ?fly ?station ?lab ?ramp ?cavern ?grotto ?base ?verse ?beach ?surface ?elroids ?city ?city&park ?city&jazz ?garden`, `/?project`.
 - Test hooks: window.__shore (beach page: B, lake, LW, me, camera, play, leave), window.__pluto (index page).
 - Two pages joined by the portal (crossing.js): beach.html (shore.js) and index.html (main.js, voyage.js), each holding the other in a frame.
 - Machines: `?cabinet` (bar / station / lounge / museum / garden, locked look, no boards), `?panel` (the beach's glass: the whole game), arcade.js `classic` (garden and lake: a Classic game in its own frame).
