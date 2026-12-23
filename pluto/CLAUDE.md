@@ -22,7 +22,8 @@ title -> umbrella (the only way in) -> the beach (shore.js / beach.js) -> the is
 
 ## Testing
 - Headless / GPU browser tests ALWAYS under `systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0` plus a timeout (uncapped ones killed the owner's terminal), with `Element.prototype.requestPointerLock` stubbed first.
-- Real pictures: headed off-screen Chromium (`--use-gl=angle --use-angle=gl --window-position=-3000,-3000`) sees the GPU at 60 fps; headless is software only. Give the beach ~25 s to settle.
+- Look at things in the app's own browser pane when there is one (the owner, 2026-12-22, of the off-screen Chromium: "I keep accidentally interacting with your browser. Why don't you do it directly in this app"): it draws with the real card, but frame rates there are only good while the pane is in view. Never pop up an outside window without asking; without the pane, headless.
+- What the outside window was: headed off-screen Chromium (`--use-gl=angle --use-angle=gl --window-position=-3000,-3000`) sees the GPU at 60 fps; headless is software only. Give the beach ~25 s to settle.
 - Don't edit src while a probe runs: Vite reloads the page and kills it.
 
 ## Workflow and places
