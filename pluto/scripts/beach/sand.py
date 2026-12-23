@@ -20,10 +20,11 @@ def png(name, a): im = bpy.data.images.new(name, a.shape[1], a.shape[0], alpha=F
 def save(name, H, size, lim, b): d = size / len(H); gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * d); gy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * d); print(name, "steepest", np.abs(gx).max().round(2), np.abs(gy).max().round(2), "usual", gy.std().round(3)); png(name, np.stack([np.clip(gx / lim, -1, 1) * .5 + .5, np.clip(gy / lim, -1, 1) * .5 + .5, b], -1))
 
 # ---- the wind's ripples: a pattern that grows by itself, as ripples do (the Swift-Hohenberg equation, held to lie across the wind), so they fork, end and join like real ones
-n, S, LAM = 1024, 4.8, .115; kx, ky = freq(n, S); k0 = 2 * pi / LAM; q2 = (kx ** 2 + ky ** 2) / k0 ** 2; L = .32 - (1 - q2) ** 2 - 1.1 * (kx / k0) ** 2; dt = .6; u = np.random.RandomState(1).randn(n, n) * .1; bend = noise(n, S, 1.6, 2, .5)
-for i in range(130): f = np.fft.fft2(u + dt * (-u ** 3 + .10 * u * bend)); u = np.fft.ifft2(f / (1 - dt * L) * (q2 < 9)).real
+n, S, LAM = 1024, 4.8, .115; kx, ky = freq(n, S); k0 = 2 * pi / LAM; q2 = (kx ** 2 + ky ** 2) / k0 ** 2; L = .32 - (1 - q2) ** 2 - .30 * (kx / k0) ** 2; dt = .6; u = np.random.RandomState(1).randn(n, n) * .1; bend = noise(n, S, 1.6, 2, .5)  # (held only loosely across the wind: held hard, they ran unbroken for meters, like corduroy: the owner's "pants-y")
+for i in range(70): f = np.fft.fft2(u + dt * (-u ** 3 + .10 * u * bend)); u = np.fft.ifft2(f / (1 - dt * L) * (q2 < 9)).real
 u /= np.abs(u).max(); from_y = (np.arange(n)[:, None] + u * .20 * LAM / S * n + bend * .10 * LAM / S * n) % n; j = np.floor(from_y).astype(int); f = from_y - j; c = np.arange(n)[None]; u = u[j % n, c] * (1 - f) + u[(j + 1) % n, c] * f  # (leaning over, steeper on the lee side)
-H = .0062 * (u - .25 * u * u) * (.75 + .5 * sm(-.6, .6, bend)) + .0016 * noise(n, S, .5, 5) + .00022 * noise(n, S, .03, 6); save("sand-rip.png", H, S, .6, shade(H * 1.4, S, .12))
+u = blur(u, .013, S); alive = sm(-.35, .55, noise(n, S, .75, 21, .7)) * (.55 + .45 * sm(-.5, .5, noise(n, S, .28, 22, .7)))  # (soft hollows; dying away and starting again every step or so)
+H = .0060 * u * alive + .0040 * noise(n, S, .6, 5) + .0011 * noise(n, S, .16, 23, .7) + .00022 * noise(n, S, .03, 6); save("sand-rip.png", H, S, .6, shade(H * 1.4, S, .12))
 # ---- churned: thousands of dents, each with its rim, the older ones slumped
 S = 6.0; H = np.zeros((n, n)); d = S / n; r = np.random.RandomState(7); G = (np.arange(-40, 41)) * d; X, Y = np.meshgrid(G, G)
 for k in range(2600):
