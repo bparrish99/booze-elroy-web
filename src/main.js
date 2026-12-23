@@ -1066,7 +1066,25 @@
     const umb = document.getElementById("umb"), BEACH = window === window.top && window.name !== POP_NAME && /^https?:$/.test(location.protocol) && !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
     let beach = null, beachAsked = false, beachPlace = ""; // (beachPlace: straight to somewhere out there: the cheat "ghostpen")
     const onTitle = () => core.g.scene.name === "attract" && !EL.active() && !document.querySelector("dialog[open]");
-    function syncUmb() { const show = BEACH && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); /* (no demo while it gets ready: it opens from the title) */ if (beachAsked && beach && beach.ready && onTitle()) openBeach(); }
+    function syncUmb() { const show = BEACH && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); /* (no demo while it gets ready: it opens from the title) */ if (beachAsked && beach && beach.ready && onTitle()) openBeach(); syncTrip(); }
+    // the trip is starting (the author, 2026-12-23): the page dims and BUCKLE UP, in the game's own letters, floats over it, pulsing and swaying. Drawn once, large (ten
+    // times the font, a dark edge round it), then moved by CSS alone, which the browser can carry on while the page is busy with the beach's code and shaders
+    const trip = document.getElementById("trip"), lit = []; /* (the letters' own pixels, from the word's middle) */
+    { const c = trip.querySelector("canvas"), x = c.getContext("2d"), w = document.createElement("canvas"), q = w.getContext("2d"), cols = Math.floor(text8.width / 8); w.width = 74; w.height = 10; [..."BUCKLE UP"].forEach((ch, i) => { if (ch === " ") return; const k = ch.charCodeAt(0) - 65 + (ch > "O" ? 1 : 0); /* (the font's sheet: A-O, a gap, P-Z) */ q.drawImage(text8, (k % cols) * 8, Math.floor(k / cols) * 8, 8, 8, 1 + i * 8, 1, 8, 8); });
+      c.width = 740; c.height = 100; x.imageSmoothingEnabled = false; q.globalCompositeOperation = "source-in"; q.fillStyle = "#000"; q.fillRect(0, 0, 74, 10); for (const [i, j] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-6, -6], [6, 6], [-6, 6], [6, -6]]) x.drawImage(w, i, j, 740, 100); q.fillStyle = "#2b968f"; q.fillRect(0, 0, 74, 10); x.drawImage(w, 0, 0, 740, 100); const d = q.getImageData(0, 0, 74, 10).data; for (let i = 0; i < 740; i++) if (d[i * 4 + 3] > 127) lit.push([i % 74 - 36.5, Math.floor(i / 74) - 4.5]); }
+    // the sway, and its wake: little squares let go from the letters where they move fastest, hanging back, sinking, fading; every one laid out beforehand and repeating with the sway
+    let tripMoves = []; const SWAY = 5200;
+    function tripGo() {
+      for (const a of tripMoves) a.cancel(); tripMoves = []; const word = trip.querySelector(".sway"), wake = trip.querySelector(".wake"), px = trip.querySelector("canvas").offsetWidth / 74, rnd = (a, b) => a + Math.random() * (b - a);
+      const pose = (f) => { const c = Math.cos(f * 2 * Math.PI); return [-18 * c, 5 - 12 * (1 - c * c), -4 * c]; }, at = (f, [u, v]) => { const [x, y, r] = pose(f), t = r * Math.PI / 180; return [x + (u * Math.cos(t) - v * Math.sin(t)) * px, y + (u * Math.sin(t) + v * Math.cos(t)) * px]; };
+      tripMoves.push(word.animate(Array.from({ length: 33 }, (_, i) => { const [x, y, r] = pose(i / 32); return { transform: `translate(${x}px,${y}px) rotate(${r}deg)` }; }), { duration: SWAY, iterations: Infinity }));
+      while (wake.childElementCount < 150) wake.appendChild(document.createElement("i"));
+      for (const el of wake.children) {
+        let f, p, a, vx, vy; do { f = Math.random(); p = lit[Math.floor(Math.random() * lit.length)]; a = at(f, p); const b = at(f + 0.002, p); vx = (b[0] - a[0]) / 0.002; vy = (b[1] - a[1]) / 0.002; } while (Math.hypot(vx, vy) < rnd(20, 190)); /* (px a whole sway) */
+        const life = rnd(0.24, 0.42), s = px * rnd(0.4, 0.95), dx = -vx * 0.3 + rnd(-10, 10), dy = -vy * 0.3 + rnd(4, 26), T = (k, z) => `translate(${a[0] + dx * k}px,${a[1] + dy * k}px) scale(${s * z / 10})`;
+        tripMoves.push(el.animate([{ offset: 0, opacity: 0, transform: T(0, 1) }, { offset: 0.02, opacity: 0.85, transform: T(0.12, 1) }, { offset: life * 0.5, opacity: 0.5, transform: T(0.65, 0.85) }, { offset: life, opacity: 0, transform: T(1, 0.5) }, { offset: 1, opacity: 0, transform: T(1, 0.5) }], { duration: SWAY, iterations: Infinity, delay: f * SWAY, fill: "backwards" })); }
+    }
+    function syncTrip() { const show = beachAsked && !!beach && !beach.ready && onTitle(); if (show === trip.classList.contains("on")) return; trip.classList.toggle("on", show); if (show) tripGo(); else setTimeout(() => { if (!trip.classList.contains("on")) { for (const a of tripMoves) a.cancel(); tripMoves = []; } }, 400); }
     const titleRect = () => { const r = canvas.getBoundingClientRect(); return { left: r.left + scr.x, top: r.top + scr.y, width: scr.w, height: scr.h }; };
     function askBeach(place = "") {
       if (!BEACH || beachAsked || atBeach || poppedOut) return; beachPlace = place;
@@ -1080,7 +1098,7 @@
       const b = beach = { el, ready: false, win: () => el.contentWindow }, t0 = performance.now();
       const fail = () => { if (beach !== b) return; el.remove(); beach = null; beachAsked = false; umb.classList.remove("busy"); showToast("the beach is closed"); }; // (it couldn't be loaded: the title as it was, another click tries again)
       const look = () => { if (beach !== b) return; const s = b.win() && b.win().__shore; if (s) { s.ready.then(() => { b.ready = true; }, fail); return; } if (performance.now() - t0 > 60000) { fail(); return; } setTimeout(look, 150); };
-      el.addEventListener("error", fail); document.body.appendChild(el); look();
+      el.addEventListener("error", fail); setTimeout(() => { if (beach === b) { document.body.appendChild(el); look(); } }, 400); // (the sign up first, then the heavy work)
     }
     function openBeach() {
       beachAsked = false; umb.classList.remove("busy");
