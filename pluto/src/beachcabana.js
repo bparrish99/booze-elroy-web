@@ -92,9 +92,9 @@ export function makeCabana(root, X) { // X: hz, sandH, U, time
     if (Math.abs(u) < dbW / 2 + 0.05 + R && w < dbZ + dbD / 2 + 0.05 + R) return false; if (Math.hypot(u - tb[0], w - tb[1]) < 0.28 + R) return false; return true; }
   function floor(x, z) { const [u, w] = toL(x, z); return Math.abs(u) <= HALF + 0.05 && Math.abs(w) <= HALF + 0.05 ? y0 + PH : Math.abs(u) < 0.8 && w > HALF && w < HALF + 0.4 ? y0 + 0.08 : null; }
   // the breeze off the sea: the canvas and the curtains move (gusts as the palms'), the flame flickers
-  function frame(dt, T) { const gust = 0.55 + 0.45 * Math.sin(T * 0.21) * Math.sin(T * 0.13 + 1.7);
+  function frame(dt, T) { const gust = X.weather.gust * Math.min(X.weather.wind, 2.3), t = X.weather.t; /* (the canvas is tied down: it can only take so much) */
     for (const f of flutter) { const P = f.g.attributes.position.array, B = f.base, n = B.length / 3, sp = f.fast ? 3.1 : f.curtain ? 1.3 : 2.2;
-      for (let i = 0; i < n; i++) { const a = f.amp(i), y = B[i * 3 + 1], ph = T * sp + f.ph + y * 1.6 + B[i * 3] * 0.9 + B[i * 3 + 2] * 0.7, k = a * gust * (0.65 + 0.35 * Math.sin(ph) + (f.curtain ? 0.25 * Math.sin(ph * 2.3 + 1) : 0));
+      for (let i = 0; i < n; i++) { const a = f.amp(i), y = B[i * 3 + 1], ph = t * sp + f.ph + y * 1.6 + B[i * 3] * 0.9 + B[i * 3 + 2] * 0.7, k = a * gust * (0.65 + 0.35 * Math.sin(ph) + (f.curtain ? 0.25 * Math.sin(ph * 2.3 + 1) : 0));
         P[i * 3] = B[i * 3] + f.dir[0] * k; P[i * 3 + 1] = B[i * 3 + 1] + f.dir[1] * k * (f.curtain ? 0 : 1); P[i * 3 + 2] = B[i * 3 + 2] + f.dir[2] * k; }
       f.g.attributes.position.needsUpdate = true; f.g.computeVertexNormals(); }
     const fl = 0.85 + 0.1 * Math.sin(T * 17) + 0.06 * Math.sin(T * 29 + 1) + 0.04 * Math.sin(T * 43); flame.scale.setScalar(fl); flame.glow.material.opacity = 0.5 * fl; flame.light.intensity = (0.9 + 2.2 * X.day().night) * fl; }

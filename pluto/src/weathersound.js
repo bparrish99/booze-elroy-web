@@ -1,0 +1,23 @@
+// The weather, heard (beachweather.js; called by beachsound.js, into its sum): the wind getting up, the rain, duller and closer under a roof, and thunder, each clap as long
+// after its flash as it's far, the far ones only a roll. The gale is a REAL recording, CC0 from freesound.org: 20108 (the coaster's own, coastersound.js).
+// Rain and thunder: real recordings go in ./weather/ (rain*.mp3, gale*.mp3, thunder*.mp3) and are used as soon as they're there; until then both are made here, from noise.
+import windU from "./coaster/wind.mp3";
+const FILES = import.meta.glob("./weather/*.mp3", { eager: true, query: "?url", import: "default" }), named = (n) => Object.entries(FILES).filter(([k]) => k.includes("/" + n)).map(([, u]) => u);
+export function makeWeatherSound(ctx, out, { white, brown, loop, filt, gain, ease }) {
+  const sr = ctx.sampleRate, rnd = (a, b) => a + Math.random() * (b - a), load = (u) => fetch(u).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+  /* evened out to one loudness, whatever the recording's own */
+  const level = (b, want) => { let q = 0, n = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i += 7) { q += d[i] * d[i]; n++; } } return want / (Math.sqrt(q / n) || 1); };
+  /* a recording as a bed with no seam: slices cut from it at random, each laid over the last */
+  const F = 2.5, up = new Float32Array(32).map((_, i) => Math.sin(i / 31 * Math.PI / 2)), down = up.slice().reverse();
+  const bed = (to) => { const B = { bufs: [], next: 0, feed() { if (!B.bufs.length) return; if (B.next < ctx.currentTime) B.next = ctx.currentTime + 0.05; while (B.next < ctx.currentTime + 1.5) { const [b, k] = B.bufs[Math.floor(Math.random() * B.bufs.length)], len = Math.min(rnd(9, 16), b.duration - 0.1), f = Math.min(F, len / 3), s = ctx.createBufferSource(), g = ctx.createGain(), v = ctx.createGain(); s.buffer = b; g.gain.value = 0; g.gain.setValueCurveAtTime(up, B.next, f); g.gain.setValueCurveAtTime(down, B.next + len - f, f); v.gain.value = k; s.connect(g); g.connect(v); v.connect(to); s.start(B.next, rnd(0, b.duration - len), len); B.next += len - f; } } }; return B; };
+  const galeF = filt("lowpass", 900, 0.5, out), galeG = gain(0, galeF), gale = bed(galeG), rainF = filt("lowpass", 9000, 0.4, out), rainG = gain(0, rainF), rain = bed(rainG);
+  for (const u of named("gale").length ? named("gale") : [windU]) load(u).then((b) => gale.bufs.push([b, level(b, 0.1)])).catch(() => {});
+  const rainU = named("rain"); for (const u of rainU) load(u).then((b) => rain.bufs.push([b, level(b, 0.1)])).catch(() => {});
+  if (!rainU.length) { loop(white, filt("lowpass", 6500, 0.4, filt("highpass", 900, 0.4, gain(0.12, rainG)))); loop(brown, filt("bandpass", 420, 0.4, gain(0.22, rainG)), 1.4); }
+  const claps = []; for (const u of named("thunder")) load(u).then((b) => claps.push([b, level(b, 0.1)])).catch(() => {});
+  function thunder({ km, pan }) { const t = ctx.currentTime + 0.02, near = Math.max(0, 1 - km / 3), p = ctx.createStereoPanner(), f = ctx.createBiquadFilter(), g = ctx.createGain(); p.pan.value = -0.5 * Math.sin(pan); f.type = "lowpass"; f.Q.value = 0.3; f.frequency.value = 220 + 3200 * near ** 1.5; g.gain.value = 2.6 / (1 + km * 0.5); f.connect(g); g.connect(p); p.connect(out);
+    if (claps.length) { const [b, k] = claps[Math.floor(Math.random() * claps.length)], s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rnd(0.88, 1.05); const v = ctx.createGain(); v.gain.value = k * 1.6; s.connect(v); v.connect(f); s.start(t); return; }
+    for (let i = 0, n = 4 + Math.floor(rnd(0, 4)), at = t; i < n; i++) { const s = ctx.createBufferSource(), v = ctx.createGain(), a = i ? rnd(0.15, 0.5) : 0.06 + 0.12 * km, d = rnd(1.4, 3.4); s.buffer = brown; s.loop = true; s.playbackRate.value = rnd(0.5, 0.9); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime((i ? rnd(0.25, 0.7) : 0.9) * (1 - i / (n + 2)), at + a); v.gain.setTargetAtTime(0, at + a, d / 3); s.connect(v); v.connect(f); s.start(at, rnd(0, 4)); s.stop(at + a + d * 2); at += rnd(0.3, 1.1); } } /* (a clap, then its echoes tumbling after it) */
+  return { frame(dt, W, roof) { const blow = Math.max(0, W.wind - 1.25) / 3.35; if (blow > 0) gale.feed(); if (W.rain > 0) rain.feed();
+    ease(galeG.gain, 1.5 * blow ** 1.3 * (0.6 + 0.4 * W.gust) * (1 - 0.35 * roof), 0.7); ease(galeF.frequency, (500 + 1500 * blow * (0.5 + W.gust * 0.5)) * (1 - 0.4 * roof), 0.7); ease(rainG.gain, 1.15 * W.rain ** 0.8 * (1 - 0.3 * roof), 0.8); ease(rainF.frequency, 9000 - 6800 * roof, 0.5);
+    while (W.thunder.length) { const i = W.thunder.findIndex((k) => k.at <= 0); if (i < 0) break; thunder(W.thunder.splice(i, 1)[0]); } } }; }
