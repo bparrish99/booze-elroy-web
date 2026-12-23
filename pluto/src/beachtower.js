@@ -61,7 +61,7 @@ float towHit(vec3 p, vec3 d, float y, vec4 q) { float t = (y - p.y) / max(d.y, .
   const N = 14, fp = new Float32Array((N + 1) * 2 * 3), fg = new THREE.BufferGeometry(), I = []; for (let i = 0; i < N; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); fg.setIndex(I); fg.setAttribute("position", new THREE.BufferAttribute(fp, 3)); const flagM = hz(new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, color: new THREE.Color(0.05, 0.4, 0.12) })), flag = new THREE.Mesh(fg, flagM); flag.frustumCulled = false; G.add(flag);
   const FLAGS = [[0.05, 0.4, 0.12], [0.85, 0.55, 0.03], [0.7, 0.04, 0.03]].map((c) => new THREE.Color(...c));
   const [ex, ez] = atW(SU, SW + 0.22);
-  return { seats: [[ex, ez, YAW, y0 + 1.6, 0.03]], at: AT,
+  return { seats: [[ex, ez, YAW, y0 + 1.6, 0.03, false, 0.65]] /* (the last: how far to each side the view drifts, shore.js drift) */, at: AT,
     walk(x, z) { const [u, w] = toL(x, z); if (Math.abs(u) > 3 || w > 3 || w < WB - RUN - 0.5) return null; if (Math.abs(u - US) < 0.28 && w > WB - RUN && w < WB + 0.4) return true; /* (the stairs, and the doorway at their top) */
       if (Math.abs(u) < HU - 0.33 && w > WB + 0.33 && w < WF - 0.33) return !(u < SU + 0.96 + 0.2 && w < SW + 0.5 + 0.2); if (Math.abs(u) < HU + R && w > WB - R && w < WF + R) return false; return Math.abs(u - US) < 0.56 + R && w > WB - RUN && w <= WB ? false : null; },
     floor(x, z) { const [u, w] = toL(x, z); if (Math.abs(u) < HU && w > WB && w < WF) return y0; return Math.abs(u - US) < 0.5 && w > WB - RUN && w <= WB ? y0 + foot * (WB - w) / RUN : null; },
