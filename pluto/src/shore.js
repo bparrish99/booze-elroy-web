@@ -8,7 +8,7 @@ import { makeLens, warmBeach } from "./lens.js";
 import { makeBeach, OFF } from "./beach.js";
 import { makeBeachSound } from "./beachsound.js";
 import { makeDeepSound } from "./deepsound.js";
-import { makeArcade } from "./arcade.js";
+import { makeArcade, SUNNOW } from "./arcade.js";
 import { stepLength } from "./world.js";
 import { makeOther } from "./crossing.js";
 import { pieces } from "./says.js";
@@ -84,14 +84,14 @@ const ear = (o) => { o.getWorldPosition(V).sub(camera.position); const d = V.len
 // the glass heard off the cliff: as if from its mirror image behind the rock (the cliff's line is close to local z 0 all along the beach)
 const rockEar = (o) => { o.getWorldPosition(V); V.z = 2 * OFF.z - V.z; V.sub(camera.position); const path = V.length(), m = camera.matrixWorld.elements; return { path, pan: (V.x * m[0] + V.y * m[1] + V.z * m[2]) / path * 0.7 }; };
 function useCab(n) { if (cab && cab !== cabs[n]) { cab.run(false); cab.el.style.visibility = "hidden"; } cab = cabs[n] || newCab(n); cab.run(true); cab.el.style.visibility = ""; }
-const texOf = (c) => { const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; }; let title = null, titleK = 0, mixed = null; // (title: the page behind's own picture, on the glass on the way out and back; titleK: how much of it, dissolving into the panel's and out of it)
+const texOf = (c) => { const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; }; let title = null, titleK = 0, mixed = null, shadeT = null; /* (shadeT: the sun panel's shadows) */ // (title: the page behind's own picture, on the glass on the way out and back; titleK: how much of it, dissolving into the panel's and out of it)
 function picture(place) { if (title) { mixed ||= texOf(Object.assign(document.createElement("canvas"), { width: 224, height: 288 })); const x = mixed.image.getContext("2d"), p = cabs.panel.screen(); x.globalAlpha = 1; x.fillRect(0, 0, 224, 288); if (p && titleK < 1 && ctl.on) x.drawImage(p, 0, 0); x.globalAlpha = ctl.on ? titleK : 1; x.drawImage(title, 0, 0); /* (switched off: the title alone, the glass fading it: tick's power) */ mixed.needsUpdate = true; if (place.pic !== mixed) { place.pic = mixed; place.setGame(mixed); } return; }
-  const c = cab.screen(); if (!c) return; if (!art || art.image !== c) art = texOf(c); if (place.pic !== art) { place.pic = art; place.setGame(art); } art.needsUpdate = true; }
+  const c = cab.screen(); if (!c) return; if (!art || art.image !== c) art = texOf(c); const sh = cab.shade(); if (sh && (!shadeT || shadeT.image !== sh)) shadeT = texOf(sh); if (place.pic !== art) { place.pic = art; place.setGame(art, shadeT); } art.needsUpdate = true; if (sh) shadeT.needsUpdate = true; }
 // THE SUN PANEL (beachsun.js; the owner, 2026-12-22): its page there as you come near the hidden island; blank until the sun, seen from the black surface, is in the glass; then the game
 // plays itself on it till you step up (E). It stays on as long as you play, sun or no sun; walked away from, or the sun gone, it goes out. Its last picture holds while it fades
 const SP = { k: 0, lit: false, fresh: 0, pic: null }, sunAt = () => cab === cabs.sun && SP.lit && SP.k > 0.3 && !sit && !B.boating && B.sunIsle.at(me.x - OFF.x, me.z - OFF.z, me.yaw);
 function sunFrame(dt) { const I = B.sunIsle, x = me.x - OFF.x, z = me.z - OFF.z, here = mode === "here" && !title && (playing ? cab === cabs.sun : I.near(x, z, cab === cabs.sun ? 15 : 0)); if (!here) { if (cab && cab === cabs.sun) { cab.show(false); useCab("panel"); } if (SP.k) { SP.k = 0; I.power(0); } SP.lit = false; return; }
-  if (cab !== cabs.sun || !cab) useCab("sun"); cab.gain = 1; if (cab.ready && cab.win().__core.g.scene.name !== "game") SP.fresh = 4; /* (before place(), which puts the game back on at once: its title may be on the page's picture) */ cab.place({ x: 0, y: 0, w: 448, h: 576 }, false, ...ear(I.pane)); if (!cab.ready) return; SP.lit = playing || (!B.boating && I.holds(camera.position.x - OFF.x, camera.position.y, camera.position.z - OFF.z, SP.lit ? 1.12 : 1));
+  if (cab !== cabs.sun || !cab) useCab("sun"); cab.gain = 1; I.sunIn(camera.position.x - OFF.x, camera.position.y, camera.position.z - OFF.z, SUNNOW); if (cab.ready && cab.win().__core.g.scene.name !== "game") SP.fresh = 4; /* (before place(), which puts the game back on at once: its title may be on the page's picture) */ cab.place({ x: 0, y: 0, w: 448, h: 576 }, false, ...ear(I.pane)); if (!cab.ready) return; SP.lit = playing || (!B.boating && I.holds(camera.position.x - OFF.x, camera.position.y, camera.position.z - OFF.z, SP.lit ? 1.12 : 1));
   if (SP.lit) { if (!SP.on) { SP.on = true; SP.fresh = 4; } cab.show(true); } else if (SP.k <= 0) { SP.on = false; cab.show(false); }
   const G = cab.win().__core.g; if (G.scene.name !== "game") SP.fresh = 4; else if (SP.fresh > 0) SP.fresh--; else if (SP.lit) picture(I); /* (never its title, not for a frame) */ SP.k = clamp(SP.k + (SP.lit && I.pic ? dt / 1.6 : -dt / 1.2), 0, 1); I.power(smooth(0, 1, SP.k)); }
 function sunPlay() { lakePlay(); note(`${K("E", "View")} stop playing`, 4); }
