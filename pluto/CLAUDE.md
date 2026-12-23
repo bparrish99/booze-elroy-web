@@ -10,7 +10,7 @@ title -> umbrella (the only way in) -> the beach (shore.js / beach.js) -> the is
 ## Standing rules
 - Mid-line comments are ALWAYS `/* */`, never `//`: these long lines swallowed code four times.
 - Never push or deploy unless asked; commit locally.
-- Real recordings first (CC0, freesound / Poly Haven; credits in the file's header), compared by spectrogram; synthesized only where none fits (drones, music). The beach is the owner's sleep aid: nothing sudden or harsh, from the cabana especially. Measure real output for sound bugs (an analyser on every source).
+- Real recordings first (CC0, freesound / Poly Haven; credits in the file's header), compared by spectrogram; synthesized only where none fits (drones, music). (The beach is no longer kept quiet as a sleep aid: the owner, 2026-12-22: "I don't need peace to sleep".) Measure real output for sound bugs (an analyser on every source).
 - Playing a game never turns, zooms or locks the view. Exceptions, all the owner's: the Charon lounge's bar-top machine, the garden's illusion and the lake's picture.
 - The museum looks real (real fixtures, no glowing orbs); everywhere else may be as fantastic as we like.
 - No spoilers about the caves (how the levels join, where doors tend to be).
