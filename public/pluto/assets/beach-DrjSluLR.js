@@ -14,8 +14,9 @@ import{a as e,c as t,d as n,i as r,l as i,n as a,o,s,t as c,u as l}from"./says-v
       void main() { vec2 q = vW.xz - vec2(${(At.x+t.OFF.x).toFixed(1)}, ${(At.z+t.OFF.z).toFixed(1)}); vec3 V = normalize(cameraPosition - vW); float e = uSun.y;
         vec2 a = vein(q, .85, 3., .026), b = vein(q, 1.5, 17., .015), h = vein(q, 2.6, 41., .008), v = a + b * .75 + h * .45;
         float run = vn(q * 4. + vec2(uT * .5, -uT * .36)), glint = pow(vn(q * 9. + vec2(-uT * .7, uT * .55)), 4.), shim = .35 + .9 * run * run + .8 * glint; /* (light running along inside them) */
-        float up = smoothstep(-.11, .015, e), low = smoothstep(.80, .36, e), sh = mix(1., shadow(uSun), smoothstep(-.01, .03, e)), g = up * woken(q, uSun, low) * (.12 + .88 * low) * (.25 + .75 * sh);
-        float m = smoothstep(.03, -.12, e) * uMoonK * woken(q, uMoon, smoothstep(-.02, .42, uMoon.y)) * (.35 + .65 * shadow(uMoon));
+        /* how bright: by how high the sun stands, and the moon: nothing at the horizon, full only at high noon and at "high moon" (the owner; both climb to .8), swelling and fading evenly to the eye, spreading in from the light's side */
+        float hs = clamp(e / .8, 0., 1.), hm = clamp(uMoon.y / .8, 0., 1.), sh = mix(1., shadow(uSun), smoothstep(-.01, .03, e));
+        float g = pow(hs, 1.8) * woken(q, uSun, smoothstep(0., .55, hs)) * (.25 + .75 * sh), m = pow(hm, 1.8) * uMoonK * woken(q, uMoon, smoothstep(0., .55, hm)) * (.35 + .65 * shadow(uMoon));
         vec3 gold = mix(vec3(1., .27, .02), vec3(1., .40, .035), smoothstep(-.02, .3, e)), ember = vec3(1., .20, .008), blue = vec3(.05, .20, .85), c = vec3(.0012, .0012, .0016) * (.5 + 8. * uAmb.b);
         c += shim * (g * (gold * v.x * .62 + ember * v.y * .13) + m * (blue * v.x * .42 + vec3(.02, .09, .62) * v.y * .12));
         float hot = smoothstep(.54, .78, vn(q * 2.3 + vec2(uT * .13, -uT * .1) + 71.)); c += hot * (g * (vec3(1., .66, .24) * v.x * v.x * 4.2 + ember * v.y * .24) + m * (vec3(.26, .52, 1.) * v.x * v.x * 1.9 + blue * v.y * .11)); /* (hot spots, drifting along them: "just a touch of brighter core scattered around", then "hotter hot spots": the owner) */
