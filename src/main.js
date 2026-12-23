@@ -1076,7 +1076,7 @@
       // browser to hand the mouse over, unless it was a page that last let it go: so it's taken here for an instant and let go
       if (!(beach && beach.ready)) try { const r = umb.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* ignore */ }
       if (beach) return;
-      const el = document.createElement("iframe"); el.id = "beach"; el.title = "Booze Elroy, on the beach"; el.allow = "autoplay; fullscreen; gamepad; clipboard-write"; el.src = "/pluto/beach.html"; el.tabIndex = -1;
+      const el = document.createElement("iframe"); el.id = "beach"; el.setAttribute("aria-label", "Booze Elroy, on the beach"); /* (not a title: the browser shows that as a hover label) */ el.allow = "autoplay; fullscreen; gamepad; clipboard-write"; el.src = "/pluto/beach.html"; el.tabIndex = -1;
       const b = beach = { el, ready: false, win: () => el.contentWindow }, t0 = performance.now();
       const fail = () => { if (beach !== b) return; el.remove(); beach = null; beachAsked = false; umb.classList.remove("busy"); showToast("the beach is closed"); }; // (it couldn't be loaded: the title as it was, another click tries again)
       const look = () => { if (beach !== b) return; const s = b.win() && b.win().__shore; if (s) { s.ready.then(() => { b.ready = true; }, fail); return; } if (performance.now() - t0 > 60000) { fail(); return; } setTimeout(look, 150); };
