@@ -354,6 +354,37 @@
         placed.lp.frequency.setTargetAtTime(Math.min(cut, ctx.sampleRate / 2 - 100), ctx.currentTime, 0.08);
         if (echo) setEcho(echo);
       },
+      /** the game played across Pluto's sky (the author, 2026-12-24: "it sounds like you're playing on the panel instead of playing in the ENTIRE UNIVERSE"): its sounds
+       *  from the whole sky at once: spread wide, the highs softened, more weight below, late repeats rolling in from either side and a six-second tail.
+       *  The first sound still comes at once, so it can be played by ear. After setPlace */
+      setSky(on) {
+        if (!ctx || !placed) return;
+        const now = ctx.currentTime;
+        if (!placed.sky) {
+          if (!on) return;
+          const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+          const filt = (type, fr, to, db) => { const q = ctx.createBiquadFilter(); q.type = type; q.frequency.value = fr; q.Q.value = 0.5; if (db) q.gain.value = db; q.connect(to); return q; };
+          const pan = (v, to) => { const p = ctx.createStereoPanner(); p.pan.value = v; p.connect(to); return p; };
+          const late = (t, to) => { const d = ctx.createDelay(2); d.delayTime.value = t; d.connect(to); return d; };
+          const out = G(0, ctx.destination), body = filt("lowshelf", 170, filt("lowpass", 3400, out), 7), feed = G(1, body);
+          const wide = G(0.5, late(0.013, pan(-0.95, body))); wide.connect(late(0.029, pan(0.95, body)));          // (two of it, a hair apart: no one place it comes from)
+          for (const [t, p, v, cut] of [[0.34, -0.8, 0.34, 1700], [0.57, 0.8, 0.26, 1250], [0.93, -0.35, 0.17, 900], [1.41, 0.5, 0.11, 700]]) feed.connect(late(t, filt("lowpass", cut, G(v, pan(p, out)))));
+          const sr = ctx.sampleRate, n = Math.floor(sr * 6), ir = ctx.createBuffer(2, n, sr);
+          for (let c = 0; c < 2; c++) {
+            const d = ir.getChannelData(c); let y = 0, sum = 0;
+            for (let i = 0; i < n; i++) { const t = i / sr; y += ((Math.random() * 2 - 1) - y) * (0.05 + 0.3 * Math.exp(-t * 1.3)); d[i] = y * Math.min(1, t / 0.12) * Math.exp(-t * 1.05) * Math.min(1, (6 - t) / 0.5); sum += d[i] * d[i]; }
+            for (let i = 0; i < n; i++) d[i] /= Math.sqrt(sum);
+          }
+          const conv = ctx.createConvolver(); conv.normalize = false; conv.buffer = ir; conv.connect(G(0.5, out));
+          const send = late(0.05, filt("highpass", 120, conv)), dry = G(1, ctx.destination);
+          placed.p.disconnect(); placed.p.connect(dry); feed.gain.value = 0.5;
+          placed.sky = { out, dry, ins: [feed, wide, send], on: false };
+        }
+        const S = placed.sky; if (!!on === S.on) return;
+        S.on = !!on; if (on) for (const i of S.ins) master.connect(i); // (connected twice is connected once)
+        S.out.gain.setTargetAtTime(on ? 0.85 : 0, now, 0.25); S.dry.gain.setTargetAtTime(on ? 0.9 : 1, now, 0.25); // (nearly all of it straight to you as well: at 0.3 it was still only far off; "both far away and close ... filling up the whole universe": the author)
+        clearTimeout(S.cut); if (!on) S.cut = setTimeout(() => { for (const i of S.ins) master.disconnect(i); }, 3000); // (nothing left running behind the panel)
+      },
       /** a scene's sound (cyber): amb, the scene whose surroundings play (or null); far, the scene the game's sounds come from */
       setScene(amb, far) {
         amb = amb && BUILD[amb] ? amb : null; far = far && BUILD[far] ? far : null;

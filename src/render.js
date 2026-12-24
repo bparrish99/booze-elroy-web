@@ -1505,7 +1505,10 @@
     const PICKS_COLORS = [6, 3]; // a colour a line (yellow, cyan); a white shine sweeps across now and then (the author: calmer, readable)
     let picksBox = null;
     const sparkles = [];
-    function picksGlyph(ch, o, x, y) { // one character at (x, y) in the sign's frame (an apostrophe: the top of "!", as print does)
+    // (Pluto's glass panel, big as a house, takes the sign apart from the picture and drawn fine, SIGN.k times over: tilted letters
+    // broke up in the picture's own pixels; the author, 2026-12-24: "looks pixellated and bad". Everywhere else it's as it was)
+    const SIGN = { x: 136, y: 192, w: 88, h: 64, k: 8, apart: false, at: -1e9, c: null, flat: null };
+    function picksGlyph(ch, o, x, y, ctx) { // one character at (x, y) in the sign's frame (an apostrophe: the top of "!", as print does)
       const s = sheets.text8; if (!s) return;
       const q = ch === "'" ? "!" : ch.toUpperCase(), idx = TEXT_CHARS.indexOf(q);
       if (idx < 0 || q === " ") return;
@@ -1514,16 +1517,30 @@
       else ctx.drawImage(s.img, sx, sy, 8, 8, x, y, 8, 8);
     }
     function drawPicks() {
+      picksBox = { x0: PICKS_X - 38, y0: PICKS_Y - 24, x1: PICKS_X + 36, y1: PICKS_Y + 16, scene: "picks" };
+      SIGN.at = performance.now(); if (!SIGN.apart) paintPicks(ctx, null);
+    }
+    /** the sign by itself: a canvas of SIGN.w x SIGN.h of the game's pixels, or null while it isn't up */
+    function fineSign(apart) {
+      SIGN.apart = apart; if (!apart || performance.now() - SIGN.at > 150) return null;
+      const mk = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+      if (!SIGN.c) { SIGN.c = mk(SIGN.w * SIGN.k, SIGN.h * SIGN.k); SIGN.flat = mk(80 * SIGN.k, 24 * SIGN.k); }
+      const c = SIGN.c.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, SIGN.c.width, SIGN.c.height);
+      c.setTransform(SIGN.k, 0, 0, SIGN.k, -SIGN.x * SIGN.k, -SIGN.y * SIGN.k); paintPicks(c, SIGN.flat); return SIGN;
+    }
+    function paintPicks(ctx, flat) { // (flat: the letters upright first, their pixels big and crisp, then tilted as one)
       const t = performance.now() / 1000, shine = ((t % 3.5) / 3.5) * 22 - 4; // the shine's letter position, every 3.5 s
       const ang = PICKS_ANGLE + Math.sin(t * 1.6) * 0.1;
       ctx.save();
       ctx.translate(PICKS_X, PICKS_Y); ctx.rotate(ang); ctx.scale(PICKS_SCALE, PICKS_SCALE);
       ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; // (smoothed: pixel for pixel, a smaller font at an angle breaks up)
-      let n = 0;
+      const at = flat ? flat.getContext("2d") : ctx; let n = 0;
+      if (flat) { at.setTransform(1, 0, 0, 1, 0, 0); at.clearRect(0, 0, flat.width, flat.height); at.setTransform(SIGN.k, 0, 0, SIGN.k, 40 * SIGN.k, 12 * SIGN.k); at.imageSmoothingEnabled = false; }
       PICKS_LINES.forEach((line, li) => {
         const x0 = -line.length * 4, y0 = (li - PICKS_LINES.length / 2) * 10;
-        for (let i = 0; i < line.length; i++, n++) picksGlyph(line[i], Math.abs(n - li * 2 - shine) < 0.8 ? 0 : PICKS_COLORS[li], x0 + i * 8, y0);
+        for (let i = 0; i < line.length; i++, n++) picksGlyph(line[i], Math.abs(n - li * 2 - shine) < 0.8 ? 0 : PICKS_COLORS[li], x0 + i * 8, y0, at);
       });
+      if (flat) { ctx.imageSmoothingQuality = "high"; ctx.drawImage(flat, -40, -12, 80, 24); }
       // sparkles: little four-pointed stars popping up round the words and twinkling out
       if (Math.random() < 0.025 && sparkles.length < 2) sparkles.push({ x: (Math.random() - 0.5) * 84, y: (Math.random() - 0.5) * 30, born: t, life: 0.8 + Math.random() * 0.6 });
       for (let i = sparkles.length - 1; i >= 0; i--) {
@@ -1535,7 +1552,6 @@
       }
       ctx.imageSmoothingEnabled = false;
       ctx.restore();
-      picksBox = { x0: PICKS_X - 38, y0: PICKS_Y - 24, x1: PICKS_X + 36, y1: PICKS_Y + 16, scene: "picks" };
     }
 
     // the pluto background's picture credit (its licence, CC BY, asks for a visible one), as tiny as it goes (the author): a 3 x 5
@@ -2017,7 +2033,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { fineSign, setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }
