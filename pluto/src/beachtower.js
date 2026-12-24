@@ -1,11 +1,11 @@
 // The lifeguard tower (the owner, 2026-12-23: "a place, maybe a lifeguard tower ... somewhere that is just the PERFECT place to sit and take in the whole beach scene ... it's all there, the
 // coaster, the waves, the pier, the palm trees, maybe off the ground"): on stilts at the back of the open sand, stairs up behind, a deep cushioned seat under the roof. From it: the pier with the
 // sun going down over it, the island, the surf, the game's glass, the coaster, the palms. NOTHING may stand in that view: no post, rail or eave crosses it but a slim rail low at the front. It stands
-// clear of the cove's line of sight to the game (beachnook.js sightClear). Its flag tells the weather: green, yellow, red. Its own frame: u to the pier's side, w out to the view.
+// clear of the cove's line of sight to the game (beachnook.js sightClear; moved 1.2 m along for it, 2026-12-23: its roof's corner had cut into the game as seen from the far flat rock). Its flag tells the weather: green, yellow, red. Its own frame: u to the pier's side, w out to the view.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-const PI = Math.PI, YAW = 1.87, AT = { x: 7.5, z: 14.5 }, TH = Math.atan2(Math.cos(YAW), Math.sin(YAW)), C = Math.cos(TH), S = Math.sin(TH);
+const PI = Math.PI, YAW = 1.87, AT = { x: 8.7, z: 14.5 }, TH = Math.atan2(Math.cos(YAW), Math.sin(YAW)), C = Math.cos(TH), S = Math.sin(TH);
 const UP = 3.8, HU = 1.9, WB = -1.7, WF = 1.4, US = 1.2, RUN = 4.9, SU = -0.35, SW = -0.95, R = 0.26; /* (the deck's height, half its width, its back and front; the stairs' middle and length; the seat) */
 export const TOWER = { x: AT.x, z: AT.z, turn: TH, up: UP };
 export function makeTower(root, X) {
