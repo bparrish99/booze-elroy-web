@@ -176,7 +176,7 @@ try {
   await submitPrefilled();
   const top = await p.evaluate(() => window.__core.g.scene.board().entries[0]);
   check(top && top.name === "PINBACK" && top.score === 31230, "logged in: the score went on the board as PINBACK");
-  check(await p.evaluate(() => window.__core.g.toast && window.__core.g.toast.text) === "achievements unlocked\nstylish\ninky\nbilly mitchell", "stylish, inky (31,230), billy mitchell in one popup; no second spent a quarter, clyde or trailblazer");
+  check(await p.evaluate(() => (window.__core.g.toast && window.__core.g.toast.text || "").replace(/\nbooze pug$/, "")) === "achievements unlocked\nstylish\ninky\nbilly mitchell", "stylish, inky (31,230), billy mitchell in one popup; no second spent a quarter, clyde or trailblazer"); // (booze pug, the third board, joins them once the server has answered: before or after this look)
   await shot("acc6-billy");
   await p.evaluate(() => { window.__core.g.config.mazeColor = 99; });
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
