@@ -9,7 +9,7 @@ What makes `src/beach/`. Blender 5.3.1, run without its window; nothing here is 
 - `tower.py`: the lifeguard station, in the same teak and cloth (`src/beachtower.js`). FOOT is the sand's height at the stairs' bottom: if the sand or the station moves, measure it again.
 - `sand.py`: ripples, churned sand, grains (`src/beachsand.js`).
 - `isle.py`: the little lava island's rock (THE SUN PANEL), basalt columns (`src/beachsun.js`). It stops by itself if any rock would stand higher than the first one did.
-- `water.py`: the breakers' foam: lace, whitewater, splashes, the light on the bottom (`src/beachfoam.js` loadWater, `src/beachbreak.js`).
+- `water.py`: the breakers' foam: lace, whitewater, the light on the bottom (`src/beachfoam.js` loadWater, `src/beachbreak.js`).
 - `tile.py`: what the sand and the water are both made with: pictures that join themselves on every side.
 - `kit.py`: what the cabana and the station are both made with: boards with worn edges, turned pieces, ropes, cushions and blankets by Blender's cloth, the shade, the packing.
 

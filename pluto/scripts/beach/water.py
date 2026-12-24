@@ -1,7 +1,7 @@
-# The breaking waves' foam: the lace left lying on the water (8.3 m), the light the ripples throw on the bottom, the boiling whitewater (4 m), and splashes; the first two join themselves on every side.
+# The breaking waves' foam: the lace left lying on the water (8.3 m), the light the ripples throw on the bottom, the boiling whitewater (4 m); all join themselves on every side.
 # Run by Blender (see README.md here): blender -b --factory-startup --python-exit-code 1 --python water.py -- <work folder>
 # Leaves water-lace.png (red the foam's height, a threshold raised through it tears it: src/beachfoam.js; green fine bubbles; blue the light), water-churn.png (red and green which way it
-# faces, blue its height), water-ao.png (red its shade, green soft patches), water-splash.png (4 x 2 splashes: which way they face, blue how solid). Deterministic.
+# faces, blue its height), water-ao.png (red its shade, green soft patches). Deterministic.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tile import *
 n = 1024
@@ -35,21 +35,3 @@ for R, k in ((.26, .8), (.14, 1.), (.075, 1.), (.040, 1.), (.021, .9), (.011, .7
         r = R * q.uniform(.6, 1.15); c = np.sqrt(np.clip(1 - (X * X + Y * Y) / (r * r), 0, 1)); i, j = q.randint(0, n, 2); ix = np.ix_((o + j) % n, (o + i) % n); h = H[ix]; H[ix] = np.where(c > 0, np.maximum(h, H[j, i] - r * .52 + r * c * .95), h)
 w1, w2 = noise(n, S, .8, 204, .5) * .10 * px, noise(n, S, .8, 205, .5) * .10 * px; X, Y = np.meshgrid(np.arange(n), np.arange(n)); H = bil(H.astype(f32), X + w1, Y + w2); H = blur(H, .0035, S); H -= blur(H, .55, S); H -= H.mean(); gx, gy = slope(H * px); L = np.sqrt(1 + gx * gx + gy * gy); lo, hi = np.percentile(H, [.3, 99.7]); print("water churn: from", lo.round(3), "to", hi.round(3), "m")
 png("water-churn.png", np.stack([-gx / L * .5 + .5, -gy / L * .5 + .5, np.clip((H - lo) / (hi - lo), 0, 1)], -1)); ao = shade(H, S, .30); pat = np.clip(noise(n, S, 1.0, 210, .8) * .5 + .5, 0, 1); png("water-ao.png", np.stack([ao, pat, pat], -1)[::2, ::2]); print("water shade: mean", ao.mean().round(3))
-# ---- splashes: water thrown in ropes that break into beads, drawn from the side
-W = 1024; T = np.zeros((W, W * 2, 3)); q = np.random.RandomState(301)
-for c in range(8):
-    m = W // 2; Z = np.full((m, m), -9.); NX, NY = np.zeros((m, m)), np.zeros((m, m)); B = []; lean = q.uniform(-.25, .25)
-    for _ in range(240): a = q.uniform(-1, 1); B.append((.5 + .24 * a + q.normal(0, .02), .16 + abs(q.normal(0, .10)) * (1.2 - a * a), q.uniform(-.1, .1), q.uniform(.008, .034)))
-    for _ in range(q.randint(26, 38)):
-        a = q.normal(lean, .55); v = q.uniform(.7, 1.75); r = q.uniform(.006, .017); x0 = .5 + q.uniform(-.2, .2); k = q.randint(50, 110); gap = q.uniform(.3, .7)
-        for i in range(k):
-            f = i / k
-            if f > gap and q.rand() < (f - gap) * 1.6: continue
-            B.append((x0 + np.sin(a) * v * f * .42 + q.normal(0, .004 + .012 * f), .17 + (np.cos(a) * v * f - .5 * f * f * v) * .95 + q.normal(0, .004 + .010 * f), q.uniform(-.1, .1), r * (1 - .62 * f) * q.uniform(.6, 1.35)))
-    for _ in range(260): B.append((q.normal(.5, .19), .2 + abs(q.normal(0, .28)), 0, q.uniform(.0018, .0055)))
-    for (bx, by, bz, br) in B:
-        cx, cy, R = bx * m, (1 - by) * m, br * m; i0, i1, j0, j1 = [int(np.clip(v, 0, m)) for v in (cx - R - 1, cx + R + 2, cy - R - 1, cy + R + 2)]
-        if i1 <= i0 or j1 <= j0: continue
-        X, Y = np.meshgrid((np.arange(i0, i1) + .5 - cx) / R, (np.arange(j0, j1) + .5 - cy) / R); d = X * X + Y * Y; z = np.where(d < 1, bz * m + R * np.sqrt(np.clip(1 - d, 0, 1)), -99.); s = np.s_[j0:j1, i0:i1]; k = z > Z[s]; Z[s] = np.where(k, z, Z[s]); NX[s] = np.where(k, X, NX[s]); NY[s] = np.where(k, -Y, NY[s])
-    al = (Z > -9).astype(float); ed = np.clip(np.minimum.reduce([np.arange(m)[None] + np.zeros((m, 1)), m - 1 - np.arange(m)[None] + np.zeros((m, 1)), np.arange(m)[:, None] + np.zeros((1, m)), m - 1 - np.arange(m)[:, None] + np.zeros((1, m))]) / (m * .06), 0, 1); foot = sm(.10, .24, 1 - np.arange(m) / m)[:, None]; j, i = divmod(c, 4); T[j * m:(j + 1) * m, i * m:(i + 1) * m] = np.stack([NX * al * .5 + .5, NY * al * .5 + .5, al * ed * foot], -1)
-T = T.reshape(W // 2, 2, W, 2, 3).mean((1, 3)); png("water-splash.png", T[::-1]); print("water splashes: 8")

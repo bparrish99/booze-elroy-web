@@ -73,7 +73,7 @@ export function makeWeather(U) {
   const W = { wind: 1, storm: 0, cover: 0, rain: 0, flash: 0, t: 0, gust: 0.55, thunder: [], bolt: null, shade: 0, veil: 0, mist: 0, gloom: 0, dark: 0, open: 1, look: 0,
     get kind() { return now; },
     /* each visit starts to the same fair sunset, the first change a few minutes in */
-    arrive() { now = held || "fair"; to = roll(now); U.uCldX.value = rnd(0, 3000); /* (another stretch of sky each visit) */ Object.assign(cur, to); from = { ...cur }; u = 1; hold = held ? 1e9 : rnd(120, 260); clock = visit = 0; sinceBig = 1e9; b0 = rnd(0, 6); W.shade = 0; U.uWet.value = cur.rain > 0.3 ? 1 : 0; W.thunder.length = 0; W.bolt = null; flashT = 9; },
+    arrive() { now = held || "fair"; to = roll(now); U.uCldX.value = rnd(0, 3000); /* (another stretch of sky each visit) */ Object.assign(cur, to); from = { ...cur }; u = 1; hold = held ? 1e9 : rnd(120, 260); visit = 0; clock = rnd(0, 4000); W.t = rnd(0, 2000); /* (the gusts too: nothing random the same on every visit: the owner, 2026-12-23) */ sinceBig = 1e9; b0 = rnd(0, 6); W.shade = 0; U.uWet.value = cur.rain > 0.3 ? 1 : 0; W.thunder.length = 0; W.bolt = null; flashT = 9; },
     /* the owner's keys: a storm now, or the one that's here sent on its way; and each kind in turn, by name */
     call() { const on = now !== "storm"; turn(on ? "storm" : "fair", QUICK); return on; },
     go(k, secs = STEP) { turn(k, secs); }, /* (for looking: __shore.B.weather.go("mist", 1)) */

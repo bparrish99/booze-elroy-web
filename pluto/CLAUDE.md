@@ -18,6 +18,7 @@ title -> umbrella (the only way in) -> the beach (shore.js / beach.js) -> the is
 - Close-up pictures of every new piece from a player's distance before committing (wide shots miss overlaps); walk new routes with real keys.
 - Words on screen: American English; the control hints the beach's style (yellow keys, white words, dark box).
 - `acos()` / `pow()` inputs clamped (a hair outside the range is NaN on a real card: white blazes, black blotches).
+- Anything meant to feel random (waves, weather, clouds, gulls...) starts somewhere new on every visit, everywhere (the owner, 2026-12-23: "That should be a rule everywhere for any random thing"). Not the Pac-Man game itself: its patterns are canon.
 - Geometry that gets baked is deterministic (no Math.random). Rebake after any change to a baked place's shapes: `BAKE_WORKERS=8 node scripts/bake-bar.mjs <bar|deep|station|base|portal|lab|lighthouse|mazehall>` under `systemd-run --user --scope -p MemoryMax=7G -p MemorySwapMax=0` (a killed bake leaves old light on new shapes).
 
 ## Testing

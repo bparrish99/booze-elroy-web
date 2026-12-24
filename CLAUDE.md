@@ -11,6 +11,7 @@ Pinback's ("the owner", they/them) Pac-Man variant, a JS port of their Love2D or
 - Approved deviations from the original, ability designs, achievements and their ids (never rename an id), share-code formats (frozen lengths in scorekey.js), the hidden games, DARKSTAR, looks: all in NOTES.md. Ghost stuck in the pen after a death is the arcade's flaw: canon, never fix.
 - Visual restraint: the game itself stays plain, pixel-perfect Pac-Man; effects belong to the CRT / glass / bezel layer and the backgrounds, never the maze picture (except the owner's own named styles).
 - Intermission 3 plays `assets/video/mina.*`, a dedication to the owner's daughter: treat it with care.
+- Anything meant to feel random (waves, weather, clouds, gulls...) starts somewhere new on every visit, everywhere (the owner, 2026-12-23: "That should be a rule everywhere for any random thing"). Not the Pac-Man game itself: its patterns are canon.
 - Spelling: "Pac-Man" in any mixed-case text; American English on screen and in replies.
 - Never push or deploy unless asked (pushing master deploys and costs the owner credits); commit locally. Never commit secrets. Never put the owner's private details in requests to outside services.
 - Calm, real sounds: a free real recording (CC0 first) over a synthesized one whenever one exists; nothing harsh or sudden.
