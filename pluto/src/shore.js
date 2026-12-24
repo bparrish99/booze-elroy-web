@@ -111,7 +111,7 @@ let hall = null, hallSoon = null, busy = false, door = 0; const getHall = () => 
 function swap(fn) { busy = true; warp.style.transition = "opacity 320ms"; warp.style.opacity = 1; setTimeout(() => { fn(); warp.style.opacity = 0; setTimeout(() => { busy = false; }, 320); }, 360); }
 // ---- behind the big fall (beachlake.js): made as the boat comes near it, swapped in at the moment the boat is through the falling water, inside a whiteout of
 // its spray, and out again the same way; the boat goes on exactly where it was (both scenes are the beach's own coordinates)
-let lake = null, lakeSoon = null, ls = null; const getLake = () => (lakeSoon ||= import("./beachlake.js").then((m) => m.makeLake(renderer, { fall: B.fallAt, OFF }).ready).then((l) => (lake = l)).catch((e) => { lakeSoon = null; throw e; }));
+let lake = null, lakeSoon = null, ls = null; const getLake = () => (lakeSoon ||= import("./beachlake.js").then((m) => m.makeLake(renderer, { fall: B.fallAt, OFF, pic: B.rockPic }).ready).then((l) => (lake = l)).catch((e) => { lakeSoon = null; throw e; }));
 const lsnd = () => (ls ||= ctx ? makeLakeSound(ctx, surf()?.boatOut) : null);
 const mist = document.createElement("div"); mist.style.cssText = "position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5;background:#cdd7df"; document.body.appendChild(mist);
 const fallAC = (x, z) => { const f = B.fallAt, dx = x - f.x, dz = z - f.z; return [-(dx * f.nx + dz * f.nz), dx * -f.nz + dz * f.nx]; }; // (a: metres in past the cliff's line at the fall; u: to the side)

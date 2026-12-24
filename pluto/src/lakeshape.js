@@ -56,7 +56,18 @@ const roofAt = (a, c) => { const u = (a - CAV.a) / CAV.ra, v = (c - CAV.c) / CAV
 for (const f of FILL) if (f.k === "tite") f.top = roofAt(f.a, f.c) + 3;
 // a coarse grid of what's near, so each sample only looks at its neighbours
 const CELL = 12, GRID = new Map(); for (const f of FILL) { const reach = f.r * 1.35 + (f.k === "col" ? 12 : 8); /* (a column flares 6 m at its top) */ for (let i = Math.floor((f.a - reach) / CELL); i <= Math.floor((f.a + reach) / CELL); i++) for (let j = Math.floor((f.c - reach) / CELL); j <= Math.floor((f.c + reach) / CELL); j++) { const key = i * 1000 + j; if (!GRID.has(key)) GRID.set(key, []); GRID.get(key).push(f); } }
-export function fill(a, c, y) { const L = GRID.get(Math.floor(a / CELL) * 1000 + Math.floor(c / CELL)); if (!L) return 1e3; let d = 1e3;
+// THE ROCKS, MADE IN BLENDER (the owner, 2026-12-23: "the rocks and pillars are cheesy and lame looking"; scripts/lake/rocks.py, src/lake/rocks.bin.gz): the same places and sizes as FILL, real broken rock.
+// The file: how long its list is, the list (JSON), then the numbers. For each: its shape, the shade of every corner, and how far its rock is from anywhere near (g3: a 2 m grid; g2: .5 m at the boat's height)
+let ROCKS = null;
+export function readRocks(buf) { const n = new Uint32Array(buf, 0, 1)[0], base = 4 + n, H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  return H.map((h) => { const p = h.pos.map((o) => new Uint16Array(buf, base + o, h.nv)), m = h.nrm.map((o) => new Int8Array(buf, base + o, h.nv)), code = new Uint32Array(buf, base + h.idx, h.nt * 3), P = new Float32Array(h.nv * 3), N = new Float32Array(h.nv * 3), I = new Uint32Array(h.nt * 3), at = [0, 0, 0];
+    for (let i = 0; i < h.nv; i++) for (let k = 0; k < 3; k++) { at[k] = (at[k] + p[k][i]) & 65535; P[i * 3 + k] = h.lo[k] + at[k] / 65535 * (h.hi[k] - h.lo[k]); N[i * 3 + k] = m[k][i] / 127; } for (let i = 0; i < h.nv; i++) { P[i * 3] += h.a; P[i * 3 + 1] += h.c; }
+    let hw = 0; for (let i = 0; i < I.length; i++) { const v = hw - code[i]; I[i] = v; if (v === hw) hw++; } /* (a, c, y) */
+    return { ...h, P, N, I, ao: new Uint8Array(buf, base + h.ao, h.nv), G3: new Int8Array(buf, base + h.g3, h.n3[0] * h.n3[0] * h.n3[1]), G2: new Int8Array(buf, base + h.g2, h.n2 * h.n2) }; }); }
+export const setRocks = (l) => { ROCKS = l; }, rocks = () => ROCKS;
+const near3 = (a, c, y) => { let d = 1e3; for (const f of ROCKS) { const [n, m] = f.n3, x = (a - f.a + f.ext) / 2, z = (c - f.c + f.ext) / 2, h = Math.max(0, (y - SEA + 1) / 2); if (x < 0 || z < 0 || x >= n - 1 || z >= n - 1 || h >= m - 1) continue; const i = Math.floor(x), j = Math.floor(z), k = Math.floor(h), u = x - i, v = z - j, w = h - k, g = (p, q, r) => f.G3[((i + p) * n + j + q) * m + k + r]; d = Math.min(d, 0.1 * mix(mix(mix(g(0, 0, 0), g(1, 0, 0), u), mix(g(0, 1, 0), g(1, 1, 0), u), v), mix(mix(g(0, 0, 1), g(1, 0, 1), u), mix(g(0, 1, 1), g(1, 1, 1), u), v), w)); } return d; };
+const near2 = (a, c) => { let d = 1e3; for (const f of ROCKS) { const n = f.n2, x = (a - f.a + f.ext) * 2, z = (c - f.c + f.ext) * 2; if (x < 0 || z < 0 || x >= n - 1 || z >= n - 1) continue; const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, g = (p, q) => f.G2[(i + p) * n + j + q]; d = Math.min(d, 0.1 * mix(mix(g(0, 0), g(1, 0), u), mix(g(0, 1), g(1, 1), u), v)); } return d; };
+export function fill(a, c, y) { if (ROCKS) return near3(a, c, y); const L = GRID.get(Math.floor(a / CELL) * 1000 + Math.floor(c / CELL)); if (!L) return 1e3; let d = 1e3;
   for (const f of L) { const h = Math.hypot(a - f.a, c - f.c), o = f.w * 31.7, rough = (k) => k * (5.5 * fbm(a / 24 + o, y / 19, c / 24, 3) + 1.9 * fbm(a / 7.5, y / 5.5 + o, c / 7.5, 2) + 0.45 * fbm(a / 2.2, y / 1.7, c / 2.2 + o, 2)); /* (rough as the walls: great lumps, crags, grain) */
     if (f.k === "col") { const wob = 0.8 * Math.sin(y * 0.15 + f.w) + 0.5 * Math.sin(y * 0.37 + f.w * 2), flare = 4 * Math.exp(-(((y - SEA) / 5) ** 2)) + 2 * sm(CAV.up * 0.8, CAV.up, y - SEA), flute = 0.55 * Math.sin(Math.atan2(c - f.c, a - f.a) * 9 + f.w + 0.02 * y); d = smin(d, h - (f.r + 0.6 * wob + flare + flute) + rough(f.rough || 0), 2); } /* (its top no longer swells into the roof: "the weird bulbous part at the top", the owner, 2026-12-18) */
     else if (f.k === "rock") d = smin(d, ellipsoid(a - f.a, y - SEA, c - f.c, f.r, f.h, f.r * (0.7 + 0.3 * Math.sin(f.w))), 1.5);
@@ -68,22 +79,23 @@ export function fill(a, c, y) { const L = GRID.get(Math.floor(a / CELL) * 1000 +
 // ---- CARVE: air added later goes here (each [fn(a, c, y) -> distance, blend]); empty for now, the way the cave can grow
 export const CARVE = [];
 
-// the whole shape: air < 0
-export function air(a, c, y) { let d = smin(tunnel(a, c, y), cavern(a, c, y), 7); for (const [f, k] of CARVE) d = smin(d, f(a, c, y), k);
+// the whole shape: air < 0 (cave: the tunnel and the cavern alone, without the rocks standing in it)
+export function air(a, c, y) { const d = cave(a, c, y); if (d > 12) return d; const r = fill(a, c, y); return r < 1e3 ? smax(d, -r, 0.8) : d; }
+export function cave(a, c, y) { let d = smin(tunnel(a, c, y), cavern(a, c, y), 7); for (const [f, k] of CARVE) d = smin(d, f(a, c, y), k);
   if (d > 12) return d; // (far into the rock: nothing below can bring it back)
   const big = a > 95 ? 6.5 * fbm(a / 38, y / 30, c / 38, 3) * sm(95, 125, a) : 0, mid = 1.6 * fbm(a / 9, y / 7, c / 9, 2) * (a > 95 ? 1 : 0.55), fine = 0.35 * fbm(a / 2.2, y / 1.6, c / 2.2, 2);
-  d += big + mid + fine; const r = fill(a, c, y); return r < 1e3 ? smax(d, -r, 0.8) : d; }
+  return d + big + mid + fine; }
 
 // ---- the frame: from the beach's (local) x, z to a, c and back (fall: { x, z, nx, nz }, the face's outward normal, as beach.js FALL)
 export function frameOf(fall) { const Dx = -fall.nx, Dz = -fall.nz, Cx = -Dz, Cz = Dx; // (D into the rock; C to its RIGHT as you row in (y up: facing -z, C is +x); the notes long said left)
   return { toAC: (x, z) => [(x - fall.x) * Dx + (z - fall.z) * Dz, (x - fall.x) * Cx + (z - fall.z) * Cz], toXZ: (a, c) => [fall.x + Dx * a + Cx * c, fall.z + Dz * a + Cz * c], D: [Dx, Dz], C: [Cx, Cz] }; }
 
 // the boat's rule here: blocked within m of rock at the water and a little above it (its sides), or anywhere outside the cave's water
-export const blocked = (a, c, m = 1.0) => Math.min(air(a, c, SEA + 0.25), air(a, c, SEA + 1.1)) > -m;
+export const blocked = (a, c, m = 1.0) => ROCKS ? Math.max(Math.min(cave(a, c, SEA + 0.25), cave(a, c, SEA + 1.1)), -near2(a, c)) > -m : Math.min(air(a, c, SEA + 0.25), air(a, c, SEA + 1.1)) > -m;
 
 // ---- surface nets: in a box (in a, c, y) on a grid of h, a vertex in every cell the surface crosses (the mean of its crossings), a quad across every crossed
 // edge, facing the air; normals from the shape itself. keep(a, c, y): whether a quad belongs to this box (boxes overlap a little, each keeping its own side)
-export function nets(box, h, keep) { const [a0, c0, y0, a1, c1, y1] = box, NA = Math.ceil((a1 - a0) / h) + 1, NY = Math.ceil((y1 - y0) / h) + 1, NC = Math.ceil((c1 - c0) / h) + 1, id = (i, j, k) => (i * NY + j) * NC + k;
+export function nets(box, h, keep, air) { const [a0, c0, y0, a1, c1, y1] = box, NA = Math.ceil((a1 - a0) / h) + 1, NY = Math.ceil((y1 - y0) / h) + 1, NC = Math.ceil((c1 - c0) / h) + 1, id = (i, j, k) => (i * NY + j) * NC + k;
   const V = new Float32Array(NA * NY * NC); for (let i = 0; i < NA; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NC; k++) V[id(i, j, k)] = air(a0 + i * h, c0 + k * h, y0 + j * h);
   const cv = new Int32Array(NA * NY * NC).fill(-1), P = [], E3 = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], ED = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], v = new Float64Array(8);
   for (let i = 0; i < NA - 1; i++) for (let j = 0; j < NY - 1; j++) for (let k = 0; k < NC - 1; k++) { let pos = 0; for (let e = 0; e < 8; e++) { v[e] = V[id(i + E3[e][0], j + E3[e][1], k + E3[e][2])]; if (v[e] > 0) pos++; } if (pos === 0 || pos === 8) continue;
