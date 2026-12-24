@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import GLB from "./cliff/cliff.glb.gz?url";
+import FAR from "./cliff/far.glb.gz?url";
 import SHAPE from "./cliff/cliff-shape.bin.gz?url";
 import ROCK_C from "./cliff/rock-c.webp?url";
 import ROCK_N from "./cliff/rock-n.webp?url";
@@ -15,9 +16,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TW = 64, TH = 32, wander
 export const unpack = async (u) => { const b = await (await fetch(u)).arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b; };
 export async function loadCliff(renderer) {
   const tex = (u, srgb) => new THREE.TextureLoader().loadAsync(u).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
-  const [gl, bin, tC, tN, tW] = await Promise.all([unpack(GLB).then((b) => new GLTFLoader().parseAsync(b, "")), unpack(SHAPE), tex(ROCK_C, true), tex(ROCK_N), tex(WATER)]), I = new Int16Array(bin), wall = [], blocks = [], stones = []; let shelf = null;
+  const farP = unpack(FAR).then((b) => new GLTFLoader().parseAsync(b, "")).catch((e) => { console.warn("the far cliffs didn't load; the old ones stand", e); return null; }), [gl, bin, tC, tN, tW] = await Promise.all([unpack(GLB).then((b) => new GLTFLoader().parseAsync(b, "")), unpack(SHAPE), tex(ROCK_C, true), tex(ROCK_N), tex(WATER)]), I = new Int16Array(bin), wall = [], blocks = [], stones = []; let shelf = null;
   gl.scene.updateMatrixWorld(true); gl.scene.traverse((o) => { if (o.isMesh) { if (/^wall/.test(o.name)) wall.push(o); else if (/^block/.test(o.name)) blocks.push(o); else if (/^stone/.test(o.name)) stones.push(o); else shelf = o; } });
-  return { M, tW, wall, blocks, stones, shelf, tC, tN, uNu: { value: 1 },
+  const far = await farP, farWall = []; if (far) { far.scene.updateMatrixWorld(true); far.scene.traverse((o) => { if (o.isMesh) farWall.push(o); }); }
+  return { M, tW, farWall, wall, blocks, stones, shelf, tC, tN, uNu: { value: 1 },
     walk: (i) => { const v = I[i] / 1000; return i < 0 || i >= M.n || v < -31 ? null : v; }, // (how far out the rock comes at the height of a body, by the cliff line's own points; null where the old cliff's shape still stands)
     out(s, y) { /* (how far out the face is by the fall; null further off) */ const a = (s - M.s0) / M.ds, b = clamp((y - M.y0) / M.dy, 0, M.ny - 1.001), i = Math.floor(a), j = Math.floor(b), f = a - i, g = b - j; if (i < 0 || i > M.ns - 2) return null; const q = (p, r) => I[M.n + p * M.ny + r] / 1000; return (q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g; } };
 }
@@ -46,7 +48,7 @@ export function makeCliff(root, C, X) { // C: what loadCliff gave; X: hz, OFF, S
         ${own ? "diffuseColor.rgb = c" : "float vl = dot(diffuseColor.rgb, vec3(.4)) / .16; diffuseColor.rgb = c" + (flat ? " * clamp(vl, .35, 1.25)" : "")}; diffuseColor.rgb *= 1. - .22 * uWet; roughnessFactor = mix(.93, .42, max(wet * (1. - mo), .8 * uWet)); rkN = n; }`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (uNu > .5) normal = normalize((viewMatrix * vec4(rkN, 0.)).xyz);").replace("#include <aomap_fragment>", "#include <aomap_fragment>\nif (uNu > .5) { reflectedLight.indirectDiffuse *= rkAO; reflectedLight.indirectSpecular *= rkAO * rkAO; reflectedLight.directDiffuse *= mix(1., rkAO, .6); reflectedLight.directSpecular *= rkAO; }"); }; return m; };
   const std = () => hz(new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.72 })), wallM = skin(std(), "wall"), blockM = skin(std(), "tri");
-  for (const w of C.wall) { const m = new THREE.Mesh(w.geometry, wallM); m.position.copy(w.position); m.scale.copy(w.scale); group.add(m); }
+  for (const w of [...C.wall, ...C.farWall]) { const m = new THREE.Mesh(w.geometry, wallM); m.position.copy(w.position); m.scale.copy(w.scale); group.add(m); }
   { const m = new THREE.Mesh(C.shelf.geometry, blockM); m.position.copy(C.shelf.position); m.scale.copy(C.shelf.scale); group.add(m); }
   // ---- loose blocks: [x, y, z, half its width, how tall, a number of its own]
   const float = (list) => list.map((b) => { const g = b.geometry, p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { a[i * 3] = p.getX(i) * b.scale.x + b.position.x; a[i * 3 + 1] = p.getY(i) * b.scale.y + b.position.y; a[i * 3 + 2] = p.getZ(i) * b.scale.z + b.position.z; } const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.BufferAttribute(a, 3)); o.setAttribute("normal", g.attributes.normal); o.setIndex(g.index); return o; }), big = float(C.blocks), small = float(C.stones);
@@ -58,5 +60,5 @@ export function makeCliff(root, C, X) { // C: what loadCliff gave; X: hz, OFF, S
   const uvAt = (s, y) => [s / TW, (y + wander(s)) / TH];
   function dress(mesh, { from = 0, to = line.length - 2, flat = false, along = null, up = false, again = false } = {}) { const g = mesh.geometry, p = g.attributes.position, uv = new Float32Array(p.count * 2), n = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (along) { uv.set(uvAt(along[i], y), i * 2); const N = g.attributes.normal; n.set([N.getX(i), N.getY(i), N.getZ(i)], i * 3); continue; } if (up) { const N = g.attributes.normal; uv.set([(x + z) / TW, y / TH], i * 2); n.set([N.getX(i), N.getY(i), N.getZ(i)], i * 3); continue; } const [s, k, f] = near(x, z, from, to); uv.set(uvAt(s, y), i * 2); let a = 0, b = NR - 1; while (b - a > 1) { const m = (a + b) >> 1; if (oP.getY(k * NR + m) <= y) a = m; else b = m; } const u = k * NR + a, v = u + NR; for (let c = 0; c < 3; c++) n[i * 3 + c] = oN.array[u * 3 + c] * (1 - f) + oN.array[v * 3 + c] * f; }
     g.setAttribute("aRuv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aRN", new THREE.BufferAttribute(n, 3)); if (!again) skin(mesh.material, "line", flat); /* (again: it shares a material already dressed) */ }
-  return { group, lay, dress, skin, wallM, blockM, big };
+  return { group, lay, dress, skin, wallM, blockM, big, small };
 }

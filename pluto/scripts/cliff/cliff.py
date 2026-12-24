@@ -90,7 +90,7 @@ walls = [p for p in PARTS if p["name"] in ("wall", "shelf")]; shade(walls)
 for p in PARTS: p.setdefault("ao", np.ones(len(p["V"])))
 
 # ---- out: corners packed small (KHR_mesh_quantization), in pieces short enough to be left undrawn when out of view
-def out(parts):
+def out(parts, name="cliff.glb"):
     J = dict(asset=dict(version="2.0", generator="booze-elroy cliff.py"), extensionsUsed=["KHR_mesh_quantization"], extensionsRequired=["KHR_mesh_quantization"], scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], accessors=[], bufferViews=[], buffers=[]); B = bytearray()
     def view(a, target, stride=None): b = a.tobytes(); J["bufferViews"].append(dict(buffer=0, byteOffset=len(B), byteLength=len(b), target=target, **({"byteStride": stride} if stride else {}))); B.extend(b); B.extend(b"\0" * (-len(B) % 4)); return len(J["bufferViews"]) - 1
     def acc(a, ct, ty, target, norm=False, stride=None, mm=False): v = view(a, target, stride); x = dict(bufferView=v, componentType=ct, count=len(a), type=ty); (x.update(normalized=True) if norm else 0); (x.update(min=[int(q) for q in a[:, :3].min(0)], max=[int(q) for q in a[:, :3].max(0)]) if mm else 0); J["accessors"].append(x); return len(J["accessors"]) - 1
@@ -100,7 +100,7 @@ def out(parts):
         at = dict(POSITION=acc(q, 5123, "VEC3", 34962, False, 8, True), NORMAL=acc(n, 5120, "VEC3", 34962, True, 4), COLOR_0=acc(c, 5121, "VEC4", 34962, True, 4))
         if p["s"] is not None: at["TEXCOORD_0"] = acc(np.stack([(p["s"] - p["sref"]) / TW, (V[:, 1] + wander(p["s"])) / TH], -1).astype(f32), 5126, "VEC2", 34962, False, 8)
         assert len(V) < 65536; J["meshes"].append(dict(name=p["name"], primitives=[dict(attributes=at, indices=acc(T.reshape(-1).astype(np.uint16), 5123, "SCALAR", 34963))])); J["nodes"].append(dict(name=p["name"], mesh=len(J["meshes"]) - 1, translation=[float(v) for v in lo], scale=[sc] * 3)); J["scenes"][0]["nodes"].append(len(J["nodes"]) - 1)
-    J["buffers"].append(dict(byteLength=len(B))); j = json.dumps(J, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); open(os.path.join(OUT, "cliff.glb"), "wb").write(struct.pack("<III", 0x46546C67, 2, 28 + len(j) + len(B)) + struct.pack("<II", len(j), 0x4E4F534A) + j + struct.pack("<II", len(B), 0x004E4942) + bytes(B))
+    J["buffers"].append(dict(byteLength=len(B))); j = json.dumps(J, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); open(os.path.join(OUT, name), "wb").write(struct.pack("<III", 0x46546C67, 2, 28 + len(j) + len(B)) + struct.pack("<II", len(j), 0x4E4F534A) + j + struct.pack("<II", len(B), 0x004E4942) + bytes(B))
 def order(V, T):
     """corners numbered as they're first used, faces near each other kept together: kinder to the card, and it packs smaller"""
     c = V[T].mean(1); k = np.lexsort((c[:, 2], np.floor((c[:, 0] + c[:, 1]) / 1.5))); T = T[k]; u, first = np.unique(T.reshape(-1), return_index=True); o = u[np.argsort(first)]; m = np.zeros(len(V), np.int64); m[o] = np.arange(len(o)); return o, m[T]
