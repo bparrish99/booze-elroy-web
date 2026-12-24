@@ -10,7 +10,7 @@ import heliU from "./city/heli.mp3";
 import cr1U from "./garden/crickets1.mp3";
 import cr2U from "./garden/crickets2.mp3";
 import { makeWeatherSound } from "./weathersound.js";
-const JET = 0.09, HELI = 0.3;
+const JET = 0.09, HELI = 0.4;
 export function makeBeachSound(ctx) {
   const sr = ctx.sampleRate, now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a);
   const all = ctx.createGain(); all.gain.value = 0; const hushF = ctx.createBiquadFilter(), hushG = ctx.createGain(); hushF.type = "lowpass"; hushF.Q.value = 0.4; hushF.frequency.value = 20000; all.connect(hushF); hushF.connect(hushG); hushG.connect(ctx.destination); /* (everything outside, behind the rock as you go into the cove) */ const boatG = ctx.createGain(); boatG.gain.value = 0; boatG.connect(ctx.destination); /* (the boat's own sounds: never hushed, and heard in the lake's echo: beachlake.js / lakesound.js) */ const pan = ctx.createStereoPanner(); pan.connect(all); const sea = ctx.createGain(); sea.connect(pan); // (the sea's voices, from its side)

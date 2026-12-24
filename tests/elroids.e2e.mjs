@@ -33,10 +33,10 @@ try {
   const S = await p.evaluate(() => window.__elroids.saucer());
   const rc = await p.evaluate(() => { const r = document.getElementById("screen").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
   const snap = () => p.evaluate(() => { const g = window.__core.g; return JSON.stringify([g.score, g.chars.pac.x, g.chars.pac.y, g.chars.blinky.x, g.chars.blinky.y, window.__core.gameFc()]); });
-  const before = await snap();
   await p.mouse.click(rc.x + S.x / 224 * rc.w, rc.y + S.y / 288 * rc.h);
   await p.waitForTimeout(150);
   check(await p.evaluate(() => window.__elroids.active()), "clicking the saucer opens Elroids");
+  const before = await snap(); // (once it's open: the game still runs a frame or two before the click lands)
   await p.waitForTimeout(500);
   { const n = await pixels(p, [125, 147, 255], 16, 288); check(n > 80, "its rocks are on the screen (" + n + " rock-blue pixels)"); }
   await p.keyboard.down("ArrowLeft"); await p.keyboard.press("Space"); await p.waitForTimeout(2500); await p.keyboard.up("ArrowLeft");
