@@ -382,7 +382,7 @@
         }
         const S = placed.sky; if (!!on === S.on) return;
         S.on = !!on; if (on) for (const i of S.ins) master.connect(i); // (connected twice is connected once)
-        S.out.gain.setTargetAtTime(on ? 0.85 : 0, now, 0.25); S.dry.gain.setTargetAtTime(on ? 0.9 : 1, now, 0.25); // (nearly all of it straight to you as well: at 0.3 it was still only far off; "both far away and close ... filling up the whole universe": the author)
+        S.out.gain.setTargetAtTime(on ? 0.72 : 0, now, 0.25); S.dry.gain.setTargetAtTime(on ? 1.1 : 1, now, 0.25); // (nearly all of it straight to you as well: at 0.3 it was still only far off; "both far away and close ... filling up the whole universe": the author)
         clearTimeout(S.cut); if (!on) S.cut = setTimeout(() => { for (const i of S.ins) master.disconnect(i); }, 3000); // (nothing left running behind the panel)
       },
       /** a scene's sound (cyber): amb, the scene whose surroundings play (or null); far, the scene the game's sounds come from */
