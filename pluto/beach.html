@@ -21,6 +21,9 @@ kbd{display:inline-block;font:inherit;line-height:1.25;color:#1c1003;background:
 #ctl .row{display:flex;align-items:center;gap:14px;margin:14px 0}#ctl .row span:first-child{width:150px}#ctl input[type=range]{flex:1;accent-color:#ffd400}#ctl output{width:38px;text-align:right;color:#ffd400}
 #ctl button.pw{display:flex;align-items:center;gap:10px;font:inherit;letter-spacing:inherit;color:#c9cbd1;background:#0c0c0e;border:2px solid #4a4c52;border-radius:8px;padding:6px 14px;cursor:pointer}#ctl .led{width:12px;height:12px;border-radius:50%;background:#5a1a1a}#ctl.lit .led{background:#5dff7a;box-shadow:0 0 8px #5dff7a}
 #ctl .foot{margin-top:16px;text-align:center;font-size:13px;color:#8d9098;letter-spacing:.04em}
+/* (the laser's viewer: shore.js, beachlaser.js) */
+#scope{position:fixed;inset:0;display:none;pointer-events:none;z-index:3;background:radial-gradient(circle at 50% 50%,transparent 45vmin,#040504 45.6vmin)}#scope.on{display:block}body:has(#scope.on) #hint{z-index:4}#scope svg{position:absolute;left:50%;top:50%;width:96vmin;height:96vmin;transform:translate(-50%,-50%)}
+#scope i{position:absolute;left:calc(50% + 40vmin);top:calc(50% - 42vmin);width:3.4vmin;height:3.4vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3d5a40,#0b1a0d);border:.5vmin solid #8a6a30}#scope.aimed i{background:radial-gradient(circle at 35% 30%,#e8ffe9,#3dff5e 40%,#0fae2c);box-shadow:0 0 3vmin #35ff58}
 </style></head><body>
 <canvas id="view" tabindex="0"></canvas><div id="dark"></div><div id="warp"></div><div id="port"></div><div id="hint"></div><div id="tip"></div>
 <div id="ctl"><h2>PANEL</h2><div class="row"><span>POWER</span><button class="pw" id="ctlOn"><i class="led"></i><b id="ctlOnT">ON</b></button></div>
