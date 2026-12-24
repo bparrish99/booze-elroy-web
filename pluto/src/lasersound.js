@@ -6,7 +6,7 @@
 // The klaxon: three ships' horns brought to one deep note (74 Hz, one of them the fifth over it), one blast every KL seconds, its echo coming back off the cliffs and the water for seconds after.
 import { BREATH, AFTER } from "./beachlaser.js";
 const FILES = { ...import.meta.glob("./laser/*.mp3", { eager: true, query: "?url", import: "default" }), ...import.meta.glob("./fireworks/shell[2-6].mp3", { eager: true, query: "?url", import: "default" }) };
-export const HUM = 0.12, /* (how loud the hum under the game in the sky is) */ KLAX = 0.62, KL = 3.1, BLAST = 1.9;
+export const HUM = 0.2, /* (how loud the hum under the game in the sky is) */ KLAX = 0.62, KL = 3.1, BLAST = 1.9;
 export function makeLaserSound(ctx) {
   const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, F = (type, f, q, to) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; }, ease = (p, v, t = 0.08) => p.setTargetAtTime(v, ctx.currentTime, t);
   const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = 0.004; lim.release.value = 0.2; const roof = ctx.createWaveShaper(), trim = G(0.4, roof); { const c = new Float32Array(2049); for (let i = 0; i < 2049; i++) c[i] = 0.95 * Math.tanh((i / 1024 - 1) * 2); roof.curve = c; } roof.connect(ctx.destination); const gate = G(1, lim); lim.connect(trim); /* (a soft ceiling: at the peak it came to 1.6 of full, measured) */ /* (gate: shut dead for the two seconds before the burst) */ const out = G(0, gate), muffle = F("lowpass", 18000, 0.5, out); /* (muffle: heard from indoors) */
