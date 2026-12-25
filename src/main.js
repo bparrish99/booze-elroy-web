@@ -481,6 +481,21 @@
     Object.assign(foreCanvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", display: "none",
       background: "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.5) 100%)" }); // (and the scene's vignette, for free)
     canvas.after(foreCanvas);
+    // PINBACK'S PICKS, fine, over the title in the plain look (the owner, 2026-12-25: "we've fixed the blocky 'pinback's picks' everywhere
+    // but the main game, might as well go ahead and do it"): render.js fineSign, as on the beach's glass. The other looks keep it in the picture
+    const signCanvas = Object.assign(document.createElement("canvas"), { id: "sign" }); let signShown = false, beachOpening = false; // (beachOpening: the page is pulling back to the beach, or coming home)
+    Object.assign(signCanvas.style, { position: "absolute", pointerEvents: "none", display: "none" });
+    foreCanvas.after(signCanvas);
+    function paintSign() {
+      if (CABINET || PANEL) return; // (Pluto lays its own)
+      const S = R.fineSign(core.g.config.crtEffect === false && core.g.scene.name === "attract" && !dio && !beachOpening && !EL.active());
+      if (!!S !== signShown) { signShown = !!S; signCanvas.style.display = S ? "block" : "none"; }
+      if (!S) return;
+      if (signCanvas.width !== S.c.width) { signCanvas.width = S.c.width; signCanvas.height = S.c.height; }
+      const c = signCanvas.getContext("2d"), V = R.view(), k = scr.w / V.w; c.clearRect(0, 0, S.c.width, S.c.height); c.drawImage(S.c, 0, 0);
+      signCanvas.style.left = canvas.offsetLeft + scr.x + (S.x + V.ox) * k + "px"; signCanvas.style.top = canvas.offsetTop + scr.y + S.y * k + "px";
+      signCanvas.style.width = S.w * k + "px"; signCanvas.style.height = S.h * k + "px";
+    }
     const stage = document.getElementById("stage"); let cursorHidden = false; // (the cursor hidden during play: the frame loop)
     const P = BoozeRender.createPresenter(canvas, R.screen, () => core.g.config, () => R.filmOn() || R.diorama(), R.textMask, () => R.backdrop());
     // THE HIDDEN GAMES (the author, 2026-11-22): ELROIDS (src/elroids.js: click the flying saucer crossing the space
@@ -1097,7 +1112,8 @@
     const umb = document.getElementById("umb"), BEACH = window === window.top && window.name !== POP_NAME && /^https?:$/.test(location.protocol) && !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
     let beach = null, beachAsked = false, beachPlace = ""; // (beachPlace: straight to somewhere out there: the cheat "ghostpen")
     const onTitle = () => core.g.scene.name === "attract" && !EL.active() && !document.querySelector("dialog[open]");
-    function syncUmb() { const show = BEACH && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); /* (no demo while it gets ready: it opens from the title) */ if (beachAsked && beach && beach.ready && onTitle()) openBeach(); syncTrip(); }
+    function holdTitle() { if ((beachAsked || beachOpening) && !atBeach && core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); } // (no demo while the beach gets ready or the page pulls back: it opens from the title; before the frame's drawn, or one of the demo shows)
+    function syncUmb() { const show = BEACH && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && beach && beach.ready && onTitle()) openBeach(); syncTrip(); }
     // the trip is starting (the author, 2026-12-23): the page dims and BUCKLE UP, in the game's own letters, floats over it, pulsing and swaying. Drawn once, large (ten
     // times the font, a dark edge round it), then moved by CSS alone, which the browser can carry on while the page is busy with the beach's code and shaders
     const trip = document.getElementById("trip"), lit = []; /* (the letters' own pixels, from the word's middle) */
@@ -1133,12 +1149,12 @@
     }
     function openBeach() {
       beachAsked = false; umb.classList.remove("busy");
-      const b = beach; b.el.classList.add("on");
+      const b = beach; b.el.classList.add("on"); beachOpening = true; paintSign(); // (the sign back in the picture, which is what's seen on the glass)
       b.win().__shore.open({ place: beachPlace, rect: titleRect, screen: () => R.screen, background: () => core.g.currentBackground,
         arrived() { atBeach = true; for (const k in down) down[k] = false; if (audio.ctx) audio.ctx.suspend().catch(() => {}); },
         // on the way back: this page is the title again before it's seen, with whatever changed out there (login, options, best scores)
         leaving() { const was = JSON.stringify(core.g.config); Object.assign(core.g.config, loadOptions() || {}); core.plainOnTracks(); if (JSON.stringify(core.g.config) !== was) core.applyLooks(); ACC.reread(); try { setOg(localStorage.getItem("booze-elroy-og") === "1"); } catch { /* ignore */ } syncLook(); core.setScene("attract", true); /* (from the top: left standing where it was, it could slip into its demo on the way) */ last = performance.now(); acc = 0; atBeach = false; },
-        home() { b.el.classList.remove("on"); if (audio.ctx) audio.ctx.resume().catch(() => {}); window.focus(); } });
+        home() { beachOpening = false; b.el.classList.remove("on"); if (audio.ctx) audio.ctx.resume().catch(() => {}); window.focus(); } });
     }
     umb.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); }, true);
     umb.addEventListener("click", (e) => { e.preventDefault(); askBeach(); umb.blur(); });
@@ -1232,7 +1248,7 @@
         if (R.pickView(miniOn())) fit();
         rave.duck(true, false);
         if (elNaming) R.draw(); else R.drawWith(EL.draw, curMini && curMini.background);
-        paintWide(); P.present(); cyberSound();
+        paintWide(); P.present(); paintSign(); cyberSound();
         escBtn.classList.add("on");
         requestAnimationFrame(frame); return;
       }
@@ -1253,8 +1269,9 @@
         rave.duck(g.scene.name === "mina" || /intermission/i.test(g.mode || "") || poppedOut || (real && !live), real);
       }
       core.g.ogOn = replay && replay.playing() ? !replay.neat() : ogOn; // (the header's "og" while the original game is on, render.js; a replay as recorded)
+      holdTitle();
       if (R.pickView(false)) fit(); // (a big maze on or off the screen in the normal look)
-      R.draw(); paintWide(); P.present(); cyberSound(); // (paintWide first: cyber moves the game's place before it's drawn)
+      R.draw(); paintWide(); P.present(); paintSign(); cyberSound(); // (paintWide first: cyber moves the game's place before it's drawn)
       { // no mouse cursor over the game while a real game is on (the author, 2026-12-04: never having to move it out of the way);
         // back for the menus, name entry, a replay and the hidden games; the top buttons keep theirs
         const g = core.g, hide = g.scene.name === "game" && !g.attract && !g.autoplay && !replay.playing() && !EL.active();
