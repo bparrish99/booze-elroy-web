@@ -4,7 +4,7 @@
 // Most passes now go low over the sea ahead of you, with a longer trail, bigger lights and more to hear (the owner, 2026-12-24, after a whole night: "I don't ever remember seeing the airplane ... needs to be more
 // graphically/audibly noticeable"): at 10 km up and 8-19 km out it passed over the top of the view from every seat.
 import * as THREE from "three";
-const V = 240, SOUND = 320, FAR = 85000, SEE = 88000, rnd = (a, b) => a + Math.random() * (b - a);
+const V = 240, SOUND = 320, FAR = 85000, SEE = 88000, NEAR = 12200 /* (how far before and after its nearest it's heard, m) */, rnd = (a, b) => a + Math.random() * (b - a);
 export function makeJet(root, { U, COMMON, OFF }) {
   const asked = new URLSearchParams(location.search).has("jet"), R = { ...U, uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uLen: { value: 0 }, uGone: { value: 0 }, uPx: { value: 0.001 }, uThick: { value: 1 }, uBlink: { value: 0 }, uNight: { value: 0 } };
   const SKYLIT = `varying vec3 vW; float seen(vec3 d, float D) { return (1. - clouds(d).a) * (1. - .95 * uSk.z) * (1. - clamp(uWx.w * 3., 0., 1.)) * smoothstep(${SEE}., ${(SEE * 0.45).toFixed(1)}, D) * smoothstep(.0, .12, d.y); }
@@ -31,6 +31,7 @@ export function makeJet(root, { U, COMMON, OFF }) {
     frame(dt, busy, night, cam, height) { if (!on) { G.visible = false; if ((wait -= dt) < 0) { if (busy) wait = 60; else go(asked); } return; }
       t += dt; at(t, P); R.uGone.value = V * t; R.uPx.value = Math.tan(cam.fov * Math.PI / 360) / height; R.uNight.value = night; const b = t % 1.5; R.uBlink.value = Math.exp(-(((b - 0.1) / 0.05) ** 2)) + 0.8 * Math.exp(-(((b - 0.32) / 0.05) ** 2)); if (t > 2 * T + 90) { on = G.visible = false; wait = rnd(9, 25) * 60; } },
     /* the sound reaching (x, z), world: from where the jet was when it set out; how loud (1: straight overhead), how far, its pitch as it comes and goes */
-    hear(x, y, z) { if (!on) return null; let s = t; for (let i = 0; i < 24; i++) s += (t - at(s, S).distanceTo(EAR.set(x, y, z)) / SOUND - s) * 0.55; at(s, S); const dx = S.x - x, dy = S.y - y, dz = S.z - z, d = Math.hypot(dx, dy, dz), away = V * (dx * D.x + dz * D.z) / d; return { k: Math.pow(10500 / d, 0.3) * Math.max(0, 1 - (d / 66000) ** 2) /* (falls off gently: a far pass heard about as well as the sea's lulls let it, an overhead one no louder than the breakers) */, d, dx: dx / d, dz: dz / d, rate: Math.max(0.8, Math.min(1.22, 1 / (1 + 0.35 * away / SOUND))) }; } };
+    hear(x, y, z) { if (!on) return null; let s = t; for (let i = 0; i < 24; i++) s += (t - at(s, S).distanceTo(EAR.set(x, y, z)) / SOUND - s) * 0.55; at(s, S); const dx = S.x - x, dy = S.y - y, dz = S.z - z, d = Math.hypot(dx, dy, dz), along = dx * D.x + dz * D.z, away = V * along / d, d0 = Math.sqrt(Math.max(1, d * d - along * along)); /* (d0: the nearest it comes) */
+      return { k: Math.pow(10500 / d0, 0.3) * Math.max(0, 1 - (d0 / 66000) ** 2) /* (its loudest: gentle, so a far pass is heard about as well as the sea's lulls let it, an overhead one no louder than the breakers) */ * Math.exp(-((along / NEAR) ** 2)) /* (and there for about two minutes, swelling and sinking away: the owner, 2026-12-25, after a night of it: it "seems to drag on longer than it would in real life, for minutes on end") */, d, dx: dx / d, dz: dz / d, rate: Math.max(0.8, Math.min(1.22, 1 / (1 + 0.35 * away / SOUND))) }; } };
   const EAR = new THREE.Vector3(); return api;
 }

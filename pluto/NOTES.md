@@ -445,3 +445,8 @@ THE CAR'S KEYS (2026-12-19, night; the owner: "in the car, let's change CTRL to 
     - The sphere blinks like an energizer, "museum visitors won't expect a thing", at the arcade's rate.
   - The whirr, lever and rumble are made here.
   - `?place=laser`: at the panel; `&go`: aimed and fired; `&go=25`: 25 s in.
+- AFTER A WHOLE NIGHT OF IT (the owner, 2026-12-25, who sleeps to the beach: "It also allows me to get super-duper picky"):
+  - The jetliner's sound "is perfect, but seems to drag on longer than it would in real life, for minutes on end": it was over half its loudest for 5 minutes. Now heard for about two (beachjet.js NEAR: 120 s above a quarter of its loudest, 85 s above half), its loudest as it was, its speed left alone (240 m/s is a real one's).
+  - The wind "at maximum wind is a bit loud. When there's no storm, it just drowns out every other sound, and with a storm it even drowns out the thunder": weathersound.js holds back the strong end (a storm's 5 dB down, the very top 7, a light breeze as it was).
+  - And the wind has lulls (weathersound.js lulls: 2.5 to 6 dB, eased over seconds, every 10 to 45 s, thunder or no thunder); about two in three distant claps get one begun 2.5 to 7 s ahead. Never a duck on the clap: "as long as the wind ducking for thunder doesn't sound artificial, like I don't want to know "ah, the computer turned down the wind to show off its thunder sound"".
+  - Crickets, still to settle with the owner: they like the "chirp chirp chirp" (crickets1.mp3) and not the "orchestra of crickets" swelling "all at once" (crickets2.mp3), which gives away "a computer is deciding to press the "cricket" button over and over". crSlice in beachsound.js picks one of the two at random every 3 to 7 s.
