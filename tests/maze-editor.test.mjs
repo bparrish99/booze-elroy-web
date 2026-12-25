@@ -74,7 +74,7 @@ test("the core: editor mazes join the booze and normal packs, the menu counts th
   const ORIG = { ...DATA, mazeNames: DATA.mazeNames.filter((n) => !editorMaze(n)), mazes: Object.fromEntries(Object.entries(DATA.mazes).filter(([n]) => !editorMaze(n))) }; // as before any editor maze
   const plain = BoozeCore.create(ORIG, {});
   assert.deepEqual(plain.g.mazes.booze.list, ["booze1", "booze2", "booze3", "booze4"]);
-  assert.deepEqual(plain.optMenu[0].options.map((o) => o.text), ["pac-1", "booze-4", "mspac-4", "junior-7", "ultra-5", "arrange-3", "mega-1", "normal-17", "large-8", "all"]);
+  assert.deepEqual(plain.optMenu[0].options.map((o) => o.text), ["pac-1", "booze-4", "mspac-4", "junior-7", "ultra-5", "arrange-3", "mega-1", "normal-17", "large-8", "all", "2027"]);
   const doc = M.fromMazeData("booze6", DATA.mazes.booze2, table), maze = M.toMazeData(doc, M.generate(doc, table));
   const data = { ...ORIG, mazes: { ...ORIG.mazes, booze6: maze, booze5: maze }, mazeNames: ORIG.mazeNames.concat(["booze6", "booze5"]) };
   const core = BoozeCore.create(data, {});

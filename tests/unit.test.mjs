@@ -25,6 +25,7 @@ test("board key covers exactly the gameplay options, with the core's values in t
     const item = core.optMenu.find((it) => it.key === key);
     const seen = item.options.map((o) => { o.action(); return core.g.config[key]; });
     assert.deepEqual(seen, vals, key);
+    item.options[0].action(); // (back to the first: a free-form maze pack holds Ability and Movement at Off)
   }
 });
 
@@ -61,7 +62,7 @@ test("share codes: short, reversible for every option value, reject junk", () =>
   for (const [k, vals] of SK.FIELDS) for (const v of vals) {
     const cfg = { ...def, [k]: v }, code = SK.shareCode(cfg);
     // Rewind needs the 7-character format, Pause the 8-character one
-    assert.match(code, k === "ability" && v === 4 ? /^[0-9a-z]{7}$/ : k === "ability" && v === 5 ? /^[0-9a-z]{8}$/ : k === "ability" && v === 6 ? /^[0-9a-z]{9}$/ : k === "ability" && v === 7 ? /^[0-9a-z]{10}$/ : k === "ability" && v === 8 ? /^[0-9a-z]{11}$/ : k === "afterDark" && v === 6 ? /^[0-9a-z]{12}$/ : /^[0-9a-z]{6}$/);
+    assert.match(code, k === "ability" && v === 4 ? /^[0-9a-z]{7}$/ : k === "ability" && v === 5 ? /^[0-9a-z]{8}$/ : k === "ability" && v === 6 ? /^[0-9a-z]{9}$/ : k === "ability" && v === 7 ? /^[0-9a-z]{10}$/ : k === "ability" && v === 8 ? /^[0-9a-z]{11}$/ : k === "afterDark" && v === 6 ? /^[0-9a-z]{12}$/ : v === "2027" ? /^[0-9a-z]{13}$/ : /^[0-9a-z]{6}$/);
     assert.equal(SK.keyFor(SK.configFromCode(code)), SK.keyFor(cfg), k + "=" + v);
     seen.add(code);
   }
@@ -125,6 +126,11 @@ test("share codes: links shared before Rewind existed still mean the same settin
   assert.equal(SK.keyFor(la).split(".")[3], "6", "Lantern has its own boards");
   const both = { ...def, afterDark: 6, ability: 8, ghostCount: 7, mazepack: "random" };
   assert.deepEqual(SK.configFromCode(SK.shareCode(both)), both);
+  // 12-character (Lantern) codes stay the same now that the 2027 maze pack exists; it gets 13 characters
+  assert.equal(lacode, "000002ebjqbt");
+  const ff = { ...def, mazepack: "2027" }, ffcode = SK.shareCode(ff);
+  assert.match(ffcode, /^[0-9a-z]{13}$/);
+  assert.deepEqual(SK.configFromCode(ffcode), ff);
 });
 
 test("achievements: the list the server checks ids against", () => {

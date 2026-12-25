@@ -1,0 +1,109 @@
+// Free-form mazes (src/freeform.js, the owner, 2026-12-25): the tracks themselves, steering, and whole games on them.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+const require = createRequire(import.meta.url);
+const F = require("../src/freeform.js"), { create } = require("../src/core.js"), { mulberry32 } = (() => {
+  const seeded = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  return { mulberry32: seeded };
+})();
+const DATA = JSON.parse(readFileSync(new URL("../assets/data.json", import.meta.url), "utf8"));
+const RIGHT = 0, DOWN = 1, LEFT = 2, UP = 3;
+
+for (const name of Object.keys(F.MAZES)) {
+  const net = F.build(F.MAZES[name]);
+  test(name + ": no dead ends, no confusing junctions, everything in reach", () => {
+    for (const n of net.nodes) {
+      assert.ok(n.out.length >= 2, n.name + " is a dead end");
+      assert.ok(n.out.length <= 4, n.name + " has more ways than the stick");
+      const picks = new Set();
+      for (const o of n.out) for (const q of n.out) if (o !== q) assert.ok(o.vx * q.vx + o.vy * q.vy < 0.82, n.name + ": two ways out too close together");
+      // every way out can be asked for: it's the closest to at least one way of the stick
+      [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach((w) => picks.add(n.out.reduce((a, b) => (b.vx * w[0] + b.vy * w[1] > a.vx * w[0] + a.vy * w[1] ? b : a))));
+      if (n.out.length > 2) assert.equal(picks.size, n.out.length, n.name + ": a way out no press picks");
+    }
+    assert.ok(net.dist.every(isFinite), "eyes can get home from everywhere");
+    assert.equal(net.powers.length, 4);
+    assert.ok(net.dots.length > 150);
+  });
+}
+
+const net = F.build(F.MAZES[2027]);
+function ride(from, dir, held, steps) { // held: (step) => stick; -> where he ends up
+  const r = F.attach(net, ...from, dir); let moved = 0;
+  for (let i = 0; i < steps; i++) moved += F.stepPac(net, r, held(i)) ? 1 : 0;
+  return { ...F.place(net, r, dir), r, moved };
+}
+test("steering: a bend carries him round, holding the same way all along", () => {
+  // up the 0's left side holding up: over the top and down the right side, no U-turn as the stick ends up against his way
+  const p = ride([148, 46], UP, () => UP, 90);
+  assert.ok(p.x > 200 && p.hy > 0.7, JSON.stringify(p));
+});
+test("steering: a new press against his way turns him round, at once", () => {
+  const p = ride([148, 46], UP, (i) => (i < 20 ? UP : DOWN), 40);
+  assert.ok(Math.abs(p.x - 148) < 3 && Math.abs(p.y - 46) < 3, JSON.stringify(p));
+});
+test("steering: on the 7's slant, up and right both go up it, down and left down it", () => {
+  for (const [w, up] of [[UP, true], [DOWN, false]]) { const p = ride([180, 216.4], w === UP ? DOWN : UP, () => w, 10); assert.equal(p.hy < 0, up); }
+});
+test("steering: the closest way at a junction; a press ahead of time waits for it; the walls stop him", () => {
+  const slant = ride([150, 194], RIGHT, () => DOWN, 70); // from the crossbar: down is down the slant
+  assert.ok(slant.y > 205 && slant.hx < 0, JSON.stringify(slant));
+  const thru = ride([150, 194], RIGHT, () => RIGHT, 60);
+  assert.ok(thru.y === 194 && thru.x > 200, "holding right crosses it");
+  const stop = ride([112, 60], DOWN, () => null, 60); // down to the pen's door, nothing held
+  assert.equal(Math.round(stop.y), 92); assert.ok(stop.moved < 40);
+});
+test("steering: he cuts corners like the arcade's (a turn from 4 px before the junction)", () => {
+  const cut = ride([112, 60], DOWN, () => LEFT, 40), square = 40 - (92 - 60);
+  assert.ok(112 - cut.x > square + 2, "ahead of a ghost's square turn: " + (112 - cut.x) + " vs " + square);
+});
+test("a tunnel: off the left, on at the right", () => {
+  const p = ride([19, 184], DOWN, () => LEFT, 80);
+  assert.ok(p.x > 190 && p.y === 194, JSON.stringify(p));
+});
+
+function play(seed, exact, frames, cfg = {}) {
+  const core = create(DATA, { rng: mulberry32(seed), exact: () => exact, proMode: true }); core.init();
+  Object.assign(core.g.config, { mazepack: "2027", proMode: true, ...cfg });
+  core.g.autoplay = true; core.setScene("game");
+  const g = core.g, seen = { eaten: 0, deaths: 0, boards: 0, out: new Set(), home: 0, fruit: 0, tunnel: 0 };
+  let mode = "", trace = 0;
+  for (let i = 0; i < frames && g.scene.name === "game"; i++) {
+    const was = {}; for (const n of core.charKeys()) was[n] = [g.chars[n].x, g.chars[n].y, g.chars[n].dead];
+    core.update();
+    if (g.mode !== mode) { mode = g.mode; if (mode === "ateGhost") seen.eaten++; if (mode === "caught") seen.deaths++; if (mode === "levelComplete") seen.boards++; }
+    if (g.fruitScoreTimer) seen.fruit++;
+    for (const n of core.charKeys()) {
+      const c = g.chars[n];
+      assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y), n + " is somewhere");
+      if (c.rail) seen.out.add(n);
+      if (was[n][2] && !c.dead) seen.home++;
+      if (c.x < 0) seen.tunnel++;
+      const d = Math.hypot(c.x - was[n][0], c.y - was[n][1]);
+      if (g.mode === "normal" && mode === "normal" && c.rail && d > 6) assert.ok(d > 200, n + " jumped " + d.toFixed(1) + " px"); // (only the tunnel)
+      trace = (trace * 31 + Math.round(c.x * 64) + Math.round(c.y * 64)) % 1000000007;
+    }
+  }
+  return { ...seen, trace, score: g.score, level: g.levelNumber, core };
+}
+test("whole games: the autoplayer clears boards, ghosts hunt, are eaten and get home", () => {
+  const all = [1, 2, 3, 4, 5, 6].map((s) => play(s, true, 20000));
+  const sum = (k) => all.reduce((a, r) => a + r[k], 0);
+  console.log(all.map((r) => `level ${r.level} score ${r.score} eaten ${r.eaten} deaths ${r.deaths}`).join("\n"));
+  assert.ok(sum("boards") > 0, "a board cleared"); assert.ok(sum("eaten") > 0); assert.ok(sum("deaths") > 0); assert.ok(sum("home") > 0); assert.ok(sum("tunnel") > 0);
+  assert.equal(all[0].out.size, 5, "all four ghosts come out");
+});
+test("the same game twice is the same game (replays)", () => { assert.equal(play(9, true, 6000).trace, play(9, true, 6000).trace); });
+test("OG mode, seven ghosts, Plus Mode: it plays there too", () => {
+  play(3, false, 8000); assert.ok(play(4, true, 8000, { ghostCount: 7 }).out.size >= 6); play(5, true, 8000, { plusMode: true, difficulty: 2 });
+});
+test("the pack: on its own, abilities and movement off, never in the mixed packs", () => {
+  const core = create(DATA, {}); core.init();
+  for (const [k, p] of Object.entries(core.g.mazes)) if (k !== "2027") assert.ok(!p.list.includes("2027"), k);
+  Object.assign(core.g.config, { mazepack: "2027", ability: 2, movement: 3 }); core.g.autoplay = false; core.setScene("game");
+  assert.equal(core.g.config.ability, false); assert.equal(core.g.config.movement, 0); assert.equal(core.g.currentMaze, "2027");
+  core.g.config.mazepack = "9999"; core.setScene("game");
+  assert.equal(core.g.currentMaze, "pac", "a pack that's been switched off falls back to pac");
+});

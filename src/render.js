@@ -163,9 +163,14 @@
       o.frame = o.frame || 1;
       let frameIndex = a.frames[o.frame - 1];
       if (frameIndex === undefined) { o.frame = 1; frameIndex = a.frames[0]; }
-      const s = sheets[a.spr];
+      let s = sheets[a.spr];
       if (frameIndex === undefined || !s || frameIndex > s.count) return;
       const inGame = g.scene.name === "game";
+      if (inGame && maze && core.getCurrentMaze().net) { // free-form: whole pixels, and Pac-Man tilted the way he's going (the ghosts stay upright)
+        x = Math.round(x); y = Math.round(y);
+        const step = o === g.chars.pac && T(o.hx) ? Math.round(Math.atan2(o.hy, o.hx) / TILT) : 0;
+        if (step % 6 !== 0) { s = tiltSheet(); frameIndex = mod(step, 24) * 3 + [0, 1, 2, 1][o.frame - 1] + 1; }
+      }
       if (o.target && T(o.stunned)) setColor(Math.random(), Math.random(), Math.random());
       else if (o.target && !T(o.frightened) && !T(o.dead) && inGame && T(g.config.radar) && T(g.radarTimer)) {
         let alpha = 0;
@@ -296,6 +301,48 @@
       }
       drawSprite(a.spr, a.frames[o.frame - 1], x * TILE, (y + 3) * TILE + hop, true);
       if (fade || rv) setColor(1, 1, 1);
+    }
+
+    // free-form mazes (the owner, 2026-12-25: "Pac-Man is always going straight down whatever corridor he's going down"): his
+    // sprite's three frames turned to every 15 degrees, drawn pixel by pixel from his own round shape and his own mouths (a
+    // rotated picture of him came out ragged). The four straight ways are the game's own sprites
+    const TILT = Math.PI / 12, mod = BoozeCore.mod;
+    function tiltSheet() {
+      if (sheets.tilt) return sheets.tilt;
+      const c = document.createElement("canvas"); c.width = 48; c.height = 24 * 16;
+      const c2 = c.getContext("2d"), s = sheets.spr16; c2.drawImage(s.img, 0, 0, 16, 16, 0, 0, 16, 16); // (frame 1: mouth shut)
+      const round = c2.getImageData(0, 0, 16, 16).data; c2.clearRect(0, 0, 16, 16); c2.fillStyle = "rgb(255,255,0)";
+      for (let k = 0; k < 24; k++) for (let f = 0; f < 3; f++) for (let py = 0; py < 16; py++) for (let px = 0; px < 16; px++) {
+        if (!round[(py * 16 + px) * 4 + 3]) continue;
+        const dx = px - 7, dy = py - 7, co = Math.cos(k * TILT), si = Math.sin(k * TILT), u = dx * co + dy * si, v = Math.abs(dy * co - dx * si);
+        if (f && u > (f === 1 ? 3 : 1) * v - 2.5) continue; // (his mouth: half open, wide open)
+        c2.fillRect(f * 16 + px, k * 16 + py, 1, 1);
+      }
+      addSheet("tilt", c, 16, 16);
+      return sheets.tilt;
+    }
+
+    // a free-form maze's walls, worked out pixel by pixel from its tracks (freeform.js walls), in any maze style: the
+    // style's colours read off its own straight walls, the outer one and a block's. The digits' floor is a faint tint of the wall
+    // colour, so the year still reads once the dots are gone. outer: the outside walls alone (Blindfold)
+    const FLOOR = 0.17, freeWalls = new Map();
+    function freeWall(cm, color, outer) {
+      const key = cm.name + "|" + color + "|" + outer;
+      if (freeWalls.has(key)) return freeWalls.get(key);
+      const W = cm.wallPx || (cm.wallPx = BoozeFreeform.walls(cm.net, cm)), s = sheets.spr8, c = document.createElement("canvas"), c2 = c.getContext("2d");
+      c.width = 8; c.height = 8;
+      const column = (glyph) => { // down the middle of a straight wall
+        const j = (glyph - 1) * core.MAX_COLORS + 2 + color;
+        c2.clearRect(0, 0, 8, 8); c2.drawImage(s.img, (j % s.cols) * 8, Math.floor(j / s.cols) * 8, 8, 8, 0, 0, 8, 8);
+        const d = c2.getImageData(3, 0, 1, 8).data; return Array.from({ length: 8 }, (_, y) => [...d.slice(y * 4, y * 4 + 4)]);
+      };
+      const o = column(2), b = column(11), line = b[4][3] ? b[4] : b.find((p) => p[3]) || o[3];
+      const paint = [null, o[3], o[2], o[1], o[0], b[4], b[5], b[6], b[7], b[7], [line[0], line[1], line[2], Math.round(255 * FLOOR)]];
+      c.width = W.w; c.height = W.h;
+      const im = c2.createImageData(W.w, W.h);
+      W.px.forEach((k, i) => { if (k && (!outer || k < 5)) im.data.set(paint[k], i * 4); });
+      c2.putImageData(im, 0, 0);
+      freeWalls.set(key, c); return c;
     }
 
     // ---- maze
@@ -725,6 +772,7 @@
             }
           }
         }
+        if (cm.net) { wsctx.globalAlpha = fadeOn ? fadeA : 1; wsctx.drawImage(freeWall(cm, 0, !upper), 0, 3 * TILE); }
         wsctx.globalAlpha = 1; wallShapeKey = shapeKey; wallShapeMap = map;
       }
       rctx.clearRect(0, 0, w, h);
@@ -734,7 +782,7 @@
         const key = cm.name + "|" + w + "|" + h + "|" + showMaze + "|" + (fadeOn ? "f" : "");
         if (key !== wallKey || cm.map !== wallPx.map) {
           const d = rctx.getImageData(0, 0, w, h).data, px = [];
-          for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 0) px.push(i);
+          for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > (cm.net ? 50 : 0)) px.push(i); // (free-form: not the digits' faint floor)
           wallPx = px; wallPx.map = cm.map; wallKey = key;
         }
       }
@@ -779,6 +827,10 @@
           }
         }
       }
+      if (cm.net && !rainbow) { // (a free-form maze: only the pen is tiles)
+        ctx.globalAlpha = fadeOn ? Math.max(0, Math.min(1, g.fadeTimer / g.fadeLength())) : col[3];
+        ctx.drawImage(freeWall(cm, color, !(showMaze || g.mode === "gameover")), camX(), camY() + 3 * TILE); ctx.globalAlpha = 1;
+      }
       const dec = decorations[cm.name];
       if (dec && showMaze) {
         if (ad === 4 || ad === 5) setColor(1, 1, 1, g.fadeTimer / g.fadeLength());
@@ -803,6 +855,7 @@
         B = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         map.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = cm.upperCase(row[x]); if (INDEXES.indexOf(c) >= 0 && c !== "P") {
           B.x0 = Math.min(B.x0, x * TILE); B.x1 = Math.max(B.x1, x * TILE + TILE); B.y0 = Math.min(B.y0, (y + 3) * TILE); B.y1 = Math.max(B.y1, (y + 4) * TILE); } } });
+        if (cm.net) B = { x0: 0, y0: 3 * TILE, x1: cm.w * TILE, y1: (cm.h + 3) * TILE };
         bracketBox.set(map, B);
       }
       if (!isFinite(B.x0)) return;
@@ -1271,7 +1324,7 @@
       unclip();
       if (routes) drawTargets(routes);
 
-      const pac = g.chars.pac;
+      const pac = cm.net ? { ...g.chars.pac, x: Math.round(g.chars.pac.x), y: Math.round(g.chars.pac.y) } : g.chars.pac; // (free-form: whole pixels)
       if (solarOn()) sunScores(pac, cm); // the Sun style: the ghost's (and the fruit's) score blazes white, then blows away on the solar wind
       else if (g.mode === "ateGhost") {
         const q = GHOST_SCORES[g.ghostScore];

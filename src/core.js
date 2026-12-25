@@ -8,9 +8,9 @@
  * No DOM access here: this file also runs under Node for the trace comparison against the original Lua.
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.BoozeCore = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./freeform.js"));
+  else root.BoozeCore = factory(root.BoozeFreeform);
+})(typeof self !== "undefined" ? self : this, function (FF) {
   "use strict";
 
   const T = (v) => v !== false && v !== undefined && v !== null;       // Lua truthiness for false|number|nil
@@ -78,9 +78,16 @@
     const packs = JSON.parse(JSON.stringify(MAZE_PACKS)), extra = extraBooze(DATA);
     packs.booze.list.push(...extra);
     packs.normal.list.splice(packs.normal.list.indexOf("booze4") + 1, 0, ...extra);
+    for (const n of FREEFORM) packs[n] = { list: [n] };
     if (env.testMaze) for (const k of Object.keys(packs)) packs[k].list = [env.testMaze];
     return packs;
   }
+  // web edition: the free-form mazes (freeform.js; the owner, 2026-12-25), each a maze pack of its own, never in Normal, Large
+  // or All (their random picks, and so old replays, are as they were). THE OFF SWITCH: take a name out of this list (or
+  // comment it out) and its pack is gone from the game; everything else stays
+  const FREEFORM = [
+    "2027",
+  ];
   const PACK_ORDER = ["pac", "mspac", "junior", "booze", "ultra", "arrange", "mega", "normal", "large"];
   const INDEXES = "123456789ABCDEFGHIJKLMNOPQRSTUVWXY";
   const CHAR_ORDER = ["pac", "blinky", "pinky", "inky", "clyde", "punky", "gunky", "gronky"];
@@ -231,8 +238,7 @@
     };
 
     // ------------------------------------------------------------------ maze
-    function Maze(name) {
-      const P = DATA.mazes[name];
+    function Maze(name, P = DATA.mazes[name]) {
       const self = Object.assign({ name }, P);
       const map = P.map;
       self.w = map[0].length;
@@ -263,30 +269,43 @@
         const [xTile, , yTile] = self.getLoc(c);
         return self.isWall(xTile + DELTAS[dir].x, yTile + DELTAS[dir].y);
       };
+      if (P.freeform) self.net = FF.build(P); // (free-form: its tracks; everything that asks `onTracks` goes by them)
       self.getPowers = () => {
         const out = [];
+        if (self.net) return self.net.powers;
         for (let y = 0; y < map.length; y++) for (let x = 0; x < map[0].length; x++) if (map[y][x] === "`") out.push({ x, y });
         return out;
       };
       self.getDots = () => {
         const out = [];
+        if (self.net) return self.net.dots;
         for (let y = 0; y < map.length; y++) for (let x = 0; x < map[0].length; x++) { const c = map[y][x]; if (c === "." || c === ":") out.push({ x, y }); }
         return out;
       };
       self.init = () => {
         g.powers = []; g.dots = [];
-        for (const p of self.getPowers()) g.powers.push({ x: p.x, y: p.y, score: 50, skipCounter: 3, action: handlers.handlePowerEaten, animator: () => animations.power });
-        for (const d of self.getDots()) g.dots.push({ x: d.x, y: d.y, score: 10, skipCounter: 1, action: handlers.handleDotEaten, animator: () => animations.dot });
+        for (const p of self.getPowers()) g.powers.push({ x: p.x, y: p.y, ...(self.net ? { e: p.e, s: p.s } : {}), score: 50, skipCounter: 3, action: handlers.handlePowerEaten, animator: () => animations.power });
+        for (const d of self.getDots()) g.dots.push({ x: d.x, y: d.y, ...(self.net ? { e: d.e, s: d.s } : {}), score: 10, skipCounter: 1, action: handlers.handleDotEaten, animator: () => animations.dot });
         g.exactBoardTotal = g.dots.length + g.powers.length; // (EXACT: the no-dot timer's copy starts each life at none eaten)
       };
       return self;
     }
     const mazeInstances = {};
     for (const name of DATA.mazeNames) mazeInstances[name] = Maze(name);
+    for (const name of FREEFORM) mazeInstances[name] = Maze(name, FF.MAZES[name]);
     const maze = { getMaze: (n) => mazeInstances[n], maxColors: DATA.maxColors };
     const getCurrentMaze = () => { return maze.getMaze(g.currentMaze); };
+    // free-form: the tracks of the maze in play (null in every other maze), and who's on them (not in the pen or its door)
+    const tracks = () => getCurrentMaze().net || null;
+    const inPen = (c) => !!(c.housing || c.leaving || c.entering);
+    // the same place: the same tile; on the tracks, within 5 pixels (what sharing a tile comes to, on average)
+    const TOUCH2 = 25, touching = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= TOUCH2;
+    // free-form is plain Pac-Man (the owner, 2026-12-25: "just straight up Pac"): no abilities, no other movement; the
+    // settings are set to Off / Normal as the pack is picked, so its boards are one per real difference
+    const plainOnTracks = () => { if (FREEFORM.includes(g.config.mazepack)) { g.config.ability = false; g.config.movement = 0; } };
     const allPackMazes = () => { const out = []; for (const k of PACK_ORDER) for (const m of g.mazes[k].list) out.push(m); return out; };
     const setCurrentMaze = (pack) => {
+      if (pack !== "random" && !g.mazes[pack]) pack = g.config.mazepack = "pac"; // (a saved pack that's been switched off)
       if (pack === "random") { const all = allPackMazes(); g.currentMaze = all[rand(1, all.length) - 1]; return g.currentMaze; }
       const list = g.mazes[pack].list;
       g.currentMaze = list[rand(1, list.length) - 1];
@@ -347,6 +366,7 @@
         g.fadeTimer = g.fadeLength();
         g.level.chase = g.config.scatterOption === 3 ? true : false;
         g.frightened = false; g.mazeFrightened = false; g.fruitFrightened = false; g.globalCounter = false; g.suspendElroy = false;
+        if (g.config.mazepack !== "random" && !g.mazes[g.config.mazepack]) g.config.mazepack = "pac"; // (switched off)
         const mazepack = g.config.mazepack;
         const mazes = mazepack === "random" ? allPackMazes() : g.mazes[mazepack].list;
         // only avoid a repeat if there is more than one maze in the pack
@@ -492,7 +512,7 @@
         for (const name of charKeys()) {
           const c = g.chars[name];
           if (c.target) {
-            if (exact()) c.exactReverse = true; // EXACT: every ghost, those in the house too, turns round at its next tile centre out in the maze
+            if (exact() || tracks()) c.exactReverse = true; // EXACT: every ghost, those in the house too, turns round at its next tile centre out in the maze
             else if (!c.housing && !c.leaving && !c.entering) { c.dir = (c.dir + 2) % 4; c.target(); }
           }
         }
@@ -624,7 +644,7 @@
     // calls and changes nothing: Punky and Gronky aim at random, so theirs is the last target they picked, and their path
     // stops at the next choice. null when the ghost has no target (frightened, in or leaving the pen).
     const projectGhost = (c, maxSteps = 150) => {
-      if (!c || !c.target || !c.target.chase || c.housing || c.leaving || c.entering || T(c.frightened)) return null;
+      if (tracks() || !c || !c.target || !c.target.chase || c.housing || c.leaving || c.entering || T(c.frightened)) return null;
       const cm = getCurrentMaze(), hc = cm.houseCenter;
       const [x0, , y0] = cm.getLoc(c);
       const targetAt = (x, y) => c.dead ? [hc.x - 1, hc.y - 3] : c.target.random ? lastTargets.get(c) || null : c.target.chase(c, cm, x, y);
@@ -660,6 +680,9 @@
       return { target: targetAt(x0, y0), path, end };
     };
 
+    // the way someone's going, a tile long (on the tracks: at whatever angle)
+    const headingOf = (c) => (tracks() && T(c.hx) ? { x: c.hx, y: c.hy } : DELTAS[c.dir]);
+
     const characters = {
       initialize() {
         const level = levels.getLevel(g.levelNumber);
@@ -689,7 +712,7 @@
         }, makeTarget((self, cm2) => {
           if (g.level.chase) {
             const [px, , py] = cm2.occ(g.chars.pac);
-            const d = DELTAS[g.chars.pac.dir];
+            const d = headingOf(g.chars.pac);
             let tx = px + d.x * 4; const ty = py + d.y * 4;
             if (g.config.pinkyBug && g.chars.pac.dir === 3) tx = px - 4;
             return [tx, ty];
@@ -704,7 +727,7 @@
             const [px, , py] = cm2.occ(g.chars.pac);
             // (EXACT: Blinky's tile as the arcade keeps it, 0x4D0A: the one he's heading into once he's a pixel past a centre)
             const bl = g.chars.blinky, bd = DELTAS[bl.dir], [bx, , by] = exact() ? cm2.occ({ x: bl.x + 4 * bd.x, y: bl.y + 4 * bd.y }) : cm2.occ(bl);
-            const d = DELTAS[g.chars.pac.dir];
+            const d = headingOf(g.chars.pac);
             let midX = px + d.x * 2; const midY = py + d.y * 2;
             if (g.config.pinkyBug && g.chars.pac.dir === 3) midX = px - 2;
             return [bx + (midX - bx) * 2, by + (midY - by) * 2];
@@ -751,6 +774,7 @@
         const cm = getCurrentMaze();
         const hc = cm.houseCenter;
         const N = g.config.ghostCount;
+        if (cm.net) for (const name of charKeys()) { const c = g.chars[name]; c.rail = null; c.hx = c.hy = null; c.exactReverse = false; } // (free-form: put on their tracks at their first step)
         // EXACT: the arcade clears the reversal flags (and so every owed decision) as a life or a board starts, and the no-dot
         // timer's copy of the dot count (0x4D9E) to none eaten: a life's first frame before he moves resets the timer if any are gone
         if (exact()) {
@@ -829,6 +853,7 @@
       for (const name of charKeys()) {
         const ch = g.chars[name];
         if (ch.target && T(ch.frightened) && !T(ch.dead)) {
+          if (cm.net) { if (touching(ch, g.chars.pac) && handleGhostCollision(ch, 0, 0, 0, 0)) break; continue; }
           const [gX, , gY] = cm.occ(ch);
           if (handleGhostCollision(ch, pX, pY, gX, gY)) break;
         }
@@ -985,7 +1010,7 @@
           if (ghost.leaving) { ghost.leaving = false; ghost.entering = true; }
           ghost.frightened = false;
           ghost.speed = logic.getGhostSpeed(ghost);
-          if (!exact()) ghost.target(); // (EXACT: the eyes keep the turn already planned for the next tile, as the arcade's; they next decide a tile on)
+          if (!exact() && !tracks()) ghost.target(); // (EXACT: the eyes keep the turn already planned for the next tile, as the arcade's; they next decide a tile on)
           ghost.hidden = true;
           // EXACT: the arcade's pause is a timed task of 10 tenths, added at the tick after the catch (this frame after a first-tick
           // catch, the next after a second-tick one), each tenth counted when the divider wraps (frames mod 6, at 0)
@@ -1010,7 +1035,7 @@
     const updateGhostSpeed = (c, xTile, yTile) => {
       // (EXACT, Pac-Man Plus: the arcade's slow zone is the tunnel colour, 0x1B, in its colour RAM, and Plus repaints the maze: no
       // tunnel while the colour is gone, g.exactTunnelOff)
-      if (!c.dead && getCurrentMaze().isTunnel(xTile, yTile) && !(exact() && g.config.plusMode && g.exactTunnelOff)) c.speed = g.level.tunnelSpeed;
+      if (!c.dead && (tracks() ? !!c.rail && FF.inTunnel(tracks(), c.rail) : getCurrentMaze().isTunnel(xTile, yTile)) && !(exact() && g.config.plusMode && g.exactTunnelOff)) c.speed = g.level.tunnelSpeed;
       else if (c.frightened) c.speed = g.level.frightenedSpeed;
       else if (!c.housing) c.speed = logic.getGhostSpeed(c);
     };
@@ -1022,7 +1047,7 @@
           if (c.leaveRight === 0) { c.leaveRight = false; c.dir = 0; }
         } else {
           rand(); // nod to the OG random number thing
-          if (!exact()) c.target(); // (EXACT: decided a pixel past the last tile's centre instead, below)
+          if (!exact() && !tracks()) c.target(); // (EXACT: decided a pixel past the last tile's centre instead, below)
           if (!exact()) updateGhostSpeed(c, newX, newY); // (EXACT: by the arcade's tiles, below)
         }
       }
@@ -1069,6 +1094,46 @@
       return c.speed === L.tunnelSpeed ? "tunnel" : c.speed === L.frightenedSpeed ? "ghostFright" : c.speed === L.elroy2Speed && c.elroy ? "elroy2"
         : c.speed === L.elroy1Speed && c.elroy ? "elroy1" : c.speed === L.ghostSpeed ? "ghost" : null;
     };
+    // free-form mazes: one pixel's step along the tracks (freeform.js), and what happens there: the same as everywhere else,
+    // by distance instead of by tile. The pen itself is the arcade's own, its ghosts moved by the code below as ever
+    const EAT2 = 16; // (a dot within 4 pixels: half a tile)
+    const trackStep = (c) => {
+      const cm = getCurrentMaze(), net = cm.net, isPac = c === g.chars.pac;
+      if (!c.rail) c.rail = FF.attach(net, c.x, c.y, c.dir);
+      let home = false, moved = true;
+      if (isPac) moved = FF.stepPac(net, c.rail, T(c.iDir) ? c.iDir : null);
+      else {
+        if (c.exactReverse) { c.exactReverse = false; if (!c.dead) c.rail.d = -c.rail.d; } // (the scatter / chase switch, an energizer: they turn round)
+        home = FF.stepGhost(net, c.rail, { dead: T(c.dead), random: T(c.frightened) ? () => rand() : null, free: g.config.freeGhost,
+          target: () => {
+            const [xTile, , yTile] = cm.getLoc(c), [tx, ty] = c.target.chase(c, cm, xTile, yTile);
+            if (c.name === "blinky") { c.targetX = tx; c.targetY = ty; }
+            return [tx * TILE + CENTER, ty * TILE + CENTER];
+          } }) === "home";
+      }
+      const p = FF.place(net, c.rail, c.dir);
+      c.moved = moved; c.x = p.x; c.y = p.y; c.hx = p.hx; c.hy = p.hy; c.dir = p.dir; c.facing = p.dir;
+      if (!isPac) {
+        c.iDir = c.dir;
+        if (home) { // (eyes at the door: down into the pen, by the usual way from here)
+          const hc = cm.houseCenter;
+          c.x = hc.x * TILE; c.y = (hc.y - 3) * TILE + CENTER; c.rail = null;
+          c.dir = 1; c.facing = 1; c.iDir = false; c.entering = true; c.speed = logic.getGhostSpeed(c);
+          return;
+        }
+        if (!exact()) {
+          updateGhostSpeed(c);
+          if (g.mode !== "ateGhost" && touching(c, g.chars.pac)) handleGhostCollision(c, 0, 0, 0, 0);
+        }
+        return;
+      }
+      const near = (it) => (it.x * TILE + CENTER - c.x) ** 2 + (it.y * TILE + CENTER - c.y) ** 2 <= EAT2;
+      for (const list of [g.powers, g.dots]) for (const it of list.filter(near)) checkCollisions(list, it.x, it.y);
+      if (g.config.plusMode) eatFruit();
+      if (!exact()) for (const name of charKeys()) { const ch = g.chars[name]; if (ch.target && touching(ch, c) && handleGhostCollision(ch, 0, 0, 0, 0)) break; }
+      eatFruit();
+    };
+
     logic.move = (c) => {
       const isPac = c === g.chars.pac;
       if (exact()) { // EXACT: a pattern's bit a tick for what the arcade moves by pattern; everything else once a frame
@@ -1101,6 +1166,7 @@
         const [xTile, xOff, yTile, yOff] = cm.getLoc(c);
         const oldX = xTile, oldY = yTile;
         c.accum16 -= 16;
+        if (cm.net && !inPen(c)) { trackStep(c); continue; } // (a free-form maze)
         // EXACT: a reversal the mode change (or an energizer) asked for happens at the ghost's tile centre (already there, or
         // the next it reaches): it turns round and steps off the other way; no new decision till the next tile
         if (c.exactReverse && c.target && exact() && !c.housing && !c.leaving && !c.entering && xOff === CENTER && yOff === CENTER) { c.exactReverse = false; c.dir = (c.dir + 2) % 4; c.facing = c.dir; c.iDir = c.dir; }
@@ -1179,9 +1245,10 @@
               c.dir = c.leavesRight ? 0 : 2;
               c.facing = c.dir;
               c.iDir = false; c.leaving = false; c.speed = logic.getGhostSpeed(c);
-              if (!T(c.leaveRight) && !exact()) c.target();
+              if (cm.net) c.rail = null; // (free-form: onto the tracks outside the door)
+              else if (!T(c.leaveRight) && !exact()) c.target();
             }
-            if (g.mode !== "ateGhost" && !exact()) { // (EXACT: checked at each tick's start instead)
+            if (g.mode !== "ateGhost" && !exact() && !cm.net) { // (EXACT: checked at each tick's start instead)
               const [pX, , pY] = cm.occ(g.chars.pac);
               const [gX, , gY] = cm.occ(c);
               if (handleGhostCollision(c, pX, pY, gX, gY)) break;
@@ -1230,7 +1297,7 @@
     // the fruit, eaten when Pac-Man is on its spot (not while phased through things); in Plus Mode it frightens the ghosts
     function eatFruit(vacuumed) {
       const fl = getCurrentMaze().fruitLoc;
-      if (T(g.fruitTimer) && (vacuumed || (g.chars.pac.x === fl.x && g.chars.pac.y === fl.y)) &&
+      if (T(g.fruitTimer) && (vacuumed || (g.chars.pac.x === fl.x && g.chars.pac.y === fl.y) || (tracks() && touching(g.chars.pac, fl))) &&
         (!T(ability()) || ability() >= 2 || (!T(g.chars.pac.phased) || g.chars.pac.phased <= 0))) {
         score(g.level.fruit.score);
         g.fruitTimer = false;
@@ -1249,6 +1316,7 @@
       const isPac = c === g.chars.pac;
       const cm = getCurrentMaze();
       const [xTile, xOff, yTile, yOff] = cm.getLoc(c);
+      if (cm.net && !inPen(c)) return; // (free-form: the turns are the tracks')
       if (c.housing) {
         if (exact()) { // EXACT: the arcade's bob runs 4 pixels either side of the house's middle, turning on whole tiles
           if (yOff === 0) { if (yTile <= cm.houseCenter.y) { c.dir = 1; c.facing = 1; } else { c.dir = 3; c.facing = 3; } }
@@ -1781,6 +1849,13 @@
       const pac = g.chars.pac;
       if (g.config.movement !== 3) pac.iDir = false;
       g.playerInput = false;
+      if ((g.autoplay || g.attract) && tracks()) { // (free-form: the demo's player, by the tracks)
+        const net = tracks();
+        if (!pac.rail) pac.rail = FF.attach(net, pac.x, pac.y, pac.dir);
+        const threats = charKeys().map((n) => g.chars[n]).filter((c) => c.target && c.rail && !inPen(c) && !T(c.dead) && !T(c.frightened)).map((c) => c.rail);
+        pac.rail.pick = FF.autopilot(net, pac.rail, g.dots.concat(g.powers), threats);
+        return;
+      }
       if (g.autoplay || g.attract) {
         const cm = getCurrentMaze();
         const [xTile, xOff, yTile, yOff] = cm.occ(pac);
@@ -1961,7 +2036,7 @@
             for (const name of charKeys()) {
               const c = g.chars[name];
               if (c.target) {
-                if (exact()) c.exactReverse = true; // EXACT: every ghost, in the house too, eyes too (the arcade flags all four), turns round at its next tile centre out in the maze
+                if (exact() || tracks()) c.exactReverse = true; // EXACT: every ghost, in the house too, eyes too (the arcade flags all four), turns round at its next tile centre out in the maze
                 else {
                   if (c.housing) c.leaveRight = 2;
                   if (!c.housing && !c.leaving && !c.entering && !c.dead) { c.dir = (c.dir + 2) % 4; c.facing = c.dir; c.target(); }
@@ -2143,6 +2218,7 @@
         if (env.gameStarting && !g.attract && !g.autoplay) env.gameStarting();
         g.volumeBeforeMute = null;
         g.muted = false;
+        plainOnTracks();
         keyPressTimes = {};
         // main.lua's reloadAudioSources(): stop every sound (and music unless this is the attract demo)
         for (const k of Object.keys(g.sounds)) if (g.sounds[k].isPlaying()) g.sounds[k].stop();
@@ -2252,8 +2328,9 @@
               // blue, deadly if not)
               const order = charKeys().filter((n) => g.chars[n].target).reverse(), pc = g.chars.pac;
               let hit = false;
-              for (const name of order) { const ch = g.chars[name]; const [gX, , gY] = cmx.occ(ch); if (handleGhostCollision(ch, pX, pY, gX, gY)) { hit = true; break; } }
-              if (!hit && T(g.frightened)) for (const name of order) {
+              if (cmx.net) { for (const name of order) if (touching(g.chars[name], pc) && handleGhostCollision(g.chars[name], 0, 0, 0, 0)) break; } // (free-form: by distance)
+              else for (const name of order) { const ch = g.chars[name]; const [gX, , gY] = cmx.occ(ch); if (handleGhostCollision(ch, pX, pY, gX, gY)) { hit = true; break; } }
+              if (!hit && !cmx.net && T(g.frightened)) for (const name of order) {
                 const ch = g.chars[name];
                 if (ch.dead) continue;
                 // (the arcade's bytes wrap at 256 pixels, which its screen never reaches; the big mazes do (Jr.'s 432 px, large1's 312):
@@ -2305,7 +2382,7 @@
           // EXACT: the fruit comes once a frame's check finds 70 or 170 eaten, energizers counted (the arcade's 0x0EBD), unless a
           // fruit or its points are still up; it stays 10 of the arcade's seconds (9-10 real ones, by the counter's phase)
           if (exact() && !T(g.fruitTimer) && !g.exactFruitHeld && g.exactFruitShown) {
-            const eaten = g.exactBoardTotal - g.dots.length - g.powers.length, k = eaten === 70 ? 1 : eaten === 170 ? 2 : 0;
+            const eaten = g.exactBoardTotal - g.dots.length - g.powers.length, at = tracks() ? g.exactBoardTotal / 244 : 1, k = eaten === Math.round(70 * at) ? 1 : eaten === Math.round(170 * at) ? 2 : 0; // (free-form: fewer dots, the same shares)
             if (k && !g.exactFruitShown[k]) { g.exactFruitShown[k] = true; g.fruitTimer = 600; g.exactFruitSecs = 10; }
           }
           if (g.dots.length === 0 && g.powers.length === 0) mode.setMode("levelComplete");
@@ -2432,9 +2509,9 @@
     const ON_OFF = (key, after) => opt(key, [true, false], ["On", "Off"], after);
     const cap = (n) => n.charAt(0).toUpperCase() + n.slice(1);
     const bgNames = BACKGROUND_OPTIONS.concat(["random"]);
-    const PACKS = ["pac", "booze", "mspac", "junior", "ultra", "arrange", "mega", "normal", "large", "random"];
+    const PACKS = ["pac", "booze", "mspac", "junior", "ultra", "arrange", "mega", "normal", "large", "random"].concat(FREEFORM);
     // web edition: the pack sizes follow the packs (the maze editor adds booze mazes); "random" is shown as "all"
-    const PACK_TEXTS = PACKS.map((p) => p === "random" ? "all"
+    const PACK_TEXTS = PACKS.map((p) => p === "random" ? "all" : FREEFORM.includes(p) ? p
       : p + "-" + (MAZE_PACKS[p].list.length + (p === "booze" || p === "normal" ? extraBooze(DATA).length : 0)));
     const saveConfig = () => { if (env.saveConfig) env.saveConfig(g.config); };
     const AV_KEYS = ["background", "mazeColor", "crtEffect", "volume", "musicVolume", "proMode"]; // the Audio/Video section
@@ -2444,8 +2521,10 @@
     // "28" on 2026-12-04: every other style is a number). The Sun background has it with style
     // Default (since 2026-12-04; before, whatever the style); any background has it when it's picked. Random never picks it
     const MAZE_COLORS = [99].concat(range(1, 26), [100, 101, 0]);
+    // (a free-form maze: Ability and Movement go back to Off and Normal, and the page shows it)
+    function keepPlain() { if (FREEFORM.includes(g.config.mazepack)) { plainOnTracks(); selectFromConfig(); } }
     const optMenu = Object.assign([
-      Object.assign(opt("mazepack", PACKS, PACK_TEXTS, (v) => { g.currentMaze = setCurrentMaze(v); }), { y: 4 }),
+      Object.assign(opt("mazepack", PACKS, PACK_TEXTS, (v) => { g.currentMaze = setCurrentMaze(v); keepPlain(); }), { y: 4 }),
       Object.assign(opt("startingLevel", range(1, 21)), { y: 5 }),
       Object.assign(opt("difficulty", [0, 1, 2], ["Normal", "Hard", "Plus"]), { y: 6 }),
       Object.assign(opt("plusMode", [false, true], ["Off", "On"]), { y: 7 }),
@@ -2453,8 +2532,8 @@
       Object.assign(opt("radar", [false, 30, 60, 90, 120], ["Off", "Tame", "Tricky", "Tough", "Terror"]), { y: 9 }),
       Object.assign(opt("startingLives", [1, 3, 5]), { y: 12 }),
       Object.assign(opt("freeGuy", [1, 2, 3, 4, 5], ["10000", "20000", "every 10k", "every 5k", "none"]), { y: 13 }),
-      Object.assign(opt("ability", [false, 1, 2, 3, 4, 5, 6, 7, 8], ["Off", "Phase", "Boost", "Stun", "Rewind", "Pause", "Suck", "Blow", "Random"]), { y: 14 }),
-      Object.assign(opt("movement", [0, 1, 2, 3], ["Normal", "Faster", "Fastest", "Jetpack"]), { y: 15 }),
+      Object.assign(opt("ability", [false, 1, 2, 3, 4, 5, 6, 7, 8], ["Off", "Phase", "Boost", "Stun", "Rewind", "Pause", "Suck", "Blow", "Random"], () => keepPlain()), { y: 14 }),
+      Object.assign(opt("movement", [0, 1, 2, 3], ["Normal", "Faster", "Fastest", "Jetpack"], () => keepPlain()), { y: 15 }),
       Object.assign(opt("ghostCount", range(0, 7)), { y: 18 }),
       Object.assign(ON_OFF("pinkyBug"), { y: 19 }),
       Object.assign(opt("scatterOption", [false, 1, 2, 3], ["Normal", "Random", "mspac", "Never"]), { y: 20 }),
@@ -2609,6 +2688,7 @@
       if (env.fixedVolume != null) g.config.volume = g.defaultConfig.volume = env.fixedVolume; // web edition: a saved volume no longer counts
       if (g.config.background === "random") g.currentBackground = RANDOM_BG();
       setCurrentMaze(g.config.mazepack);
+      plainOnTracks();
       applyVolume(); applyMusicVolume();
       setScene("attract");
     }
@@ -2626,7 +2706,7 @@
       },
       formatScore, projectGhost, constants: { TILE, CENTER, DELTAS, JOY_DIRS, MAX_THRUST, STUN_DISTANCE }, charKeys, animations, fruits,
       gamepadpressed, gameFc: () => gameFc, attractFc: () => attractFc, attractMenu, REPLAY_VERSION,
-      intermissions, MAX_COLORS: DATA.maxColors, INDEXES, optMenu, creditsMenu, creditsBooze,
+      intermissions, MAX_COLORS: DATA.maxColors, INDEXES, FREEFORM, optMenu, creditsMenu, creditsBooze,
     };
   }
 
