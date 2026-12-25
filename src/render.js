@@ -466,21 +466,24 @@
     const solarOn = () => g.scene.name === "game" && !raveOn() && (sunDefault() || g.currentMazeColor === SOLAR);
     // web edition: the 2027 maze's own style (102, on no menu; the owner, 2026-12-25: an "appropriate environment/maze style" for
     // it, then "this IS the background/style, no choice"): the walls as neon tubes, each digit its own colour (pink, gold, blue,
-    // violet), the colours changing places over minutes, a soft glow round them, the fireworks' light washing over them, and now
-    // and then one digit stuttering a little dimmer (never brighter: no flashes)
+    // violet) in its floor, the colours changing places over minutes, the fireworks' light washing over them. The tubes and the glow
+    // round them shine like the Sun style's ("more a swirly, shiny effect, similar to the one we have on the "sun" maze type, but with
+    // the 2027 colors", the owner, 2026-12-25): curling ribbons of the four, white at their crests, flowing across, never black between.
+    // No centre: turning round one, as the Sun's do, "all four colors come together at a visible point"; and quicker than the Sun's,
+    // "more lively, less deliberate". (Dropped the same day: a digit stuttering dimmer now and then, "flip off and on"; a breathing glow)
     const NEON = 102, NEON_HUES = [328, 44, 190, 268], NEON_T = Math.random() * 1000; // (somewhere new in its changes on every visit)
     const neonOn = () => g.scene.name === "game" && !raveOn() && g.currentMazeColor === NEON;
     const neonField = document.createElement("canvas"), nfctx = neonField.getContext("2d"); neonField.width = 7; neonField.height = 9;
     const neonGlow = document.createElement("canvas"), ngctx = neonGlow.getContext("2d"), neonLight = document.createElement("canvas"), nlctx = neonLight.getContext("2d");
+    const neonFloor = document.createElement("canvas"), nflctx = neonFloor.getContext("2d"); // (the digits' floor, apart from the tubes' glow)
+    const RIB_W = 48, RIB_H = 40, [neonTube, neonShine] = [0, 1].map(() => { const c3 = document.createElement("canvas"); c3.width = RIB_W; c3.height = RIB_H; const c4 = c3.getContext("2d"); return { c: c3, x: c4, im: c4.createImageData(RIB_W, RIB_H) }; }); // (the ribbons this frame, small, stretched over the maze: on the tubes, and in their glow)
     const neonRgb = (hue) => { const c2 = hueTint(((hue % 360) + 360) % 360, 0.66); return c2; };
     function neonPaint(c2, w, h, t) {
       t += NEON_T;
       const turn = t / 75, k0 = Math.floor(turn), u = turn - k0, mix = u < 0.8 ? 0 : (u - 0.8) / 0.2, e = mix * mix * (3 - 2 * mix); // (a minute as it is, then a slow change)
       const corner = [0, 1, 3, 2].map((c0) => { // (round the four corners in order, so each colour moves on to the next one)
         const A = neonRgb(NEON_HUES[(c0 + k0) % 4]), B = neonRgb(NEON_HUES[(c0 + k0 + 1) % 4]);
-        const slow = Math.sin(t * 0.37 + c0 * 2.1) * Math.sin(t * 0.23 + c0 * 4.7), stutter = slow > 0.93 ? 0.72 + 0.28 * Math.abs(Math.sin(t * 9 + c0)) : 1;
-        const lv = (0.93 + 0.07 * Math.sin(t * 1.3 + c0 * 1.9)) * stutter;
-        return A.map((v, i) => (v + (B[i] - v) * e) * lv);
+        return A.map((v, i) => v + (B[i] - v) * e);
       });
       const L = g.currentBackground === "midnight" && living.midnight ? living.midnight.light : null, li = L ? L.rgb.split(",").map((v) => v / 255) : null, lk = L ? 0.2 * L.k : 0;
       const step = (v) => { const s2 = Math.max(0, Math.min(1, (v - 0.32) / 0.36)); return s2 * s2 * (3 - 2 * s2); };
@@ -490,7 +493,24 @@
           return Math.round(Math.min(1, v) * 255); });
         nfctx.fillStyle = `rgb(${c3[0]},${c3[1]},${c3[2]})`; nfctx.fillRect(x, y, 1, 1);
       }
-      c2.save(); c2.globalCompositeOperation = "source-atop"; c2.imageSmoothingEnabled = true; c2.drawImage(neonField, 0, 0, w, h); c2.restore();
+      // the ribbons: each colour in turn, dim, bright, its crest, bright, dim (the glow's the same without the white); where each
+      // falls is a slope across the maze, its direction wandering, bent by slow waves gentle enough never to fold it into an eye
+      const dim = [0.27, 0.2, 0.5], N = 48, ramp = (crest) => NEON_HUES.flatMap((hue) => {
+        const c4 = neonRgb(hue), deep = c4.map((v, i) => v * 0.6 + dim[i] * 0.25), top = c4.map((v) => v + (1 - v) * crest), keys = [[0, dim], [0.2, deep], [0.38, c4], [0.5, top], [0.62, c4], [0.8, deep], [1, dim]];
+        return Array.from({ length: N }, (_, n) => {
+          const o = n / N, k = keys.findIndex((q) => q[0] > o), [o0, A] = keys[k - 1], [o1, B] = keys[k], m = (o - o0) / (o1 - o0);
+          return A.map((v, i) => Math.round(255 * Math.min(1, v + (B[i] - v) * m + (li ? li[i] * lk : 0))));
+        });
+      });
+      const dir = t * 0.12 + 0.8 * Math.sin(t * 0.21), cd = Math.cos(dir) * 2.6, sd = Math.sin(dir) * 2.6, tall = h / w, ramps = [ramp(0.85), ramp(0.15)];
+      for (let y = 0, p = 0; y < RIB_H; y++) for (let x = 0; x < RIB_W; x++, p += 4) {
+        const X = x / (RIB_W - 1) - 0.5, Y = (y / (RIB_H - 1) - 0.5) * tall;
+        const bx = X + 0.16 * Math.sin(Y * 3.1 + t * 0.9) + 0.05 * Math.sin(Y * 6.3 - t * 1.4 + 1), by = Y + 0.16 * Math.sin(X * 3.4 - t * 0.75 + 2);
+        const v = (bx * cd + by * sd - t * 0.4) / 4, n = Math.min(4 * N - 1, Math.floor((v - Math.floor(v)) * 4 * N));
+        [neonTube, neonShine].forEach((R, k) => { const q = ramps[k][n], d = R.im.data; d[p] = q[0]; d[p + 1] = q[1]; d[p + 2] = q[2]; d[p + 3] = 255; });
+      }
+      for (const R of [neonTube, neonShine]) R.x.putImageData(R.im, 0, 0);
+      c2.save(); c2.globalCompositeOperation = "source-atop"; c2.imageSmoothingEnabled = true; c2.drawImage(neonTube.c, 0, 0, w, h); c2.restore();
     }
     // the glow: a true soft blur of the tubes (a tight one and a wide one) and of the digits' floor, worked out once a maze as a
     // sheet of light, then coloured every frame. (The walls shrunk and stretched back came first: blotchy along the curves, and
@@ -514,21 +534,27 @@
       for (let i = 0; i < w * h; i++) tube[i] = d[i * 4 + 3] > 30 ? 1 : 0;
       if (cm.wallPx && upper) cm.wallPx.px.forEach((k, i) => { if (k === 10) floor[i + 3 * TILE * w] = 1; });
       const near = blurred(tube, w, h, 1.4), far = blurred(tube, w, h, 5), fl = blurred(floor, w, h, 3.5);
-      if (neonGlow.width !== w || neonGlow.height !== h) { neonGlow.width = neonLight.width = w; neonGlow.height = neonLight.height = h; }
-      const im = ngctx.createImageData(w, h);
-      for (let i = 0; i < w * h; i++) {
-        const x = i % w, side = Math.min(1, (Math.min(x, w - 1 - x) + 0.5) / 12), v = 1 - Math.exp(-(0.75 * near[i] + 1.5 * far[i] + 0.42 * fl[i]));
-        im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = Math.round(255 * v * side * side * (3 - 2 * side));
+      if (neonGlow.width !== w || neonGlow.height !== h) for (const c3 of [neonGlow, neonLight, neonFloor]) { c3.width = w; c3.height = h; }
+      for (const [to, light] of [[ngctx, (i) => 0.75 * near[i] + 1.5 * far[i]], [nflctx, (i) => 0.42 * fl[i]]]) {
+        const im = to.createImageData(w, h);
+        for (let i = 0; i < w * h; i++) {
+          const x = i % w, side = Math.min(1, (Math.min(x, w - 1 - x) + 0.5) / 12), v = 1 - Math.exp(-light(i));
+          im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = Math.round(255 * v * side * side * (3 - 2 * side));
+        }
+        to.putImageData(im, 0, 0);
       }
-      ngctx.putImageData(im, 0, 0);
     }
     function neonHalo(cm, w, h, upper, fadeA) {
       if (g.config.crtEffect === "vector") return; // (the beam would trace it)
       const key = cm.name + "|" + w + "|" + h + "|" + upper;
       if (key !== glowKey) { if (fadeA < 0.3) return; neonBake(cm, w, h, upper); glowKey = key; }
-      nlctx.globalCompositeOperation = "source-over"; nlctx.clearRect(0, 0, w, h); nlctx.drawImage(neonGlow, 0, 0);
-      nlctx.globalCompositeOperation = "source-in"; nlctx.imageSmoothingEnabled = true; nlctx.drawImage(neonField, 0, 0, w, h);
-      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = col[3] * fadeA; ctx.drawImage(neonLight, camX(), camY()); ctx.restore();
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = col[3] * fadeA;
+      for (const sheet of [neonGlow, neonFloor]) {
+        nlctx.globalCompositeOperation = "source-over"; nlctx.clearRect(0, 0, w, h); nlctx.drawImage(sheet, 0, 0); nlctx.globalCompositeOperation = "source-in";
+        nlctx.imageSmoothingEnabled = true; nlctx.drawImage(sheet === neonGlow ? neonShine.c : neonField, 0, 0, w, h);
+        ctx.drawImage(neonLight, camX(), camY());
+      }
+      ctx.restore();
     }
     // the energizers with it: sparklers, fine sparks spitting from a glowing head (their light only: the game's own sprite blinks on top)
     function sparkler(cx, cy, a, t, seed) {
@@ -646,6 +672,8 @@
     // a little of its own colour (light blue, light pink), then comes apart pixel by pixel, downwind side first, each blown off on the
     // solar wind like the walls' ash, cooling and fading; what's still whole drifts off and slowly turns from the moment it appears
     // (waiting until it came apart, it was hard to notice). It outlives the pause; a chain of them, each its own
+    // (the 2027 maze's too, in its own colours ("just changed to the 2027 color scheme", the owner, 2026-12-25): pink, gold, blue and
+    // violet across the figures, starting from a different one each time, each piece blown off in its own colour)
     const scoreFx = []; let scoreMode = null, scoreAt = null, fruitWas = false;
     const scorePixels = new Map(); // sprite -> its lit pixels and their colours, read once
     function litPixels(q) {
@@ -657,27 +685,40 @@
       scorePixels.set(q, px); return px;
     }
     const glows = new Map(); // a soft glow in a score's own colour, warmed by the sun, made once a colour
-    function glowOf(r, gg, b) {
-      const k = r + "," + gg + "," + b; if (glows.has(k)) return glows.get(k);
+    function glowOf(r, gg, b, own) { // (own: its colour alone, no sun in it)
+      const k = r + "," + gg + "," + b + (own ? "own" : ""); if (glows.has(k)) return glows.get(k);
       const c = document.createElement("canvas"); c.width = 16; c.height = 16;
       const c2 = c.getContext("2d"), gr = c2.createRadialGradient(8, 8, 0, 8, 8, 5), m = (v, w) => Math.round(v * 0.3 + w * 0.7);
-      gr.addColorStop(0, `rgba(${m(255, r)},${m(245, gg)},${m(200, b)},1)`); gr.addColorStop(0.35, `rgba(${m(255, r)},${m(190, gg)},${m(90, b)},0.55)`); gr.addColorStop(1, "rgba(255,120,20,0)");
+      if (own) { gr.addColorStop(0, `rgba(${m(255, r)},${m(255, gg)},${m(255, b)},1)`); gr.addColorStop(0.35, `rgba(${r},${gg},${b},0.55)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`); }
+      else { gr.addColorStop(0, `rgba(${m(255, r)},${m(245, gg)},${m(200, b)},1)`); gr.addColorStop(0.35, `rgba(${m(255, r)},${m(190, gg)},${m(90, b)},0.55)`); gr.addColorStop(1, "rgba(255,120,20,0)"); }
       c2.fillStyle = gr; c2.fillRect(0, 0, 16, 16); glows.set(k, c); return c;
     }
+    // each score goes its own way (the owner, 2026-12-25: "each score should have its own direction"; they all rode the ash's wind, so a
+    // run of them went one way, "always seems to drift downward"): any way at all, but never close to the one before it
+    let scoreWay = Math.random() * Math.PI * 2;
+    const nextWay = () => (scoreWay = (scoreWay + Math.PI * 2 * (1 / 6 + Math.random() * 2 / 3)) % (Math.PI * 2));
     const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.76; // (frames white-hot and whole; frames over which it comes apart; how much of its own colour it keeps)
     function spawnScore(quads, cx, cy, W) { // the sprites side by side (16 px each), centred on cx, cy (maze pixels)
       const px = [], n = quads.length;
       quads.forEach((q, j) => { for (const [x, y, r, gg, b] of litPixels(q)) px.push([x + 16 * j - 8 * n + 0.5, y - 7.5, r, gg, b]); });
       if (!px.length) return;
-      const ux = Math.cos(W.a), uy = Math.sin(W.a), along = px.map(([x, y]) => x * ux + y * uy), lo = Math.min(...along), hi = Math.max(...along);
+      const neon = neonOn();
+      if (neon) { // (its colours across it, from one to the next)
+        const xs = px.map((q) => q[0]), x0 = Math.min(...xs), wide = Math.max(1, Math.max(...xs) - x0), first = Math.floor(Math.random() * 4);
+        for (const q of px) {
+          const at = (q[0] - x0) / wide * 3, k = Math.min(2, Math.floor(at)), A = neonRgb(NEON_HUES[(first + k) % 4]), B = neonRgb(NEON_HUES[(first + k + 1) % 4]);
+          for (let i = 0; i < 3; i++) q[2 + i] = Math.round(255 * Math.min(1, A[i] + (B[i] - A[i]) * (at - k)));
+        }
+      }
+      const way = nextWay(), ux = Math.cos(way), uy = Math.sin(way), along = px.map(([x, y]) => x * ux + y * uy), lo = Math.min(...along), hi = Math.max(...along);
       const tint = px[Math.floor(px.length / 2)];
       // each its own character (the author: they were all too alike): how fast it drifts and how far off the wind's line, how fast
       // it turns, and how its turning wanders (speeding up, slowing, now and then nearly stopping)
       const r = (lo, hi) => lo + Math.random() * (hi - lo);
-      scoreFx.push({ age: 0, cx, cy, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
+      scoreFx.push({ neon, way, age: 0, cx, cy, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
         drift: r(0.45, 1.7), slant: r(-0.6, 0.6), spin: (Math.random() < 0.5 ? -1 : 1) * r(0.0025, 0.013) / Math.sqrt(n), // (half as quick as first tried, on average, then a fifth less again: the author; a wide one turns slower)
         wob: r(0.3, 0.8), wobF: r(0.03, 0.08), wobP: r(0, 6.3),
-        glow: glowOf(tint[2], tint[3], tint[4]),
+        glow: glowOf(tint[2], tint[3], tint[4], neon),
         parts: px.map(([x, y, r, gg, b], k) => ({ lx: x, ly: y, x: 0, y: 0, vx: 0, vy: 0, free: -1, rgb: [r, gg, b],
           at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, // (downwind side first)
           off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6 })) });
@@ -696,7 +737,7 @@
       if (dt > 0) for (const f of scoreFx) {
         f.age += dt;
         const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12);
-        const da = W.a + f.slant, dv = W.v * 0.32 * f.drift; // (0.4 a teensy bit much: the author)
+        const da = f.way + f.slant, dv = W.v * 0.32 * f.drift; // (0.4 a teensy bit much: the author)
         f.bvx += (Math.cos(da) * dv - f.bvx) * e; f.bvy += (Math.sin(da) * dv - f.bvy) * e;
         f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * (1 + f.wob * Math.sin(f.age * f.wobF + f.wobP)) * dt;
         for (const p of f.parts) {
@@ -705,7 +746,7 @@
             p.free = 0; [p.x, p.y] = body(f, p); p.vx = f.bvx; p.vy = f.bvy; // (off from where it was, going the way it was)
           }
           p.free += dt;
-          const e2 = 1 - Math.pow(0.95, dt), ta = W.a + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
+          const e2 = 1 - Math.pow(0.95, dt), ta = f.way + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
           p.vx += (Math.cos(ta) * W.v * p.sp - p.vx) * e2; p.vy += (Math.sin(ta) * W.v * p.sp - p.vy) * e2;
           p.x += p.vx * dt; p.y += p.vy * dt;
         }
@@ -719,12 +760,14 @@
         for (const p of f.parts) {
           let c, a, x, y;
           if (p.free < 0) { // white-hot with a little of its own colour, warming as it waits; drawn where it falls as it turns, between pixels
-            const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); c = mix([255, 255 - 25 * warm, 235 - 120 * warm], p.rgb); a = 1;
+            const warm = Math.min(1, f.age / (SCORE_HOLD + SCORE_SPREAD)); a = 1;
+            if (f.neon) { const wh = Math.max(0.12, 1 - f.age / SCORE_HOLD); c = p.rgb.map((v) => v + (255 - v) * wh); } // (a white flare, settling into its colours)
+            else c = mix([255, 255 - 25 * warm, 235 - 120 * warm], p.rgb);
             const b = body(f, p); x = ox + b[0] - 0.5; y = oy + b[1] - 0.5;
             if (qual() === 0) { ctx.globalAlpha = 0.085 * whole; ctx.drawImage(f.glow, x - 7.5, y - 7.5); } // (the glow round it, fading as it comes apart; 0.12 piled up to white, 0.05 a bit flat: halfway, the author)
           } else {
             const k2 = p.free / LIFE; if (k2 >= 1) continue;
-            c = mix(SPARK_HUE(0.2 + 0.8 * k2), p.rgb); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3));
+            c = f.neon ? p.rgb : mix(SPARK_HUE(0.2 + 0.8 * k2), p.rgb); a = (1 - k2) * (0.7 + 0.3 * Math.sin(p.free * 0.35 + p.seed * 3));
             x = Math.round(ox + p.x); y = Math.round(oy + p.y);
           }
           ctx.globalCompositeOperation = "source-over"; // (the pixel in its own colour, then half of it again added as light: all added, every glow
@@ -1414,7 +1457,7 @@
         drawSprite(f.sheet, f.quad, fl.x - 8, fl.y + 24 - 8 + hop, true);
         if (fsun) sunlit(sheets[f.sheet], f.quad - 1, camX() + fl.x, camY() + fl.y + 24 + hop, 1); // (the sun on it too)
       }
-      if (T(g.fruitScoreTimer) && !solarOn()) { // (the Sun style: sunScores, below)
+      if (T(g.fruitScoreTimer) && !solarOn() && !neonOn()) { // (the Sun style and 2027's: sunScores, below)
         const fl = cm.fruitLoc;
         const quad = FRUIT_SCORES[g.level.fruit.score];
         for (let i = 0; i <= 2; i++) drawSprite("spr16", quad + i, fl.x - 8 + 16 * (i - 1), fl.y + 24 - 8, true);
@@ -1434,7 +1477,7 @@
       if (routes) drawTargets(routes);
 
       const pac = cm.net ? { ...g.chars.pac, x: Math.round(g.chars.pac.x), y: Math.round(g.chars.pac.y) } : g.chars.pac; // (free-form: whole pixels)
-      if (solarOn()) sunScores(pac, cm); // the Sun style: the ghost's (and the fruit's) score blazes white, then blows away on the solar wind
+      if (solarOn() || neonOn()) sunScores(pac, cm); // the Sun style (and 2027's, in its colours): the ghost's (and the fruit's) score blazes white, then blows away on the solar wind
       else if (g.mode === "ateGhost") {
         const q = GHOST_SCORES[g.ghostScore];
         if (q) drawSprite("spr16", q, pac.x - 8, pac.y + 24 - 8, true);
@@ -2195,7 +2238,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { fineSign, setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, fireworks: () => (living.midnight ? living.midnight.heard.splice(0) : []), quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, setRoom, pickView, view: () => V, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { fineSign, setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, fireworks: () => (living.midnight ? living.midnight.heard.splice(0) : []), chopper: () => (living.midnight && g.currentBackground === "midnight" ? living.midnight.chopper() : null), callChopper: () => { if (!living.midnight || g.currentBackground !== "midnight") return false; living.midnight.call(); return true; }, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, setRoom, pickView, view: () => V, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }

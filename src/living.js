@@ -1064,14 +1064,18 @@
 
   // ---------------------------------------------------------------- midnight
   // New Year's Eve for the 2027 maze (the owner, 2026-12-25: "an appropriate environment/maze style for this, clearly. Living,
-  // full-screen, of course"): a city across a harbor, fireworks going up behind it and mirrored in the water, slowly. A clock
-  // tower (left of the maze, where there's room) runs from two minutes to midnight; when it strikes, a finale, with one burst
-  // that spells 2027; then round again (three minutes, starting anywhere). A Ferris wheel turns on the right. Behind the maze
+  // full-screen, of course"): a city across a harbor, fireworks going up behind it and mirrored in the water, slowly. The city's
+  // our own, from Pluto ("it should be the city from the Pluto game, with the cherry on top visible", the owner, the same day; a
+  // clock tower and a Ferris wheel looked like London, then the Empire State and the Statue of Liberty were too American): dark
+  // stepped towers, the tallest floodlit at their crowns, orange street light low down, and Cherry On Top, the tallest, its round
+  // bar turning in a ring of light, red neon round its rim, the cherries on its roof. Pac-Man's car from
+  // Pluto drives the street along the water. Now and then one burst spells 2027 (a countdown to it, on a clock tower and then a
+  // sign on a roof, was tried and dropped: "just have the 2027 firework show up occasionally", the owner). Behind the maze
   // everything dims, and sparks are streaks, never points (they'd read as its dots); nothing flashes hard
   function midnight(w, h, o) { // o.play: how wide the maze in front is, in the normal look
     const { W, H } = frame(w, h), PW = Math.min(W, (o && o.play) || 224), ox = (W - PW) / 2, oy = (H - 288) / 2, HZ = Math.round(oy + 226), room = ox;
     const c = canvas(W, H), x = c.getContext("2d"), mir = canvas(W, HZ), mx = mir.getContext("2d");
-    const CYCLE = 180, STRIKE = 120, FINALE = 14, start = rnd(0, CYCLE);
+
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     // how much shows at (px, py): all of it beside the maze, a third behind it, easing across its edge
     const dimAt = (px, py) => {
@@ -1080,7 +1084,7 @@
     };
     // the sky and its few stars, then the city, baked: three rows of towers, nearer ones darker, windows lit here and there
     const sky = canvas(W, H), s = sky.getContext("2d");
-    { const gr = s.createLinearGradient(0, 0, 0, HZ); gr.addColorStop(0, "#03031a"); gr.addColorStop(0.55, "#0a0828"); gr.addColorStop(1, "#2a1434"); s.fillStyle = gr; s.fillRect(0, 0, W, H); }
+    { const gr = s.createLinearGradient(0, 0, 0, HZ); gr.addColorStop(0, "#03031a"); gr.addColorStop(0.55, "#0a0828"); gr.addColorStop(1, "#33182f"); s.fillStyle = gr; s.fillRect(0, 0, W, H); }
     for (let i = Math.round(W * H / 1500); i > 0; i--) { const px = rnd(0, W), py = rnd(0, HZ * 0.7); s.fillStyle = `rgba(205,215,255,${rnd(0.12, 0.5) * dimAt(px, py)})`; s.fillRect(Math.floor(px), Math.floor(py), 1, 1); }
     const city = canvas(W, HZ), q = city.getContext("2d"), lamps = [], beacons = [];
     for (const [col, top, lo, hi, lit, a] of [["#17133a", "#241c4c", 34, 92, 0.16, 0.3], ["#0f0d2a", "#1d183f", 22, 72, 0.26, 0.55], ["#080818", "#15132c", 10, 38, 0.3, 0.75]]) {
@@ -1100,18 +1104,48 @@
         bx += bw + (Math.random() < 0.3 ? rnd(1, 6) : 0);
       }
     }
-    // the clock tower and the Ferris wheel, only where there's room beside the maze
-    const tower = room >= 56 ? { x: Math.round(room * 0.52), y: HZ - 104, r: 11 } : null;
-    if (tower) {
-      const { x: tx, y: ty } = tower; q.fillStyle = "#0b0a20"; q.fillRect(tx - 14, ty - 16, 29, HZ - ty + 16); q.fillStyle = "#2b2350"; q.fillRect(tx - 16, ty - 17, 33, 2); q.fillRect(tx - 16, ty + 16, 33, 1); q.fillRect(tx - 14, ty - 15, 1, HZ - ty + 15);
-      q.fillStyle = "#14112e"; q.beginPath(); q.moveTo(tx - 14, ty - 17); q.lineTo(tx + 0.5, ty - 48); q.lineTo(tx + 15, ty - 17); q.fill(); q.fillRect(tx, ty - 56, 1, 10);
-      for (let k = 0; k < 5; k++) for (const wx of [-7, 0, 7]) { q.fillStyle = "rgba(255,205,130,0.5)"; q.fillRect(tx + wx, ty + 26 + k * 13, 1, 5); }
+    { const gr = q.createLinearGradient(0, HZ - 46, 0, HZ); gr.addColorStop(0, "rgba(255,140,60,0)"); gr.addColorStop(1, "rgba(255,140,60,0.16)"); q.globalCompositeOperation = "source-atop"; q.fillStyle = gr; q.fillRect(0, HZ - 46, W, 46); q.globalCompositeOperation = "source-over"; } // (the streets' orange light, up the towers' feet)
+    // the tall ones, stepping in as they go up, a pyramid or steps on top washed with floodlight, a mast (heights are up from the water)
+    const big = room >= 56, box = (col, cx, half, y0, y1) => { q.fillStyle = col; q.fillRect(cx - half, HZ - y1, half * 2 + 1, y1 - y0); };
+    const tierOf = (cx, half, y0, y1, lit, fins) => {
+      box("#100e26", cx, half, y0, y1); q.fillStyle = "#2a2450"; q.fillRect(cx - half, HZ - y1, half * 2 + 1, 1); q.fillRect(cx - half, HZ - y1, 1, y1 - y0);
+      if (fins) { q.fillStyle = "rgba(60,52,104,0.35)"; for (let k = -half + 3; k < half; k += 3) q.fillRect(cx + k, HZ - y1 + 1, 1, y1 - y0 - 1); }
+      for (let wy = y0 + 3; wy < y1 - 2; wy += 3) for (let wx = -half + 2; wx <= half - 1; wx += fins ? 3 : 2) if (Math.random() < lit) { q.fillStyle = `rgba(${Math.random() < 0.8 ? "255,208,140" : "200,220,255"},${rnd(0.25, 0.75) * dimAt(cx + wx, HZ - wy)})`; q.fillRect(cx + wx, HZ - wy, 1, 1); }
+    };
+    const landmark = (cx, half, top, crown, rgb) => {
+      const mid = Math.round(top * 0.62), in1 = Math.round(half * 0.72);
+      tierOf(cx, half, 0, mid, 0.3, crown === "steps"); tierOf(cx, in1, mid, top, 0.34, crown === "steps");
+      const gr = q.createLinearGradient(0, HZ - top + 9, 0, HZ - top); gr.addColorStop(0, `rgba(${rgb},0)`); gr.addColorStop(1, `rgba(${rgb},0.4)`); q.fillStyle = gr; q.fillRect(cx - in1, HZ - top, in1 * 2 + 1, 9);
+      let tip = top;
+      if (crown === "steps") for (const [f, up] of [[0.7, 4], [0.42, 4], [0.18, 3]]) { const hf = Math.round(in1 * f); box("#1c1838", cx, hf, tip, tip + up); box(`rgba(${rgb},0.38)`, cx, hf, tip, tip + up); tip += up; }
+      else { q.fillStyle = "#1c1838"; for (const col of ["#1c1838", `rgba(${rgb},0.42)`]) { q.fillStyle = col; q.beginPath(); q.moveTo(cx - in1, HZ - top); q.lineTo(cx + 0.5, HZ - top - in1 * 1.7); q.lineTo(cx + in1 + 1, HZ - top); q.fill(); } tip += Math.round(in1 * 1.7) - 1; }
+      q.fillStyle = "#4a4274"; q.fillRect(cx, HZ - tip - 9, 1, 9); beacons.push({ x: cx, y: HZ - tip - 10, p: rnd(0, 7) });
+    };
+    if (big) {
+      landmark(Math.round(room * 0.7), 9, 74, "steps", "165,204,255"); landmark(Math.round(room * 0.3), 11, 104, "pyramid", "255,200,128");
+      landmark(Math.round(W - room * 0.84), 8, 82, "pyramid", "165,204,255"); landmark(Math.round(W - room * 0.14), 8, 66, "steps", "255,200,128");
     }
-    const wheel = room >= 56 ? { x: Math.round(W - room * 0.5), r: Math.round(Math.min(36, room * 0.36)) } : null; if (wheel) wheel.y = HZ - wheel.r - 7;
-    const WHEEL_COLS = ["255,90,150", "255,205,90", "90,220,255", "170,130,255"];
+    // Cherry On Top (pluto/src/citytop.js): the podium, two tiers, a bronze flare lit from below, the round bar, its roof and mast
+    const cherry = { x: Math.round(big ? W - room * 0.5 : W * 0.86) }; cherry.k = dimAt(cherry.x, HZ - 130);
+    {
+      const cx = cherry.x, k = cherry.k;
+      box("#0c0b20", cx, 14, 0, 11); box(`rgba(255,206,130,${0.55 * k})`, cx, 11, 1, 4); tierOf(cx, 10, 11, 76, 0.3, true); tierOf(cx, 6, 76, 118, 0.34, true);
+      const gr = q.createLinearGradient(0, HZ - 117, 0, HZ - 125); gr.addColorStop(0, "#c98a48"); gr.addColorStop(1, "#4a3028");
+      const flare = (col) => { q.fillStyle = col; q.beginPath(); q.moveTo(cx - 6, HZ - 118); q.lineTo(cx - 13, HZ - 125); q.lineTo(cx + 14, HZ - 125); q.lineTo(cx + 7, HZ - 118); q.fill(); };
+      flare("#241a26"); q.globalAlpha = k; flare(gr); q.globalAlpha = 1;
+      box("#1a141c", cx, 13, 125, 131); box("#2c1f24", cx, 13, 131, 137); box("#5a4034", cx, 13, 136, 137); box("#17121f", cx, 9, 137, 139);
+      q.fillStyle = "#4a4274"; q.fillRect(cx, HZ - 166, 1, 27); beacons.push({ x: cx, y: HZ - 167, p: 0 });
+    }
+
+    // the street along the water, its lamps
+    q.fillStyle = "#1a1624"; q.fillRect(0, HZ - 3, W, 3); q.fillStyle = "#322a3c"; q.fillRect(0, HZ - 4, W, 1);
+    for (let lx = Math.round(rnd(4, 20)); lx < W; lx += 26) {
+      const k = dimAt(lx, HZ - 10), gr = q.createRadialGradient(lx + 0.5, HZ - 13, 0, lx + 0.5, HZ - 13, 9); gr.addColorStop(0, `rgba(255,170,80,${0.4 * k})`); gr.addColorStop(1, "rgba(255,150,60,0)");
+      q.fillStyle = gr; q.fillRect(lx - 9, HZ - 22, 19, 19); q.fillStyle = "#3a3048"; q.fillRect(lx, HZ - 13, 1, 10); q.fillStyle = `rgba(255,214,150,${k})`; q.fillRect(lx - 1, HZ - 14, 3, 1);
+    }
 
     const COLS = ["255,120,150", "255,205,110", "120,215,255", "185,140,255", "140,240,170", "255,240,215"], GOLD = "255,196,96";
-    const rockets = [], bursts = [], confetti = [], heard = []; // (heard: the ones gone off since last asked, for their sound: audio.js firework)
+    const rockets = [], bursts = [], heard = []; // (heard: the ones gone off since last asked, for their sound: audio.js firework)
     const DIGITS = { 2: ["01110", "10001", "00001", "00110", "01000", "10000", "11111"], 0: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"], 7: ["11111", "00001", "00010", "00100", "00100", "01000", "01000"] };
     function burst(bx, by, kind, t0) {
       const col = kind === "willow" ? GOLD : pick(COLS), B = { x: bx, y: by, kind, col, t0, k: 1.8, g: 13, tail: 0.22, life: rnd(2.4, 3.2), v: [], big: 1 };
@@ -1135,7 +1169,7 @@
     }
     const spot = () => (room >= 40 && Math.random() < 0.78 ? (Math.random() < 0.5 ? rnd(room * 0.12, room * 0.88) : W - rnd(room * 0.12, room * 0.88)) : rnd(W * 0.08, W * 0.92));
     const launch = (t, kind, at) => rockets.push({ x: at === undefined ? spot() : at, y: rnd(oy + 24, oy + 104), t0: t, up: rnd(1.1, 1.6), kind: kind || pick(["peony", "peony", "willow", "ring", "peony", "willow"]), lean: rnd(-9, 9) });
-    let next = null, yearFor = -1;
+    let next = null, nextYear = null;
     const light = { k: 0, rgb: "255,196,96" }; // how brightly the fireworks light the scene now, and in what colour (render.js: the neon walls)
 
     const YEAR = ["255,110,180", "255,205,90", "110,225,255", "190,140,255"]; // (a colour to a digit, the maze's own)
@@ -1177,29 +1211,104 @@
       if (glow > 0.02) { const gr = x.createRadialGradient(B.x, B.y, 0, B.x, B.y, 80); gr.addColorStop(0, `rgba(${B.col},${0.2 * glow})`); gr.addColorStop(1, `rgba(${B.col},0)`); x.fillStyle = gr; x.fillRect(B.x - 80, B.y - 80, 160, 160); }
       return Math.max(0, 1 - age / 1.8) * Math.min(1, age / 0.15);
     }
-    function drawClock(cyc) {
-      const { x: tx, y: ty, r } = tower, X = tx + 0.5, secs = 11 * 3600 + 58 * 60 + cyc, hand = (frac, len, wd, col) => { const a = frac * Math.PI * 2 - Math.PI / 2; x.strokeStyle = col; x.lineWidth = wd; x.beginPath(); x.moveTo(X, ty); x.lineTo(X + Math.cos(a) * len, ty + Math.sin(a) * len); x.stroke(); };
-      const gr = x.createRadialGradient(X, ty, r * 0.5, X, ty, r * 2.6); gr.addColorStop(0, "rgba(255,214,140,0.3)"); gr.addColorStop(1, "rgba(255,200,120,0)"); x.fillStyle = gr; x.fillRect(X - 30, ty - 30, 60, 60);
-      x.fillStyle = "#d9bd84"; x.beginPath(); x.arc(X, ty, r, 0, Math.PI * 2); x.fill(); x.strokeStyle = "#4a3a5a"; x.lineWidth = 1; x.stroke();
-      x.fillStyle = "#3a2a3a"; for (let k = 0; k < 12; k++) x.fillRect(X + Math.cos(k * Math.PI / 6) * (r - 2) - 0.5, ty + Math.sin(k * Math.PI / 6) * (r - 2) - 0.5, 1, 1);
-      hand(secs / 43200, r * 0.5, 1.8, "#1c1424"); hand(secs / 3600, r * 0.8, 1.2, "#1c1424"); hand(Math.floor(secs % 60) / 60, r * 0.8, 0.6, "#b03040");
-    }
-    function drawWheel(t, k) {
-      const { x: X, y: Y, r } = wheel, turn = t * 0.07;
-      x.strokeStyle = "rgba(70,60,120,0.9)"; x.lineWidth = 1; x.beginPath(); x.moveTo(X, Y); x.lineTo(X - r * 0.5, HZ); x.moveTo(X, Y); x.lineTo(X + r * 0.5, HZ); x.stroke();
-      x.strokeStyle = "rgba(110,95,180,0.55)"; x.beginPath(); for (let i = 0; i < 12; i++) { const a = turn + i * Math.PI / 6; x.moveTo(X, Y); x.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } x.moveTo(X + r, Y); x.arc(X, Y, r, 0, Math.PI * 2); x.stroke();
-      for (let i = 0; i < 36; i++) { // its lamps, waves of colour going round slowly
-        const a = turn + i * Math.PI / 18, on = 0.45 + 0.4 * Math.sin(t * 1.1 - i * 0.52) + 0.15 * k;
-        x.fillStyle = `rgba(${WHEEL_COLS[Math.floor(i / 3) % 4]},${Math.max(0.12, on)})`; x.fillRect(X + Math.cos(a) * r - 0.7, Y + Math.sin(a) * r - 0.7, 1.4, 1.4);
+    // Pac-Man's car (pluto/src/citycar.js, its own outline, the mouth a little wider to show from here): cruising along the water and off
+    // into town, back a while later from either side; one trip in seven he pulls up for a moment, or comes about ("stops and starts way too
+    // often, almost comically", the owner, of the first go); all but gone behind the maze, where it might be taken for him
+    const S = 5, car = { x: rnd(0, W), way: Math.random() < 0.5 ? 1 : -1, face: 0, v: 34, pace: 34, wait: 0, stop: null, turn: false };
+    car.face = car.way;
+    function drawCar(dt) {
+      if (car.x < -26 || car.x > W + 26) { // off in town
+        if (car.wait <= 0) car.wait = rnd(5, 16);
+        if ((car.wait -= dt) > 0) return;
+        const side = room >= 40 ? rnd(room * 0.3, room * 0.7) : W * 0.3;
+        Object.assign(car, { way: Math.random() < 0.5 ? 1 : -1, pace: rnd(28, 42), wait: 0, turn: Math.random() < 0.5, stop: Math.random() < 0.14 ? (Math.random() < 0.5 ? side : W - side) : null });
+        car.face = car.way; car.v = car.pace; car.x = car.way > 0 ? -25 : W + 25;
       }
-      for (let i = 0; i < 12; i++) { const a = turn + i * Math.PI / 6; x.fillStyle = "#3a3266"; x.fillRect(X + Math.cos(a) * r - 1.5, Y + Math.sin(a) * r + 1, 3, 3); }
+      const left = car.stop === null ? Infinity : (car.stop - car.x) * car.way;
+      if (car.wait > 0) { // pulled up
+        if ((car.wait -= dt) <= 0) { car.stop = null; car.wait = 0; if (car.turn) car.way = -car.way; }
+      } else if (Math.abs(car.face - car.way) > 0.01) car.face = Math.max(-1, Math.min(1, car.face + car.way * dt * 2)); // (coming about)
+      else {
+        const want = left === Infinity ? car.pace : Math.min(car.pace, Math.sqrt(2 * 16 * Math.max(0, left)));
+        car.v = want < car.v ? want : Math.min(want, car.v + 14 * dt); car.x += car.way * car.v * dt;
+        if (left < 0.6) { car.v = 0; car.wait = rnd(2, 4); }
+      }
+      if (car.x < -20 || car.x > W + 20) return;
+      const out = Math.max(ox - car.x, car.x - (ox + PW)), k = 0.1 + 0.9 * Math.max(0, Math.min(1, (out + 4) / 14)), f = Math.abs(car.face) < 0.3 ? 0.3 * (car.face < 0 ? -1 : 1) : car.face, wheels = [-1.2, 1.2];
+      x.save(); x.globalAlpha = k; x.translate(car.x, HZ - 1); x.scale(f * S, -S);
+      const beam = x.createLinearGradient(1.8, 0, 8.5, 0); beam.addColorStop(0, "rgba(255,236,190,0.5)"); beam.addColorStop(1, "rgba(255,236,190,0)"); x.fillStyle = beam; x.beginPath(); x.moveTo(1.8, 0.85); x.lineTo(8.5, 1.5); x.lineTo(8.5, -0.1); x.lineTo(1.8, 0.65); x.fill();
+      x.fillStyle = "#26304a"; x.beginPath(); x.moveTo(0.6, 0.95); x.quadraticCurveTo(0.25, 1.22, 0.02, 1.4); x.lineTo(-0.82, 1.4); x.quadraticCurveTo(-1.2, 1.25, -1.36, 0.95); x.fill();
+      x.strokeStyle = "#ffe800"; x.lineWidth = 0.17; x.beginPath(); x.moveTo(0.6, 0.98); x.quadraticCurveTo(0.25, 1.25, 0.05, 1.42); x.quadraticCurveTo(-0.38, 1.54, -0.86, 1.42); x.quadraticCurveTo(-1.2, 1.28, -1.36, 0.98); x.stroke();
+      x.fillStyle = "#ffe800"; x.beginPath(); x.moveTo(-1.62, 0.27); x.lineTo(1.6, 0.27); x.quadraticCurveTo(1.75, 0.27, 1.76, 0.34); x.lineTo(1.0, 0.58); x.lineTo(1.82, 0.84); x.quadraticCurveTo(1.76, 0.94, 1.5, 0.95); x.quadraticCurveTo(1, 1, 0.56, 1.02); x.lineTo(-1.3, 1.02); x.quadraticCurveTo(-1.74, 1, -1.8, 0.7); x.quadraticCurveTo(-1.82, 0.35, -1.62, 0.27); x.fill();
+      x.fillStyle = "#040408"; x.beginPath(); x.moveTo(1.76, 0.34); x.lineTo(1.0, 0.58); x.lineTo(1.82, 0.84); x.fill();
+      for (const wx of wheels) { x.fillStyle = "#08080c"; x.beginPath(); x.arc(wx, 0.3, 0.38, 0, Math.PI * 2); x.fill(); x.fillStyle = "#9a9cae"; x.beginPath(); x.arc(wx, 0.3, 0.17, 0, Math.PI * 2); x.fill(); }
+      x.fillStyle = "#fff6d8"; x.fillRect(1.55, 0.76, 0.22, 0.2); x.fillStyle = car.wait > 0 || car.stop !== null && (car.stop - car.x) * car.way < 40 ? "#ff3a2a" : "#b01a14"; x.fillRect(-1.84, 0.66, 0.24, 0.24);
+      x.restore();
+    }
+    // now and then a helicopter ("sort of echoing the beach and city scenes from Pluto", the owner), or when it's called (main.js: H): over
+    // the rooftops from either side, some coming about once to go back; small and dark, its lamps winking, wandering up and down and a
+    // little faster and slower ("not just fly in a perfectly straight line"), never stopping to hover; faint behind the maze. Heard
+    // before it's seen (audio.js helicopter, from what `chopper` says of it)
+    const heli = { on: false, next: null, x: 0, y: 0, v: 0, way: 1, alt: 0, back: null, p: [0, 0, 0, 0], lean: 0 }, FAR = 90;
+    const takeOff = (from) => {
+      const H = heli; H.on = true; H.way = Math.random() < 0.5 ? 1 : -1; H.x = H.way > 0 ? -from : W + from; H.v = 27 * H.way; H.y = H.alt = oy + rnd(36, 56); H.p = H.p.map(() => rnd(0, 6.3)); H.lean = 0;
+      const side = room >= 40 ? room * rnd(0.35, 0.65) : W * 0.2; H.back = Math.random() < 0.45 ? (H.way > 0 ? W - side : side) : null;
+    };
+    const chopper = () => { // how near (0-1), where, which way it's going
+      if (!heli.on) return null;
+      const off = Math.max(0, -heli.x, heli.x - W) / FAR, mid = 1 - Math.abs(heli.x - W / 2) / (W / 2); return { near: off > 0 ? 0.4 * Math.max(0, 1 - off) : 0.4 + 0.6 * mid, pan: heli.x / W * 2 - 1, coming: (W / 2 - heli.x) * heli.way > 0 ? 1 : -1 };
+    };
+    function drawHeli(t, dt) {
+      const H = heli; if (H.next === null) H.next = t + rnd(12, 45);
+      if (!H.on) { if (t < H.next) return; takeOff(FAR); }
+      if (H.back !== null && (H.back - H.x) * H.way <= 0) { H.back = null; H.way = -H.way; H.alt = oy + (H.alt > oy + 46 ? rnd(34, 42) : rnd(50, 60)); } // (coming about, higher or lower)
+      const pace = 27 * (1 + 0.28 * Math.sin(t * 0.37 + H.p[0])) * H.way, was = H.y, to = H.alt + 10 * Math.sin(t * 0.33 + H.p[1]) + 5 * Math.sin(t * 0.71 + H.p[2]) + 1.4 * Math.sin(t * 1.7 + H.p[3]);
+      H.v += Math.max(-15 * dt, Math.min(15 * dt, pace - H.v)); H.x += H.v * dt; H.y += (Math.max(oy + 28, to) - H.y) * Math.min(1, dt * 1.1);
+      if (dt > 0) H.lean += (Math.max(-0.2, Math.min(0.2, (H.y - was) / dt * 0.022)) - H.lean) * Math.min(1, dt * 2.5); // (nose down going down, up going up)
+      if ((H.x < -FAR && H.way < 0) || (H.x > W + FAR && H.way > 0)) { H.on = false; H.next = t + rnd(50, 140); return; }
+      if (H.x < -20 || H.x > W + 20) return;
+      const face = Math.max(-1, Math.min(1, H.v / 20)), f = Math.abs(face) < 0.3 ? 0.3 * (face < 0 ? -1 : 1) : face, out = Math.max(ox - H.x, H.x - (ox + PW)), k = 0.2 + 0.8 * Math.max(0, Math.min(1, (out + 8) / 20));
+      x.save(); x.globalAlpha = k; x.translate(H.x, H.y); x.scale(f * 0.66, 0.66); x.rotate(0.07 * Math.abs(f) + H.lean);
+      x.fillStyle = "#3b3f52"; x.beginPath(); x.moveTo(-3, -2.4); x.lineTo(-15, -2.2); x.lineTo(-15, -1.2); x.lineTo(-3, 1); x.fill(); x.fillStyle = "#54222c"; x.beginPath(); x.moveTo(-13.4, -1.6); x.lineTo(-16.4, -5.4); x.lineTo(-14.8, -5.4); x.lineTo(-12, -1.6); x.fill(); // (the boom and the fin)
+      x.fillStyle = "#484c62"; x.beginPath(); x.ellipse(1.6, 0, 6.6, 3.7, 0, 0, Math.PI * 2); x.fill();
+      x.save(); x.beginPath(); x.rect(-6, 0.7, 16, 4); x.clip(); x.fillStyle = "#54222c"; x.beginPath(); x.ellipse(1.6, 0, 6.6, 3.7, 0, 0, Math.PI * 2); x.fill(); x.restore();
+      x.fillStyle = "#141c30"; x.beginPath(); x.moveTo(3.4, -3.2); x.quadraticCurveTo(7, -2.4, 7.9, 0); x.lineTo(3.4, 0); x.fill(); x.fillStyle = "rgba(255,196,120,0.5)"; x.fillRect(0, -2, 2.2, 1.7); // (the windshield, a lit window)
+      x.strokeStyle = "#34374a"; x.lineWidth = 0.9; x.beginPath(); x.moveTo(-3, 5.3); x.lineTo(6.4, 5.3); x.moveTo(-1, 3.2); x.lineTo(-1.4, 5.3); x.moveTo(4, 3.2); x.lineTo(4.4, 5.3); x.moveTo(1, -3.6); x.lineTo(1, -5.4); x.stroke();
+      const spin = t * 31; x.strokeStyle = "rgba(150,158,190,0.24)"; x.lineWidth = 1.2; x.beginPath(); x.moveTo(-11, -5.6); x.lineTo(13, -5.6); x.stroke(); // (the rotor: its blur, and a blade going round in it; the little one on the tail)
+      x.strokeStyle = "rgba(165,172,205,0.45)"; x.lineWidth = 0.9; x.beginPath(); x.moveTo(1 - 12 * Math.cos(spin), -5.6); x.lineTo(1 + 12 * Math.cos(spin), -5.6); x.moveTo(-15.6 - 2 * Math.cos(spin * 1.3), -3.4 - 2 * Math.sin(spin * 1.3)); x.lineTo(-15.6 + 2 * Math.cos(spin * 1.3), -3.4 + 2 * Math.sin(spin * 1.3)); x.stroke();
+      const lamp = (lx, ly, rgb, a, R) => { const gr = x.createRadialGradient(lx, ly, 0, lx, ly, R); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = gr; x.fillRect(lx - R, ly - R, R * 2, R * 2); }, wink = (rate, p) => Math.pow(Math.max(0, Math.sin(t * rate + p)), 6);
+      lamp(1, 4.4, "255,60,50", 0.95 * wink(3.6, 0), 8); lamp(-15.4, -5.4, "255,255,255", 0.8 * wink(3.6, 2.4), 6); x.globalCompositeOperation = "lighter"; lamp(8, 1.4, "20,255,90", 0.45, 4.5); x.globalCompositeOperation = "source-over"; x.fillStyle = "#3fd873"; x.fillRect(7.2, 0.7, 1.6, 1.6); // (the red beacon, the white one on the tail, the green: a bright lamp in its own light; only laid over the dark hull it was "olive drab", twice this strong "TOO glowy", the owner)
+      x.restore();
+    }
+    // the bar's ring of light, its window frames and the red neon on its rim going slowly round (the sign's there three times), and the cherries
+    function drawCherry(t) {
+      const { x: cx, k } = cherry, X = cx + 0.5, turn = t * 0.12, gy = HZ - 131;
+      const glow = (gx, y, rad, rgb, a) => { const gr = x.createRadialGradient(gx, y, 0, gx, y, rad); gr.addColorStop(0, `rgba(${rgb},${a * k})`); gr.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = gr; x.fillRect(gx - rad, y - rad, rad * 2, rad * 2); };
+      glow(X, gy + 3, 26, "255,190,110", 0.3);
+      x.fillStyle = `rgba(255,212,140,${0.9 * k})`; x.fillRect(cx - 12, gy + 1, 25, 4); x.fillStyle = `rgba(255,244,214,${0.6 * k})`; x.fillRect(cx - 6, gy + 2, 13, 2);
+      x.fillStyle = "rgba(40,24,30,0.75)"; for (let i = 0; i < 18; i++) { const a = turn + i * Math.PI / 9; if (Math.cos(a) > 0.1) x.fillRect(X + Math.sin(a) * 12.5 - 0.3, gy + 1, 0.6, 4); }
+      for (let n = 0; n < 3; n++) for (let i = 0; i < 13; i++) { // CHERRY ON TOP: too far off to read, a letter a stroke
+        if (i === 6 || i === 9) continue;
+        const a = turn + n * Math.PI * 2 / 3 + (i - 6) * 0.125, near = Math.cos(a); if (near < 0.12) continue;
+        x.fillStyle = `rgba(255,62,92,${(0.35 + 0.65 * near) * k})`; x.fillRect(X + Math.sin(a) * 13 - 0.5, HZ - 135 - (i % 3 === 1 ? 0.5 : 0), 1, i % 2 ? 2 : 2.5);
+      }
+      const Y = HZ - 148, u = 9, hum = 0.94 + 0.06 * Math.sin(t * 1.9);
+      glow(X, Y + 2, 24, "255,50,80", 0.42 * hum);
+      x.globalAlpha = k; x.lineCap = "round"; x.strokeStyle = "#7ddf7a"; x.lineWidth = 1.1; x.beginPath();
+      for (const [px, py] of [[-0.5, 0.55], [0.42, 0.72]]) { x.moveTo(X + px * u, Y + (py - 0.36) * u); x.quadraticCurveTo(X + px * u * 0.5, Y - 0.4 * u, X + 0.22 * u, Y - 0.95 * u); }
+      x.lineTo(X + 0.62 * u, Y - 1.02 * u); x.stroke(); x.lineCap = "butt";
+      for (const [px, py] of [[-0.5, 0.55], [0.42, 0.72]]) {
+        x.fillStyle = "#e01838"; x.beginPath(); x.arc(X + px * u, Y + py * u, u * 0.42, 0, Math.PI * 2); x.fill(); x.strokeStyle = "#ff6a80"; x.lineWidth = 0.8; x.stroke();
+        x.fillStyle = "#ffe4e8"; x.fillRect(X + (px - 0.2) * u, Y + (py - 0.22) * u, 1.3, 1.3);
+      }
+      x.globalAlpha = 1;
     }
 
-    return { canvas: c, light, heard, paint(t, dt) {
-      const cyc = (t + start) % CYCLE, since = cyc - STRIKE, finale = since >= 0 && since < FINALE, round = Math.floor((t + start) / CYCLE);
+    return { canvas: c, light, heard, chopper, call() { if (!heli.on) takeOff(34); }, paint(t, dt) {
       if (next === null) { next = t + rnd(0.2, 1); burst(spot(), rnd(oy + 30, oy + 95), "willow", t - rnd(0.3, 1.2)); } // (already going on when you arrive)
-      if (finale && yearFor !== round) { yearFor = round; if (room >= 56 && since < 2) launch(t, "year", Math.random() < 0.5 ? room / 2 : W - room / 2); }
-      if (t >= next) { launch(t); if (!finale && Math.random() < 0.25) launch(t + 0.35); next = t + (finale ? rnd(0.25, 0.7) : rnd(1.6, 4.6)); }
+      if (nextYear === null) nextYear = t + rnd(8, 40);
+      if (t >= nextYear) { nextYear = t + rnd(45, 120); if (room >= 56) launch(t, "year", Math.random() < 0.5 ? room / 2 : W - room / 2); }
+      if (t >= next) { launch(t); if (Math.random() < 0.25) launch(t + 0.35); next = t + rnd(1.6, 4.6); }
 
       x.globalCompositeOperation = "source-over"; x.globalAlpha = 1; x.drawImage(sky, 0, 0);
       x.globalCompositeOperation = "lighter"; x.lineCap = "round";
@@ -1222,8 +1331,7 @@
       x.globalCompositeOperation = "source-over"; x.lineCap = "butt"; x.drawImage(city, 0, 0);
       for (const l of lamps) if (((t + l.p) % (l.len * 2)) < l.len) { x.fillStyle = l.col; x.fillRect(l.x, l.y, 1, 1); }
       for (const b of beacons) { x.fillStyle = `rgba(255,60,60,${(0.15 + 0.6 * Math.max(0, Math.sin(t * 1.3 + b.p))) * dimAt(b.x, b.y)})`; x.fillRect(b.x, b.y, 1, 1); }
-      if (wheel) drawWheel(t, light.k);
-      if (tower) drawClock(cyc);
+      drawCherry(t); drawCar(Math.min(0.1, dt || 0)); drawHeli(t, Math.min(0.1, dt || 0));
 
       // the harbor: the scene upside down in it, squeezed, its rows swaying with the swell and fading toward us
       mx.drawImage(c, 0, 0, W, HZ, 0, 0, W, HZ);
@@ -1234,14 +1342,6 @@
         x.drawImage(mir, 0, sy, W, 2, (1 + y * 0.06) * (Math.sin(y * 0.55 - t * 1.4) + 0.6 * Math.sin(y * 0.21 + t * 0.8)), HZ + y, W, 2);
       }
       x.globalAlpha = 1; x.fillStyle = "rgba(255,190,140,0.14)"; x.fillRect(0, HZ, W, 1);
-
-      // confetti after the stroke, drifting down beside the maze only
-      if (finale && room >= 40 && confetti.length < 90 && Math.random() < dt * 14) confetti.push({ x: Math.random() < 0.5 ? rnd(0, room - 6) : rnd(W - room + 6, W), y: -3, v: rnd(9, 17), p: rnd(0, 7), col: pick(COLS) });
-      for (let i = confetti.length - 1; i >= 0; i--) {
-        const f = confetti[i]; f.y += f.v * dt; if (f.y > H) { confetti.splice(i, 1); continue; }
-        const fx = f.x + 4 * Math.sin(t * 0.9 + f.p), out = Math.max(ox - fx, fx - ox - PW); if (out < 2) continue;
-        x.fillStyle = `rgba(${f.col},0.6)`; x.fillRect(fx, f.y, 2, 0.5 + 1.2 * Math.abs(Math.sin(t * 2.6 + f.p)));
-      }
     } };
   }
 

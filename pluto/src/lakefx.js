@@ -41,6 +41,7 @@ export function makeLakeFx(after) {
   // orange, deep red) and fading; what's still whole drifts off and slowly turns. Its time in 60ths of a second, as there
   const SCORE_HOLD = 22, SCORE_SPREAD = 40, SCORE_TINT = 0.76, LIFE = 60, WIND_T = Math.random() * 1000, WIND_A = Math.random() * TAU;
   function solarWind(t) { t += WIND_T; return { a: WIND_A + t * 0.025 + 2.2 * Math.sin(t * 0.041) + 0.9 * Math.sin(t * 0.11 + 1.1) + 0.25 * Math.sin(t * 0.43 + 2.3), v: 0.3 + 0.12 * Math.sin(t * 0.31 + 0.5) + 0.07 * Math.sin(t * 0.73 + 2) }; }
+  let scoreWay = Math.random() * TAU; const nextWay = () => (scoreWay = (scoreWay + TAU * (1 / 6 + Math.random() * 2 / 3)) % TAU); /* (each score its own way, never close to the one before it, as in render.js: the owner, 2026-12-25) */
   const glows = new Map();
   function glowOf(r, gg, b) {
     const k = r + "," + gg + "," + b; if (glows.has(k)) return glows.get(k);
@@ -54,8 +55,8 @@ export function makeLakeFx(after) {
     const x0 = Math.round(cx0) - hw, y0 = Math.round(cy0) - 10, w = 2 * hw, d = src.getImageData(x0, y0, w, 20).data, px = [], blot = [];
     for (let k = 0; k < w * 20; k++) { const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2]; if (is(r, g, b)) { const x = x0 + (k % w), y = y0 + Math.floor(k / w); blot.push([x, y]); px.push([x + 0.5 - cx0, y + 0.5 - cy0, r, g, b]); } }
     if (!px.length) return false; const W = solarWind(T);
-    const ux = Math.cos(W.a), uy = Math.sin(W.a), along = px.map(([x, y]) => x * ux + y * uy), lo = Math.min(...along), hi = Math.max(...along), tint = px[Math.floor(px.length / 2)];
-    scores.push({ rows: [Math.min(...blot.map((b) => b[1])) - 2, Math.max(...blot.map((b) => b[1])) + 2], /* (give or take a row: Pac-Man had hidden the top row, and it stayed) */ box: [x0, y0, w], has: new Set(blot.map(([x, y]) => x + "," + y)), dir: [ux, uy, lo, hi], blot, is, fruit, age: 0, cx: cx0, cy: cy0, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
+    const way = nextWay(), ux = Math.cos(way), uy = Math.sin(way), along = px.map(([x, y]) => x * ux + y * uy), lo = Math.min(...along), hi = Math.max(...along), tint = px[Math.floor(px.length / 2)];
+    scores.push({ rows: [Math.min(...blot.map((b) => b[1])) - 2, Math.max(...blot.map((b) => b[1])) + 2], /* (give or take a row: Pac-Man had hidden the top row, and it stayed) */ box: [x0, y0, w], has: new Set(blot.map(([x, y]) => x + "," + y)), dir: [ux, uy, lo, hi], blot, is, fruit, way, age: 0, cx: cx0, cy: cy0, dx: 0, dy: 0, bvx: ux * W.v * 0.12, bvy: uy * W.v * 0.12, ang: 0,
       drift: rnd(0.45, 1.7), slant: rnd(-0.6, 0.6), spin: (Math.random() < 0.5 ? -1 : 1) * rnd(0.0025, 0.013) / (fruit ? Math.sqrt(3) : 1), /* (a wide one turns slower, as there) */ wob: rnd(0.3, 0.8), wobF: rnd(0.03, 0.08), wobP: rnd(0, 6.3), glow: glowOf(tint[2], tint[3], tint[4]),
       parts: px.map(([x, y, r, gg, b], k) => ({ lx: x, ly: y, x: 0, y: 0, vx: 0, vy: 0, free: -1, rgb: [r, gg, b], at: SCORE_HOLD + (1 - (along[k] - lo) / Math.max(1, hi - lo)) * SCORE_SPREAD + Math.random() * 10, off: (Math.random() - 0.5) * 1.1, seed: Math.random() * 6.3, sp: 1.6 + Math.random() * 1.6, to: CAVE[Math.floor(Math.random() * CAVE.length)], tw: Math.random() < 0.2, z: rnd(1.3, 2.2) })) }); return true;
   }
@@ -69,11 +70,11 @@ export function makeLakeFx(after) {
   function stepScores(dt) { // dt in 60ths
     const W = solarWind(T);
     if (dt > 0) for (const f of scores) {
-      f.age += dt; const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12), da = W.a + f.slant, dv = W.v * 0.32 * f.drift;
+      f.age += dt; const e = 1 - Math.pow(0.975, dt), ramp = Math.min(1, f.age / 12), da = f.way + f.slant, dv = W.v * 0.32 * f.drift;
       f.bvx += (Math.cos(da) * dv - f.bvx) * e; f.bvy += (Math.sin(da) * dv - f.bvy) * e; f.dx += f.bvx * dt; f.dy += f.bvy * dt; f.ang += f.spin * ramp * (1 + f.wob * Math.sin(f.age * f.wobF + f.wobP)) * dt;
       for (const p of f.parts) {
         if (p.free < 0) { if (f.age < p.at) continue; p.free = 0; [p.x, p.y] = body(f, p); p.vx = f.bvx; p.vy = f.bvy; }
-        p.free += dt; const e2 = 1 - Math.pow(0.95, dt), ta = W.a + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
+        p.free += dt; const e2 = 1 - Math.pow(0.95, dt), ta = f.way + p.off + 0.6 * Math.sin(p.free * 0.12 + p.seed);
         p.vx += (Math.cos(ta) * W.v * p.sp - p.vx) * e2; p.vy += (Math.sin(ta) * W.v * p.sp - p.vy) * e2; p.x += p.vx * dt; p.y += p.vy * dt;
       }
     }

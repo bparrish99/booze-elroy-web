@@ -123,6 +123,27 @@
       }
       return C;
     }
+    // the 2027 maze's helicopter (the owner, 2026-12-25: "the helicopter sounds from the beach"): Pluto's own REAL recording (455879 from
+    // freesound.org, CC0, a distant news helicopter), 14 s of it made a seamless loop so it's light to fetch (public/sky, only once one
+    // flies); louder, brighter and a hair higher coming, duller going, from the side it's on, at the beach's level
+    const CHOPPER = 0.54; let chop = null;
+    function helicopter(h) { // h: living.js chopper, every frame; null, none
+      if (!mid || ctx.state !== "running" || (!h && !chop)) return;
+      if (!chop) {
+        chop = { src: null }; const C = chop;
+        if (!root.location || !/^https?:$/.test(root.location.protocol)) return;
+        fetch("/sky/helicopter.mp3").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).then((b) => {
+          C.g = ctx.createGain(); C.g.gain.value = 0; C.f = ctx.createBiquadFilter(); C.f.type = "lowpass"; C.f.frequency.value = 400; C.f.Q.value = 0.4; C.p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+          const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.2; s.loopEnd = 14.2; s.connect(C.f); C.f.connect(C.g); if (C.p) { C.g.connect(C.p); C.p.connect(mid.amb); } else C.g.connect(mid.amb);
+          s.start(); C.src = s;
+        }).catch(() => { /* (silent without it) */ });
+        return;
+      }
+      if (!chop.src) return;
+      const t = ctx.currentTime, gn = chop.g.gain, now = gn.value; gn.cancelScheduledValues(t); gn.setValueAtTime(now, t); gn.setTargetAtTime(h ? CHOPPER * h.near : 0, t, 0.35); gn.setTargetAtTime(0, t + 1.5, 0.4); // (and away by itself if the page stops asking: another tab)
+      if (!h) return;
+      chop.f.frequency.setTargetAtTime(260 + 2300 * h.near, t, 0.5); chop.src.playbackRate.setTargetAtTime(1 + 0.02 * h.coming, t, 0.8); if (chop.p) chop.p.pan.setTargetAtTime(Math.max(-0.75, Math.min(0.75, h.pan * 0.75)), t, 0.3);
+    }
     // a recording's loudest point, and for a shell: from its very bang, up to the next shell in the recording if there is one
     function trim(b, shell) {
       const d = b.getChannelData(0), sr = b.sampleRate; let top = 1e-6, from = 0, end = b.duration;
@@ -453,7 +474,7 @@
           if (amb) { fade(amb, 1); for (const [fn, a, b] of scene(amb).events) schedule(amb, fn, a, b); }
         }
       },
-      thunder, skycar, firework,
+      thunder, skycar, firework, helicopter,
       /** the discarded look's dying speaker, on or off */
       setRuin(on) {
         on = !!on;
