@@ -1068,14 +1068,14 @@
   // tower (left of the maze, where there's room) runs from two minutes to midnight; when it strikes, a finale, with one burst
   // that spells 2027; then round again (three minutes, starting anywhere). A Ferris wheel turns on the right. Behind the maze
   // everything dims, and sparks are streaks, never points (they'd read as its dots); nothing flashes hard
-  function midnight(w, h) {
-    const { W, H } = frame(w, h), ox = (W - 224) / 2, oy = (H - 288) / 2, HZ = Math.round(oy + 226), room = ox;
+  function midnight(w, h, o) { // o.play: how wide the maze in front is, in the normal look
+    const { W, H } = frame(w, h), PW = Math.min(W, (o && o.play) || 224), ox = (W - PW) / 2, oy = (H - 288) / 2, HZ = Math.round(oy + 226), room = ox;
     const c = canvas(W, H), x = c.getContext("2d"), mir = canvas(W, HZ), mx = mir.getContext("2d");
     const CYCLE = 180, STRIKE = 120, FINALE = 14, start = rnd(0, CYCLE);
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     // how much shows at (px, py): all of it beside the maze, a third behind it, easing across its edge
     const dimAt = (px, py) => {
-      const out = Math.max(ox - px, px - (ox + 224), oy + 22 - py, py - (oy + 274));
+      const out = Math.max(ox - px, px - (ox + PW), oy + 22 - py, py - (oy + 274));
       return 0.34 + 0.66 * Math.max(0, Math.min(1, (out + 6) / 22));
     };
     // the sky and its few stars, then the city, baked: three rows of towers, nearer ones darker, windows lit here and there
@@ -1111,14 +1111,16 @@
     const WHEEL_COLS = ["255,90,150", "255,205,90", "90,220,255", "170,130,255"];
 
     const COLS = ["255,120,150", "255,205,110", "120,215,255", "185,140,255", "140,240,170", "255,240,215"], GOLD = "255,196,96";
-    const rockets = [], bursts = [], confetti = [];
+    const rockets = [], bursts = [], confetti = [], heard = []; // (heard: the ones gone off since last asked, for their sound: audio.js firework)
     const DIGITS = { 2: ["01110", "10001", "00001", "00110", "01000", "10000", "11111"], 0: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"], 7: ["11111", "00001", "00010", "00100", "00100", "01000", "01000"] };
     function burst(bx, by, kind, t0) {
       const col = kind === "willow" ? GOLD : pick(COLS), B = { x: bx, y: by, kind, col, t0, k: 1.8, g: 13, tail: 0.22, life: rnd(2.4, 3.2), v: [], big: 1 };
       if (kind === "year") {
-        const u = Math.min(3.4, room * 0.86 / 23); Object.assign(B, { col: GOLD, k: 3, g: 2.2, tail: 0.1, life: 7, big: 2 });
-        [2, 0, 2, 7].forEach((d, n) => DIGITS[d].forEach((row, r) => [...row].forEach((on, i) => { if (on === "1") B.v.push([(n * 6 + i - 11) * u * B.k, (r - 3) * u * B.k]); })));
-        bursts.push(B); return;
+        // (jaunty and sparkly, the owner: "a little drab and straight up and down" at first, all gold and level)
+        B.u = Math.min(3.3, room * 0.82 / 23); B.life = 8; B.tilt = pick([-1, 1]) * rnd(0.13, 0.2); B.pts = []; B.embers = [];
+        [2, 0, 2, 7].forEach((d, n) => DIGITS[d].forEach((row, r) => [...row].forEach((on, i) => { if (on === "1") B.pts.push({ n, x: i - 2, y: r - 3, p: rnd(0, 6.3), sp: rnd(5, 11) }); })));
+        for (const k of ["peony", "ring", "ring"]) burst(bx, by, k, t0); // (a big burst for them to come out of)
+        bursts.push(B); return 2;
       }
       const R = rnd(24, 44), n = kind === "ring" ? 26 : kind === "willow" ? 40 : 54;
       if (kind === "willow") Object.assign(B, { k: 1.5, g: 20, tail: 0.55, life: rnd(3.6, 4.6) });
@@ -1129,14 +1131,40 @@
       }
       bursts.push(B);
       if (kind === "peony" && Math.random() < 0.45) { burst(bx, by, "ring", t0); } // (a ring round some, in its own colour)
+      return R / 34; // (its size)
     }
     const spot = () => (room >= 40 && Math.random() < 0.78 ? (Math.random() < 0.5 ? rnd(room * 0.12, room * 0.88) : W - rnd(room * 0.12, room * 0.88)) : rnd(W * 0.08, W * 0.92));
     const launch = (t, kind, at) => rockets.push({ x: at === undefined ? spot() : at, y: rnd(oy + 24, oy + 104), t0: t, up: rnd(1.1, 1.6), kind: kind || pick(["peony", "peony", "willow", "ring", "peony", "willow"]), lean: rnd(-9, 9) });
     let next = null, yearFor = -1;
     const light = { k: 0, rgb: "255,196,96" }; // how brightly the fireworks light the scene now, and in what colour (render.js: the neon walls)
 
+    const YEAR = ["255,110,180", "255,205,90", "110,225,255", "190,140,255"]; // (a colour to a digit, the maze's own)
+    function drawYear(B, t, dt) {
+      const age = t - B.t0, out = Math.max(0, Math.min(1, (B.life - age) / 1.8)), co = Math.cos(B.tilt), si = Math.sin(B.tilt);
+      const at = (o) => { // each digit springs out after the one before, leaning its own way, and bobs
+        const a = Math.max(0, age - 0.15 - o.n * 0.14), pop = a <= 0 ? 0 : 1 + Math.exp(-3.2 * a) * (-Math.cos(a * 9)), lean = (o.n % 2 ? 0.16 : -0.14) + 0.07 * Math.sin(t * 2.1 + o.n * 1.7);
+        const lx = (o.x * Math.cos(lean) - o.y * Math.sin(lean)) * pop + (o.n - 1.5) * 6 * Math.min(1, pop), ly = (o.x * Math.sin(lean) + o.y * Math.cos(lean)) * pop + 0.55 * Math.sin(t * 2.7 - o.n * 1.1);
+        return [B.x + (lx * co - ly * si) * B.u, B.y + (lx * si + ly * co) * B.u + (1 - out) * (1 - out) * 14, pop];
+      };
+      for (let n = 0; n < 4; n++) { const [gx, gy, k] = at({ n, x: 0, y: 0 }), R = 7 * B.u, gr = x.createRadialGradient(gx, gy, 0, gx, gy, R); gr.addColorStop(0, `rgba(${YEAR[n]},${0.3 * out * Math.min(1, k)})`); gr.addColorStop(1, `rgba(${YEAR[n]},0)`); x.fillStyle = gr; x.fillRect(gx - R, gy - R, R * 2, R * 2); }
+      for (const o of B.pts) {
+        const [px, py, k] = at(o); if (k <= 0) continue;
+        const tw = 0.5 + 0.5 * Math.sin(t * o.sp + o.p), a = out * (0.55 + 0.45 * tw), z = B.u * 0.62;
+        x.fillStyle = `rgba(${YEAR[o.n]},${a})`; x.fillRect(px - z / 2, py - z / 2, z, z);
+        x.fillStyle = `rgba(255,250,230,${a * tw})`; x.fillRect(px - z / 4, py - z / 4, z / 2, z / 2);
+        if (tw > 0.9) { const L = 3.4 * (tw - 0.9) / 0.1 * out; x.strokeStyle = `rgba(255,250,225,${0.8 * out})`; x.lineWidth = 0.5; x.beginPath(); x.moveTo(px - L, py); x.lineTo(px + L, py); x.moveTo(px, py - L); x.lineTo(px, py + L); x.stroke(); } // (a glint)
+        if (Math.random() < dt * 0.55 * out && B.embers.length < 160) B.embers.push({ x: px, y: py, vx: rnd(-5, 5), vy: rnd(-3, 5), age: 0, life: rnd(0.8, 2), n: o.n, p: rnd(0, 6) });
+      }
+      for (let i = B.embers.length - 1; i >= 0; i--) { // sparks shaken off them, falling, glittering
+        const m = B.embers[i]; m.age += dt; if (m.age > m.life) { B.embers.splice(i, 1); continue; }
+        m.vy += 16 * dt; m.x += m.vx * dt; m.y += m.vy * dt;
+        const a = (1 - m.age / m.life) * (0.45 + 0.55 * Math.abs(Math.sin(t * 13 + m.p))) * dimAt(m.x, m.y);
+        x.strokeStyle = `rgba(${m.age < 0.3 ? "255,250,225" : YEAR[m.n]},${a})`; x.lineWidth = 0.8; x.beginPath(); x.moveTo(m.x - m.vx * 0.09, m.y - m.vy * 0.09); x.lineTo(m.x, m.y); x.stroke();
+      }
+      return Math.min(1, age / 0.4) * out * 0.7;
+    }
     function drawBurst(B, t) {
-      const age = t - B.t0, f = Math.pow(Math.max(0, 1 - age / B.life), B.kind === "year" ? 0.4 : 1.3), at = (v, a) => { const e = (1 - Math.exp(-B.k * a)) / B.k; return [B.x + v[0] * e, B.y + v[1] * e + B.g * (a - e) / B.k]; };
+      const age = t - B.t0, f = Math.pow(Math.max(0, 1 - age / B.life), 1.3), at = (v, a) => { const e = (1 - Math.exp(-B.k * a)) / B.k; return [B.x + v[0] * e, B.y + v[1] * e + B.g * (a - e) / B.k]; };
       const paths = [[], [], [], []]; // (by how much shows there, so each is one stroke)
       for (const v of B.v) { const p = at(v, age); paths[Math.min(3, Math.floor((dimAt(p[0], p[1]) - 0.34) / 0.66 * 3.99))].push([p, at(v, Math.max(0, age - B.tail)), at(v, Math.max(0, age - B.tail * 0.35))]); }
       paths.forEach((P, i) => {
@@ -1144,7 +1172,6 @@
         const a = f * (0.34 + 0.66 * i / 3);
         x.lineWidth = B.big; x.strokeStyle = `rgba(${B.col},${0.4 * a})`; x.beginPath(); for (const [p, far] of P) { x.moveTo(far[0], far[1]); x.lineTo(p[0], p[1]); } x.stroke();
         x.strokeStyle = `rgba(${B.col},${0.85 * a})`; x.beginPath(); for (const [p, , near] of P) { x.moveTo(near[0], near[1]); x.lineTo(p[0] + 0.4, p[1] + 0.4); } x.stroke();
-        if (B.kind === "year") { x.fillStyle = `rgba(255,236,190,${a})`; P.forEach(([p], n) => { const tw = 2 + 0.5 * Math.sin(t * 5 + n * 2.4); x.fillRect(p[0] - tw / 2, p[1] - tw / 2, tw + 0.5, tw + 0.5); }); }
       });
       const glow = Math.max(0, 1 - age / 1.5) * Math.min(1, age / 0.12) * dimAt(B.x, B.y); // the sky lit softly round it: up quickly, down slowly, never a flash
       if (glow > 0.02) { const gr = x.createRadialGradient(B.x, B.y, 0, B.x, B.y, 80); gr.addColorStop(0, `rgba(${B.col},${0.2 * glow})`); gr.addColorStop(1, `rgba(${B.col},0)`); x.fillStyle = gr; x.fillRect(B.x - 80, B.y - 80, 160, 160); }
@@ -1168,7 +1195,7 @@
       for (let i = 0; i < 12; i++) { const a = turn + i * Math.PI / 6; x.fillStyle = "#3a3266"; x.fillRect(X + Math.cos(a) * r - 1.5, Y + Math.sin(a) * r + 1, 3, 3); }
     }
 
-    return { canvas: c, light, paint(t, dt) {
+    return { canvas: c, light, heard, paint(t, dt) {
       const cyc = (t + start) % CYCLE, since = cyc - STRIKE, finale = since >= 0 && since < FINALE, round = Math.floor((t + start) / CYCLE);
       if (next === null) { next = t + rnd(0.2, 1); burst(spot(), rnd(oy + 30, oy + 95), "willow", t - rnd(0.3, 1.2)); } // (already going on when you arrive)
       if (finale && yearFor !== round) { yearFor = round; if (room >= 56 && since < 2) launch(t, "year", Math.random() < 0.5 ? room / 2 : W - room / 2); }
@@ -1178,14 +1205,18 @@
       x.globalCompositeOperation = "lighter"; x.lineCap = "round";
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i], u = (t - r.t0) / r.up; if (u < 0) continue;
-        if (u >= 1) { burst(r.x, r.kind === "year" ? oy + 48 : r.y, r.kind, t); rockets.splice(i, 1); continue; }
+        if (u >= 1) {
+          const size = burst(r.x, r.kind === "year" ? oy + 48 : r.y, r.kind, t); rockets.splice(i, 1);
+          if (heard.length < 8) heard.push({ size, pan: r.x / W * 2 - 1, crackle: r.kind === "year" || (r.kind === "willow" && Math.random() < 0.6) });
+          continue;
+        }
         const top = r.kind === "year" ? oy + 48 : r.y, P = (v) => { const e = 1 - (1 - v) * (1 - v); return [r.x - r.lean * (1 - v), HZ - (HZ - top) * e]; }, a = P(u), b = P(Math.max(0, u - 0.1));
         x.strokeStyle = `rgba(255,214,150,${0.6 * (1 - u * 0.6) * dimAt(a[0], a[1])})`; x.lineWidth = 1; x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(a[0], a[1]); x.stroke();
       }
       let best = 0, sum = 0;
       for (let i = bursts.length - 1; i >= 0; i--) {
         const B = bursts[i]; if (t - B.t0 >= B.life) { bursts.splice(i, 1); continue; }
-        const k = drawBurst(B, t); sum += k; if (k > best) { best = k; light.rgb = B.col; }
+        const k = B.kind === "year" ? drawYear(B, t, dt) : drawBurst(B, t); sum += k; if (k > best) { best = k; light.rgb = B.col; }
       }
       light.k += (Math.min(1, sum * 0.6) - light.k) * Math.min(1, dt * 5);
       x.globalCompositeOperation = "source-over"; x.lineCap = "butt"; x.drawImage(city, 0, 0);
@@ -1208,7 +1239,7 @@
       if (finale && room >= 40 && confetti.length < 90 && Math.random() < dt * 14) confetti.push({ x: Math.random() < 0.5 ? rnd(0, room - 6) : rnd(W - room + 6, W), y: -3, v: rnd(9, 17), p: rnd(0, 7), col: pick(COLS) });
       for (let i = confetti.length - 1; i >= 0; i--) {
         const f = confetti[i]; f.y += f.v * dt; if (f.y > H) { confetti.splice(i, 1); continue; }
-        const fx = f.x + 4 * Math.sin(t * 0.9 + f.p), out = Math.max(ox - fx, fx - ox - 224); if (out < 2) continue;
+        const fx = f.x + 4 * Math.sin(t * 0.9 + f.p), out = Math.max(ox - fx, fx - ox - PW); if (out < 2) continue;
         x.fillStyle = `rgba(${f.col},0.6)`; x.fillRect(fx, f.y, 2, 0.5 + 1.2 * Math.abs(Math.sin(t * 2.6 + f.p)));
       }
     } };

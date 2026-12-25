@@ -14,6 +14,8 @@ Pinback's ("the owner", they/them) Pac-Man variant, a JS port of their Love2D or
 - Anything meant to feel random (waves, weather, clouds, gulls...) starts somewhere new on every visit, everywhere (the owner, 2026-12-23: "That should be a rule everywhere for any random thing"). Not the Pac-Man game itself: its patterns are canon.
 - Spelling: "Pac-Man" in any mixed-case text; American English on screen and in replies.
 - Never push or deploy unless asked (pushing master deploys and costs the owner credits); commit locally. Never commit secrets. Never put the owner's private details in requests to outside services.
+- In the plain (normal) look big mazes use the whole screen; every other look scrolls them (the owner, 2026-12-25: "that'll be the new rule").
+- FOR NOW the site opens on the 2027 maze (main.js FRONT; the owner says when to set it back: FRONT = null). Not on the beach's panel.
 - Calm, real sounds: a free real recording (CC0 first) over a synthesized one whenever one exists; nothing harsh or sudden.
 
 ## Workflow

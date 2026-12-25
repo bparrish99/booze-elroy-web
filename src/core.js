@@ -302,7 +302,14 @@
     const TOUCH2 = 25, touching = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= TOUCH2;
     // free-form is plain Pac-Man (the owner, 2026-12-25: "just straight up Pac"): no abilities, no other movement; the
     // settings are set to Off / Normal as the pack is picked, so its boards are one per real difference
-    const plainOnTracks = () => { if (FREEFORM.includes(g.config.mazepack)) { g.config.ability = false; g.config.movement = 0; g.config.ghostCount = Math.min(4, g.config.ghostCount); } }; // (and no extra ghosts: the owner, 2026-12-25)
+    // (and no extra ghosts: the owner, 2026-12-25). What the player had is remembered: back when they pick another maze, and saved as theirs meanwhile
+    let hadBefore = {};
+    const plainOnTracks = () => {
+      if (!FREEFORM.includes(g.config.mazepack)) return;
+      for (const [k, v] of [["ability", false], ["movement", 0], ["ghostCount", Math.min(4, g.config.ghostCount)]]) if (g.config[k] !== v) { hadBefore[k] = [g.config[k], v]; g.config[k] = v; }
+    };
+    /** the settings to save: a free-form maze's own Off / Normal not taken for the player's choice */
+    const toSave = (c) => { c = { ...c }; if (FREEFORM.includes(c.mazepack)) for (const k in hadBefore) if (c[k] === hadBefore[k][1]) c[k] = hadBefore[k][0]; return c; };
     // a free-form pack's own background and maze style, whatever the settings say (the owner, 2026-12-25: "when you select the 2027
     // maze this IS the background/style, no choice"); the player's own picks are kept for every other maze
     const ownLook = () => (FREEFORM.includes(g.config.mazepack) && FF.MAZES[g.config.mazepack].looks) || null;
@@ -2527,7 +2534,11 @@
     // (102, neon tubes, and the background "midnight" aren't here: they are the 2027 maze's own look, freeform.js looks)
     const MAZE_COLORS = [99].concat(range(1, 26), [100, 101, 0]);
     // (a free-form maze: Ability and Movement go back to Off and Normal, more than 4 ghosts to 4, and the page shows it)
-    function keepPlain() { if (FREEFORM.includes(g.config.mazepack)) { plainOnTracks(); selectFromConfig(); } }
+    function keepPlain() {
+      if (FREEFORM.includes(g.config.mazepack)) { plainOnTracks(); selectFromConfig(); return; }
+      let back = false; for (const k in hadBefore) if (g.config[k] === hadBefore[k][1]) { g.config[k] = hadBefore[k][0]; back = true; }
+      hadBefore = {}; if (back) selectFromConfig();
+    }
     const optMenu = Object.assign([
       Object.assign(opt("mazepack", PACKS, PACK_TEXTS, (v) => { const had = !!ownLook() || g.currentBackground === "midnight"; g.currentMaze = setCurrentMaze(v); keepPlain(); if (had || ownLook()) applyLooks(); }), { y: 4 }),
       Object.assign(opt("startingLevel", range(1, 21)), { y: 5 }),
@@ -2550,7 +2561,7 @@
       { text: "Reset Classic Pac-Man", sound: "phase", x: 6, y: 29, action() {
         // web edition (env.restoreKeepsAV): Audio/Video settings stay as they are; only Game/Player/Ghost options reset
         const keep = env.restoreKeepsAV ? AV_KEYS.map((k) => [k, g.config[k]]) : [];
-        resetConfigs(); for (const [k, v] of keep) g.config[k] = v;
+        resetConfigs(); hadBefore = {}; for (const [k, v] of keep) g.config[k] = v;
         resetSelectedOptions(); saveConfig();
       } },
       { text: "Reset High Score", sound: "phase", x: 6, y: 30, action() { g.highScore = false; if (env.resetHighScore) env.resetHighScore(); } },
@@ -2701,7 +2712,7 @@
     }
 
     return {
-      g, init, setScene, keypressed, applyLooks, ownLook, update: () => g.scene.update(FIXED_DT),
+      g, init, setScene, keypressed, applyLooks, ownLook, plainOnTracks, toSave, update: () => g.scene.update(FIXED_DT),
       FIXED_DT, mode, maze, levels, graphics, getCurrentMaze, applyVolume, applyMusicVolume, resetConfigs, rand, curAbility, ABILITY_NAMES, RANDOM, REWIND, PAUSE, VACUUM, VACUUM_FX, PUSH, PUSH_FX, PUSH_MAX,
       // web edition (rewind.js): put the looping sounds back in line with the game state, the way the game itself picks
       // them: eyes heading home -> "dead", any ghost frightened -> "scared", otherwise the siren for the dots left

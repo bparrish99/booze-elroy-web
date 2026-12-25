@@ -21,55 +21,74 @@
 
   const PEN_MAP = Array.from({ length: 31 }, (_, y) => {
     const p = ["NJOPPQJR", "9      6", "9      6", "9      6", "S222222T"][y - 12];
-    return p ? " ".repeat(10) + p + " ".repeat(10) : " ".repeat(28);
+    return p ? " ".repeat(18) + p + " ".repeat(18) : " ".repeat(44);
   });
-  const SLANT = 212 - 44 * (30 / 72); // where the 7's slant crosses y = 194
+  const SLANT = 276 - 44 * (24 / 72); // where the 7's slant crosses y = 188
 
   const MAZES = {
-    // 2027: "20" over the pen, "27" under it
+    // 2027: "20" over the pen, "27" under it, the digits' strokes tracks themselves; and more maze either side of them (44 tiles
+    // wide; the first was the middle 28 alone, and digits stretched to the new width weren't it: "I pictured the wider maze as the
+    // original maze but with more stuff on the sides", the owner). The normal look shows all of it, the others scroll
     2027: {
       looks: { background: "midnight", mazeColor: 102 }, // its own world, always (living.js midnight, render.js NEON): "no choice", the owner
-      map: PEN_MAP, w: 28, h: 31, defaultColor: 1, maxColors: 27, fruitLoc: { x: 112, y: 140 }, fruitTriggers: [100, 45], sirenTriggers: [20, 40, 100, 150],
-      houseCenter: { x: 14, y: 14 }, pacStart: { x: 14, y: 23.75 }, playerone: 14, ready: 20,
-      punkyStart: { x: 14, y: 5 }, gunkyStart: { x: 14, y: 29 }, gronkyStart: { x: 5, y: 14 },
-      scatterPositions: { blinky: { x: 25, y: -4 }, pinky: { x: 2, y: -4 }, inky: { x: 27, y: 30 }, clyde: { x: 0, y: 30 } },
-      scatterTiles: [{ x: 25, y: -4 }, { x: 2, y: -4 }, { x: 27, y: 30 }, { x: 0, y: 30 }],
+      map: PEN_MAP, w: 44, h: 31, defaultColor: 1, maxColors: 27, fruitLoc: { x: 176, y: 140 }, fruitTriggers: [257, 109], sirenTriggers: [20, 40, 100, 150],
+      houseCenter: { x: 22, y: 14 }, pacStart: { x: 22, y: 23 }, playerone: 14, ready: 20,
+      punkyStart: { x: 22, y: 5 }, gunkyStart: { x: 22, y: 29 }, gronkyStart: { x: 5, y: 14 },
+      scatterPositions: { blinky: { x: 41, y: -4 }, pinky: { x: 2, y: -4 }, inky: { x: 43, y: 30 }, clyde: { x: 0, y: 30 } },
+      scatterTiles: [{ x: 41, y: -4 }, { x: 2, y: -4 }, { x: 43, y: 30 }, { x: 0, y: 30 }],
       freeform: {
         nodes: {
-          a2: [80, 46], c2: [12, 92], mid: [112, 46], zw: [148, 46], ze: [212, 46], zs: [180, 80],
-          r1: [76, 92], door: [112, 92], rl: [76, 116], rr: [148, 116], rb: [112, 140], rbr: [148, 140],
-          l2: [46, 116], g1: [180, 116],
-          t2: [46, 164], e2: [74, 194], m2: [112, 194], b2: [76, 236], home: [112, 236],
-          s0: [148, 164], s1: [212, 164], s2: [SLANT, 194], foot: [168, 236],
+          a1: [76, 46], a2: [144, 46], c2: [76, 92], mid: [176, 46], zw: [212, 46], ze: [276, 46], zs: [244, 80],
+          r1: [140, 92], door: [176, 92], rl: [140, 116], rr: [212, 116], rb: [176, 140], rbr: [212, 140],
+          l1: [76, 116], l2: [110, 116], g1: [244, 116], g2: [276, 116],
+          t1: [82, 188], t2: [110, 164], e2: [138, 188], m2: [176, 188], b1: [76, 236], b2: [138, 236], home: [176, 236],
+          s0: [212, 164], s1: [276, 164], s2: [SLANT, 188], foot: [232, 236],
+          // the sides, each the other's mirror image ("in keeping with the original spirit of the game", the owner): x = 12 and 44 ...
+          A46: [12, 46], B46: [44, 46], A116: [12, 116], B116: [44, 116], A152: [12, 152], B152: [44, 152], A188: [12, 188], B188: [44, 188], B236: [44, 236],
+          // ... and 340 and 308
+          D46: [340, 46], C46: [308, 46], D116: [340, 116], C116: [308, 116], D152: [340, 152], C152: [308, 152], D188: [340, 188], C188: [308, 188], C236: [308, 236],
         },
         door: "door", noUp: ["door", "m2"], // (ghosts out chasing don't turn up here: the arcade's two hiding places)
-        energizers: [[46, 12], [180, 12], [12, 236], [212, 164]],
+        energizers: [[12, 29], [340, 29], [44, 174], [308, 174]],
         paths: [
-          // the first 2: over the top and out of the left side (to the 0's right), the swoop, the base
-          { from: "a2", to: "ze", digit: true, by: [["A", 46, 46, 34, 34, 0, -180], ["W", -16, 240]] },
-          { from: "a2", to: "c2", digit: true, by: [["C", 80, 68, 36, 70, 12, 92]] },
+          // the first 2: over the top, round into a level bar, round again down into the base, a square junction (both 2s; the owner of
+          // the ones before: a slanting swoop left a wide opening with a small turn in it, "deceiving and frustrating"; an S-curve "looks janky")
+          { from: "a2", to: "a1", digit: true, by: [["A", 110, 46, 34, 34, 0, -180]] },
+          { from: "a2", to: "c2", digit: true, by: [["A", 122, 46, 22, 22, 0, 90], ["L", 94, 68], ["A", 94, 86, 18, 18, -90, -180]] },
           { from: "c2", to: "r1", digit: true },
           // the 0
-          { from: "zw", to: "ze", digit: true, by: [["A", 180, 46, 32, 34, 180, 360]] },
-          { from: "ze", to: "zs", digit: true, by: [["A", 180, 46, 32, 34, 0, 90]] },
-          { from: "zs", to: "zw", digit: true, by: [["A", 180, 46, 32, 34, 90, 180]] },
+          { from: "zw", to: "ze", digit: true, by: [["A", 244, 46, 32, 34, 180, 360]] },
+          { from: "ze", to: "zs", digit: true, by: [["A", 244, 46, 32, 34, 0, 90]] },
+          { from: "zs", to: "zw", digit: true, by: [["A", 244, 46, 32, 34, 90, 180]] },
           // between them, and down to the pen's door
-          { from: "a2", to: "mid" }, { from: "mid", to: "zw" }, { from: "mid", to: "door" },
+          { from: "a2", to: "mid" }, { from: "mid", to: "zw" }, { from: "mid", to: "door", empty: true }, // (empty: no dots down the middle corridor, only where the rows cross it; the owner)
           // round the pen
-          { from: "r1", to: "door", bare: true }, { from: "door", to: "rr", bare: true, by: [["L", 148, 92]] },
-          { from: "r1", to: "rl", bare: true }, { from: "rl", to: "rb", bare: true, by: [["L", 76, 140]] },
+          { from: "r1", to: "door", bare: true }, { from: "door", to: "rr", bare: true, by: [["L", 212, 92]] },
+          { from: "r1", to: "rl", bare: true }, { from: "rl", to: "rb", bare: true, by: [["L", 140, 140]] },
           { from: "rb", to: "rbr", bare: true }, { from: "rbr", to: "rr", bare: true },
-          // the sides
-          { from: "rl", to: "l2" }, { from: "l2", to: "c2", by: [["L", 12, 116]] }, { from: "l2", to: "t2" },
-          { from: "rr", to: "g1" }, { from: "zs", to: "g1" }, { from: "g1", to: "s1", by: [["L", 212, 116]] },
+          // beside the pen
+          { from: "rl", to: "l2" }, { from: "l2", to: "l1" }, { from: "l1", to: "c2" }, { from: "l2", to: "t2" },
+          { from: "rr", to: "g1" }, { from: "zs", to: "g1" }, { from: "g1", to: "g2" }, { from: "g2", to: "s1" },
           // the second 2
-          { from: "t2", to: "e2", digit: true, by: [["A", 46, 194, 28, 30, -90, 0]] },
-          { from: "t2", to: "s2", digit: true, by: [["A", 46, 194, 28, 30, -90, -180], ["W", -16, 240]] },
-          { from: "e2", to: "b2", digit: true, by: [["C", 74, 214, 34, 216, 12, 236]] },
-          { from: "e2", to: "m2" }, { from: "m2", to: "s2" }, { from: "rb", to: "m2" }, { from: "m2", to: "home" },
-          { from: "b2", to: "home" }, { from: "home", to: "foot" },
+          { from: "t2", to: "e2", digit: true, by: [["A", 110, 188, 28, 24, -90, 0]] },
+          { from: "t2", to: "t1", digit: true, by: [["A", 110, 188, 28, 24, -90, -180]] },
+          { from: "e2", to: "b1", digit: true, by: [["A", 120, 188, 18, 24, 0, 90], ["L", 94, 212], ["A", 94, 230, 18, 18, -90, -180]] },
+          { from: "e2", to: "m2" }, { from: "m2", to: "s2" }, { from: "rb", to: "m2", empty: true }, { from: "m2", to: "home", empty: true },
+          { from: "b1", to: "b2", digit: true }, { from: "b2", to: "home" }, { from: "home", to: "foot" },
           // the 7
           { from: "rbr", to: "s0" }, { from: "s0", to: "s1", digit: true }, { from: "s1", to: "s2", digit: true }, { from: "s2", to: "foot", digit: true },
+          // the left side
+          { from: "A46", to: "B46", by: [["L", 12, 12], ["L", 44, 12]] }, { from: "A46", to: "B46" }, { from: "B46", to: "a1" },
+          { from: "A46", to: "A116" }, { from: "B46", to: "B116" }, { from: "A116", to: "B116" }, { from: "B116", to: "l1" },
+          { from: "A116", to: "A152" }, { from: "B116", to: "B152" }, { from: "A152", to: "B152" }, { from: "A152", to: "A188" }, { from: "B152", to: "B188" },
+          { from: "A188", to: "B188" }, { from: "B188", to: "t1" }, { from: "A188", to: "B236", by: [["L", 12, 236]] }, { from: "B188", to: "B236" }, { from: "B236", to: "b1" },
+          // the right side, the same mirrored
+          { from: "D46", to: "C46", by: [["L", 340, 12], ["L", 308, 12]] }, { from: "D46", to: "C46" }, { from: "C46", to: "ze" },
+          { from: "D46", to: "D116" }, { from: "C46", to: "C116" }, { from: "D116", to: "C116" }, { from: "C116", to: "g2" },
+          { from: "D116", to: "D152" }, { from: "C116", to: "C152" }, { from: "D152", to: "C152" }, { from: "D152", to: "D188" }, { from: "C152", to: "C188" },
+          { from: "D188", to: "C188" }, { from: "C188", to: "s2" }, { from: "D188", to: "C236", by: [["L", 340, 236]] }, { from: "C188", to: "C236" }, { from: "C236", to: "foot" },
+          // the two tunnels
+          { from: "A46", to: "D46", by: [["W", -16, 368]] }, { from: "A188", to: "D188", by: [["W", -16, 368]] },
         ],
       },
     },
@@ -107,9 +126,18 @@
         } else if (kind === "W") { line(v[0], y); x = v[1]; wraps = true; }
       }
       line(nodes[b].x, nodes[b].y);
-      return { i, a, b, segs, len, digit: !!p.digit, bare: !!p.bare, wraps };
+      return { i, a, b, segs, len, digit: !!p.digit, bare: !!p.bare, empty: !!p.empty, wraps };
     });
-    const net = { nodes, edges, door: at(def.door), noUp: new Set((def.noUp || []).map(at)) };
+    // every square corner a junction of its own, with two ways out: he stops there like anywhere else he runs into a wall ("All corners or
+    // flat walls he runs into should stop his progress", the owner); only a curve or a slant carries him along
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i], k = e.wraps ? -1 : e.segs.findIndex((g, j) => j && g.ux * e.segs[j - 1].ux + g.uy * e.segs[j - 1].uy < 0.5);
+      if (k < 0) continue;
+      const g = e.segs[k], rest = e.segs.splice(k), n = nodes.push({ name: "corner" + nodes.length, x: g.x, y: g.y, out: [] }) - 1;
+      edges.push({ ...e, i: edges.length, a: n, segs: rest.map((q) => ({ ...q, s: q.s - g.s })), len: e.len - g.s }); // (looked at in its turn, for its own corners)
+      e.b = n; e.len = g.s;
+    }
+    const net = { w: maze.w * 8, nodes, edges, door: at(def.door), noUp: new Set((def.noUp || []).map(at)) };
     // each node's ways out: the track, which way along it, and its direction there
     for (const e of edges) for (const d of [1, -1]) {
       const from = d > 0 ? e.a : e.b, n = nodes[from], q = pointAt(e, d > 0 ? Math.min(LOOK, e.len) : Math.max(0, e.len - LOOK));
@@ -120,7 +148,7 @@
     const dist = nodes.map(() => Infinity); dist[net.door] = 0;
     for (let pass = 0; pass < nodes.length; pass++) for (const e of edges) { dist[e.a] = Math.min(dist[e.a], dist[e.b] + e.len); dist[e.b] = Math.min(dist[e.b], dist[e.a] + e.len); }
     net.dist = dist;
-    // the dots: one at every junction, the rest evenly along the tracks; none in the tunnels, on the bare tracks or where he starts
+    // the dots: one at every junction and every square corner (as the arcade's), the rest evenly between; none in the tunnels, on the bare tracks or where he starts
     const dots = [], start = { x: maze.pacStart.x * 8, y: maze.pacStart.y * 8 + 4 };
     const put = (x, y, e, s) => {
       x = Math.round(x); y = Math.round(y);
@@ -129,9 +157,12 @@
     };
     nodes.forEach((n) => { const w = n.out.find((o) => !edges[o.e].bare); if (w && !n.out.some((o) => edges[o.e].bare)) put(n.x, n.y, w.e, w.d > 0 ? 0 : edges[w.e].len); });
     for (const e of edges) {
-      if (e.bare) continue;
-      const n = Math.max(1, Math.round(e.len / DOT_GAP));
-      for (let k = 1; k < n; k++) { const s = e.len * k / n, p = pointAt(e, s); if (!e.wraps || (p.x > 10 && p.x < 214)) put(p.x, p.y, e.i, s); }
+      if (e.bare || e.empty || e.wraps) continue;
+      const stops = [0, ...e.segs.filter((g, i) => i && g.ux * e.segs[i - 1].ux + g.uy * e.segs[i - 1].uy < 0.5).map((g) => g.s), e.len]; // (its ends and its corners)
+      for (let c = 1; c < stops.length; c++) {
+        const from = stops[c - 1], len = stops[c] - from, n = Math.max(1, Math.round(len / DOT_GAP));
+        for (let k = c > 1 ? 0 : 1; k < n; k++) { const s = from + len * k / n, p = pointAt(e, s); put(p.x, p.y, e.i, s); }
+      }
     }
     // the four energizers take the place of the dots nearest their spots
     net.powers = (def.energizers || []).map(([x, y]) => {
@@ -211,7 +242,6 @@
     return move(net, r, (node, hd, isBack) => {
       const o = w && closest(node, w, TURN, isBack);
       if (o) return o;
-      if (node.out.length === 2) return node.out.find((q) => !isBack(q)); // a corner carries him round
       return closest(node, hd, 0.6, isBack);                              // straight on, or he stops against the wall
     });
   }
@@ -267,7 +297,7 @@
     return { x: p.x + r.ox, y: p.y + r.oy, hx, hy, dir: best };
   }
   /** in a tunnel (its ends off the picture's sides, where ghosts slow down) */
-  const inTunnel = (net, r) => { const e = net.edges[r.e]; if (!e.wraps) return false; const x = pointAt(e, r.s).x; return x < 6 || x > 218; };
+  const inTunnel = (net, r) => { const e = net.edges[r.e]; if (!e.wraps) return false; const x = pointAt(e, r.s).x; return x < 6 || x > net.w - 6; };
 
   /** the autoplayer (the title's demo): the way to the nearest food, ghosts on the way counted as a long way round */
   function autopilot(net, r, foods, threats) {
@@ -317,6 +347,46 @@
       }
     }
     const hc = maze.houseCenter, pen = (x, y) => x >= (hc.x - 4) * 8 && x < (hc.x + 4) * 8 && y >= (hc.y - 2) * 8 && y < (hc.y + 3) * 8; // (the pen: the game's own tiles)
+    // CORNERS LIKE THE ARCADE'S ("corners should all act/be shaped like normal arcade corners", the owner). Distance alone bends the wall
+    // widely round the outside of a square corner and leaves the block inside it dead square. Outside a square corner (two
+    // straight ways, nothing beyond): a square with tight rounding, pixel for pixel the arcade's
+    const TIGHT = 5.5, square = (x, y, a, b) => { // (a, b: the ways out of it)
+      const sx = -(a[0] + b[0]), sy = -(a[1] + b[1]), tip = Math.floor(y + sy * 10) * w + Math.floor(x + sx * 10);
+      if (D[tip] < 11.5) return; // (another corridor just beyond it: left round, or the wall between them is pinched away; the pen's corner under the 0)
+      for (let j = 0; j < 14; j++) for (let k = 0; k < 14; k++) {
+        const X = Math.floor(x + sx * (k + 0.5)), Y = Math.floor(y + sy * (j + 0.5)); if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        const qx = k + 0.5 - TIGHT, qy = j + 0.5 - TIGHT, d = TIGHT + Math.sqrt(Math.max(qx, 0) ** 2 + Math.max(qy, 0) ** 2) + Math.min(Math.max(qx, qy), 0) - (j === 9 && k === 9 ? 0.3 : 0);
+        if (d < D[Y * w + X]) D[Y * w + X] = d;
+      }
+    };
+    const flat = (v) => Math.abs(v[0]) > 0.999 || Math.abs(v[1]) > 0.999, unit = (v) => [Math.round(v[0]), Math.round(v[1])];
+    for (const e of net.edges) e.segs.forEach((g, i) => {
+      const f = e.segs[i - 1]; if (!f || Math.abs(f.x + f.ux * f.len - g.x) > 1) return; // (off the side and on again: no corner)
+      const a = [-f.ux, -f.uy], b = [g.ux, g.uy]; if (flat(a) && flat(b) && Math.abs(a[0] * b[0] + a[1] * b[1]) < 0.01) square(g.x, g.y, unit(a), unit(b));
+    });
+    for (const n of net.nodes) {
+      const ways = n.out.map((o) => { const e = net.edges[o.e], g = o.d > 0 ? e.segs[0] : e.segs[e.segs.length - 1]; return o.d > 0 ? [g.ux, g.uy] : [-g.ux, -g.uy]; });
+      const f = ways.filter(flat).map(unit);
+      for (const a of f) for (const b of f) if (a[0] && b[1] && ways.every((v) => v[0] * a[0] > -0.1 && v[1] * b[1] > -0.1)) square(n.x, n.y, a, b);
+    }
+    // and a block's own corners clipped like the arcade's: as if a 3.5 px disc had to fit in them (a block too thin for one is left alone)
+    {
+      const seen = new Uint8Array(w * h), was = D.slice(), DISC = 3.5, deep = 8 + DISC - 0.001;
+      for (let i0 = 0; i0 < w * h; i0++) {
+        if (seen[i0] || was[i0] < 8) continue;
+        const all = [], todo = [i0]; let fits = false, edge = false; seen[i0] = 1;
+        while (todo.length) {
+          const i = todo.pop(), x = i % w; all.push(i); if (was[i] >= deep) fits = true; if (x === 0 || x === w - 1 || i < w || i >= w * (h - 1)) edge = true; // (edge: the outside, not a block)
+          for (const [q, ok] of [[i - 1, x > 0], [i + 1, x < w - 1], [i - w, i >= w], [i + w, i < w * (h - 1)]]) if (ok && !seen[q] && was[q] >= 8) { seen[q] = 1; todo.push(q); }
+        }
+        if (fits && !edge) for (const i of all) {
+          if (was[i] >= deep) continue;
+          const x = i % w, y = (i - x) / w; let near = 9;
+          for (let Y = Math.max(0, y - 5); Y <= Math.min(h - 1, y + 5); Y++) for (let X = Math.max(0, x - 5); X <= Math.min(w - 1, x + 5); X++) { const v = was[Y * w + X]; if (v >= deep - 0.7) near = Math.min(near, Math.sqrt((X - x) ** 2 + (Y - y) ** 2) + Math.max(0, deep - v)); }
+          if (was[i] - (8 + DISC - near) > 0.6) D[i] = 8 + DISC - near; // (only at a corner: along a curve the pixels' own roughness is less)
+        }
+      }
+    }
     const out = new Uint8Array(w * h), st = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x === 0 || y === 0 || x === w - 1 || y === h - 1) st.push(y * w + x);
     while (st.length) {
@@ -331,6 +401,14 @@
       else if (out[i]) px[i] = d < 12 ? 1 + Math.floor(d - 8) : 0;
       else px[i] = 5 + Math.min(4, Math.floor(d - 8));
     }
+    // (no gaps in a block's line: wherever its inside would touch a corridor, a line pixel; clipping a corner could shave one off)
+    const open = (i) => px[i] === 0 || px[i] === 10, gaps = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (px[i] > 5 && px[i] < 10 && !pen(x, y) && [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].some(([X, Y]) => !pen(X, Y) && open(Y * w + X))) gaps.push(i); }
+    for (const i of gaps) px[i] = 5;
+    // (and nothing sticking out of it: a line pixel with no inside right beside it isn't needed to close the block, only makes a bump)
+    const inside = (i) => px[i] > 5 && px[i] < 10, bumps = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (px[i] === 5 && !inside(i - 1) && !inside(i + 1) && !inside(i - w) && !inside(i + w)) bumps.push(i); }
+    for (const i of bumps) px[i] = [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1].some((q) => px[q] === 10) ? 10 : 0;
     return { w, h, px };
   }
 

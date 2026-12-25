@@ -144,8 +144,9 @@ try {
     await until("g.mode === 'normal'", 5000); await p.waitForTimeout(900); // (then the dark comes down in 0.6 s)
     check(await wall() < 10, "and goes dark once play starts");
     const lit = (fx, fy) => ev(([fx, fy]) => { const d = window.__R.screen.getContext("2d").getImageData(fx, fy, 1, 1).data; return d[0] + d[1] + d[2]; }, [fx, fy]);
-    const pacPx = await ev(() => { const pc = window.__core.g.chars.pac; return [Math.round(pc.x), Math.round(pc.y + 24)]; });
-    check(await lit(pacPx[0], pacPx[1]) > 200 && await lit(112, 40) < 60, "Lantern: Pac-Man lit, the far end of the maze dark");
+    // (where he is and how bright it is there read in one go, the brightest of a few pixels: read apart, he'd moved on, or his mouth was open there)
+    const pacLit = await ev(() => { const pc = window.__core.g.chars.pac, d = window.__R.screen.getContext("2d").getImageData(Math.round(pc.x) - 6, Math.round(pc.y + 24) - 6, 12, 12).data; let m = 0; for (let k = 0; k < d.length; k += 4) m = Math.max(m, d[k] + d[k + 1] + d[k + 2]); return m; });
+    check(pacLit > 200 && await lit(112, 40) < 60, "Lantern: Pac-Man lit, the far end of the maze dark");
     check(await ev(() => window.__core.optMenu.find((i) => i.key === "afterDark").options.some((o) => o.text === "Lantern")), "Lantern is a Blindfold choice");
     await ev(() => { window.__core.g.config.afterDark = false; });
     await p.keyboard.press("Escape"); await until("g.scene.name === 'attract'");

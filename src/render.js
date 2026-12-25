@@ -75,8 +75,33 @@
     const tmp = document.createElement("canvas"); tmp.width = 16; tmp.height = 16;
     const tctx = tmp.getContext("2d");
     tctx.imageSmoothingEnabled = false;
-    const camX = () => -Math.floor(g.startX || 0);
-    const camY = () => -Math.floor(g.startY || 0);
+    // THE NORMAL LOOK USES ALL THE SCREEN SPACE (the owner, 2026-12-25: "in normal mode, use all the screen space, otherwise scroll as
+    // currently happens with the larger-than-the-screen mazes"): with the CRT off, a maze bigger than the arcade's screen gets a picture
+    // as big as itself (V: its size, in game pixels), the whole of it shrunk a little if the window needs it (never under 70%: then
+    // as much as fits, scrolling the rest). x = 0 stays where the header's left edge is, so header, texts and menus are drawn as ever
+    // in the middle 224, the maze from -V.ox. Every other look, and everything but a maze in play, keeps the arcade's 224x288
+    const V = { w: GW, h: GH, ox: 0 }; let room = null;
+    const setRoom = (w, h) => { room = w && h ? { w, h } : null; };
+    function pickView(mini) { // (main.js, before each frame; true: the picture's size has changed)
+      let w = GW, h = GH;
+      if (room && !mini && g.scene && g.config.crtEffect === false && g.scene.name === "game" && g.state && !g.state.hideMaze) {
+        const cm = core.getCurrentMaze(), mw = cm.w * TILE, mh = cm.h * TILE + 40;
+        if (mw > GW || mh > GH) {
+          const s0 = Math.min(room.w / GW, room.h / GH), all = Math.min(s0, room.w / Math.max(GW, mw), room.h / Math.max(GH, mh));
+          if (all >= 0.7 * s0) { w = Math.max(GW, mw); h = Math.max(GH, mh); }
+          else { w = Math.max(GW, Math.min(mw, Math.floor(room.w / s0 / 2) * 2)); h = Math.max(GH, Math.min(mh, Math.floor((room.h / s0 - 40) / TILE) * TILE + 40)); }
+        }
+      }
+      if (w === V.w && h === V.h) return false;
+      V.w = w; V.h = h; V.ox = (w - GW) / 2;
+      for (const c of [ctx, dctx]) { c.canvas.width = w; c.canvas.height = h; c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, V.ox, 0); }
+      return true;
+    }
+    // where the core's camera is, for a picture bigger than its 224x248 window on the maze: the same share of what's left to scroll
+    const camAt = (start, maze, view, base) => (maze > view ? (start || 0) * (maze - view) / (maze - base) : 0);
+    const camXf = () => (V.w === GW ? -(g.startX || 0) : -camAt(g.startX, core.getCurrentMaze().w * TILE, V.w, GW) - V.ox);
+    const camYf = () => (V.h === GH ? -(g.startY || 0) : -camAt(g.startY, core.getCurrentMaze().h * TILE, V.h - 40, 248));
+    const camX = () => Math.ceil(camXf()), camY = () => Math.ceil(camYf());
 
     function blit(s, i, x, y, angle, ox, oy) {
       const sx = (i % s.cols) * s.fw, sy = Math.floor(i / s.cols) * s.fh;
@@ -192,8 +217,8 @@
             ctx.save();
             ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
             ctx.fillStyle = "rgb(255,0,128)";
-            ctx.beginPath(); ctx.moveTo(-g.startX + pac.x, -g.startY + pac.y + 24);
-            ctx.arc(-g.startX + pac.x, -g.startY + pac.y + 24, Math.max(0, r), (direction - 8) * Math.PI / 180, (direction + 8) * Math.PI / 180);
+            ctx.beginPath(); ctx.moveTo(camXf() + pac.x, camYf() + pac.y + 24);
+            ctx.arc(camXf() + pac.x, camYf() + pac.y + 24, Math.max(0, r), (direction - 8) * Math.PI / 180, (direction + 8) * Math.PI / 180);
             ctx.closePath(); ctx.fill(); ctx.restore();
             setColor(1, 1, 1);
           }
@@ -356,8 +381,8 @@
     // web edition easter egg: the wall block round "OY" (as drawn this frame, in screen px) plays oy.mp3 when tapped (main.js)
     let oyBlock = null;
     function oyAt(tx, ty) { // clipped to the maze area (the large mazes scroll)
-      const B = { x0: Math.max(0, camX() + (tx - 1) * TILE), x1: Math.min(GW, camX() + (tx + 3) * TILE),
-        y0: Math.max(24, camY() + (ty - 1) * TILE), y1: Math.min(272, camY() + (ty + 2) * TILE) };
+      const B = { x0: Math.max(-V.ox, camX() + (tx - 1) * TILE), x1: Math.min(V.w - V.ox, camX() + (tx + 3) * TILE),
+        y0: Math.max(24, camY() + (ty - 1) * TILE), y1: Math.min(V.h - 16, camY() + (ty + 2) * TILE) };
       oyBlock = B.x0 < B.x1 && B.y0 < B.y1 ? B : null;
     }
 
@@ -492,7 +517,7 @@
       if (neonGlow.width !== w || neonGlow.height !== h) { neonGlow.width = neonLight.width = w; neonGlow.height = neonLight.height = h; }
       const im = ngctx.createImageData(w, h);
       for (let i = 0; i < w * h; i++) {
-        const x = i % w, side = Math.min(1, (Math.min(x, w - 1 - x) + 0.5) / 12), v = 1 - Math.exp(-(0.75 * near[i] + 1.5 * far[i] + 0.2 * fl[i]));
+        const x = i % w, side = Math.min(1, (Math.min(x, w - 1 - x) + 0.5) / 12), v = 1 - Math.exp(-(0.75 * near[i] + 1.5 * far[i] + 0.42 * fl[i]));
         im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = Math.round(255 * v * side * side * (3 - 2 * side));
       }
       ngctx.putImageData(im, 0, 0);
@@ -955,7 +980,7 @@
     }
     function clearScreen() {
       const v = g.config.crtEffect && g.config.crtEffect !== "vector" ? 13 : 0; // (vector: true black, so faint fades still count)
-      ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(0, 0, GW, GH);
+      ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(-V.ox, 0, V.w, V.h);
     }
     // the living backgrounds (web edition, 2026-11-22: "space" and "ocean", src/living.js): canvases painted afresh each
     // frame on their own clock, which stands still while the game is paused; made the first time they're shown
@@ -978,8 +1003,8 @@
       if (name === "sun") sunShown = drawCount;
       const ws = wideFor(name), size = ws ? ws.w + "x" + ws.h : "";
       if (living[name] && living[name].size !== size) delete living[name]; // (a new window size or look: made afresh)
-      const L = living[name] || (living[name] = Object.assign(BoozeLiving.create(name, ws && ws.w, ws && ws.h), { at: 0, t0: null, size }));
-      L.canvas.cropX = (L.canvas.width - GW) / 2; L.canvas.cropY = (L.canvas.height - GH) / 2;
+      const L = living[name] || (living[name] = Object.assign(BoozeLiving.create(name, ws && ws.w, ws && ws.h, name === "midnight" ? { play: BoozeFreeform.MAZES[2027].w * TILE } : undefined), { at: 0, t0: null, size }));
+      L.canvas.cropX = (L.canvas.width - V.w) / 2; L.canvas.cropY = (L.canvas.height - V.h) / 2;
       if (ws) wideShown = { canvas: L.canvas, at: drawCount, dim: 0 };
       L.canvas.living = true; // (the vector presenter re-uploads it every frame)
       L.drawn = drawCount; // (Elroids: its saucer is only clickable while it's on screen)
@@ -1001,21 +1026,26 @@
     let sunShown = -1;
     const shimmerCopy = document.createElement("canvas"), shctx = shimmerCopy.getContext("2d");
     function heatShimmer() {
-      if (shimmerCopy.width !== GW || shimmerCopy.height !== GH) { shimmerCopy.width = GW; shimmerCopy.height = GH; }
-      shctx.clearRect(0, 0, GW, GH); shctx.drawImage(screen, 0, 0);
+      if (shimmerCopy.width !== V.w || shimmerCopy.height !== V.h) { shimmerCopy.width = V.w; shimmerCopy.height = V.h; }
+      shctx.clearRect(0, 0, V.w, V.h); shctx.drawImage(screen, 0, 0);
       const t = styleClock(), band = qual() ? 4 : 2, A = 0.7; // (1.3, 1.0 and 0.8 tried; back to the first, 0.7: the author)
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
-      for (let y = 0; y < GH; y += band) {
+      for (let y = 0; y < V.h; y += band) {
         const yy = y + t * 14; // (the pattern rising, like hot air)
         const patch = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(yy * 0.021 + 0.7 * Math.sin(t * 0.23)));
         const dx = A * patch * (0.6 * Math.sin(yy * 0.13 - t * 2.3) + 0.3 * Math.sin(yy * 0.31 + t * 3.7) + 0.25 * Math.sin(yy * 0.047 - t * 0.9));
         if (Math.abs(dx) < 0.05) continue;
-        ctx.drawImage(shimmerCopy, 0, y, GW, band, dx, y, GW, band);
+        ctx.drawImage(shimmerCopy, 0, y, V.w, band, dx, y, V.w, band);
       }
       ctx.restore(); ctx.imageSmoothingEnabled = false;
     }
     // a background into the picture: a wide living one by its middle
-    const paintBg = (c, bg) => { if (bg.cropX) c.drawImage(bg, bg.cropX, bg.cropY, GW, GH, 0, 0, GW, GH); else c.drawImage(bg, 0, 0, GW, GH); };
+    // (a still picture behind a bigger picture: grown to cover it, its middle)
+    const paintBg = (c, bg) => {
+      if (bg.living) { c.drawImage(bg, bg.cropX, bg.cropY, V.w, V.h, -V.ox, 0, V.w, V.h); return; }
+      const k = Math.max(V.w / GW, V.h / GH), sw = bg.width * V.w / (GW * k), sh = bg.height * V.h / (GH * k);
+      c.drawImage(bg, (bg.width - sw) / 2, (bg.height - sh) / 2, sw, sh, -V.ox, 0, V.w, V.h);
+    };
     function drawBackground() {
       if (!g.currentBackground) g.currentBackground = g.config.background;
       const bg = backgroundOf(g.currentBackground);
@@ -1027,11 +1057,11 @@
         const rb = raveBeat(), hue = HUES[rb.bar % HUES.length];
         const w = ctx.createRadialGradient(GW / 2, GH / 2, 10, GW / 2, GH / 2, 200);
         w.addColorStop(0, `hsla(${hue},100%,50%,${0.08 + 0.22 * rb.kick})`); w.addColorStop(1, "hsla(0,0%,0%,0)");
-        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = w; ctx.fillRect(0, 0, GW, GH);
+        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = w; ctx.fillRect(-V.ox, 0, V.w, V.h);
         // bokeh: soft coloured circles of all sizes floating about behind the maze, each on its own slow, wandering path,
         // swelling a little on the beat (the author, 2026-11-17: they replaced specks drifting left to right)
         for (const o of BOKEH) {
-          const t = rb.b * 0.12, x = o.x + Math.sin(t * o.fx + o.p) * o.ax, y = o.y + Math.cos(t * o.fy + o.p * 1.3) * o.ay;
+          const t = rb.b * 0.12, x = o.x * V.w / GW - V.ox + Math.sin(t * o.fx + o.p) * o.ax, y = o.y + Math.cos(t * o.fy + o.p * 1.3) * o.ay;
           const r = o.r * (1 + 0.12 * rb.kick), hue = (o.h + rb.b * 4) % 360;
           const gr = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
           gr.addColorStop(0, `hsla(${hue},90%,60%,${o.a})`); gr.addColorStop(1, `hsla(${hue},90%,60%,0)`);
@@ -1082,7 +1112,7 @@
     // (in play only: his intermission bubbles stay the original blue, the author)
     const elroy2 = () => !!(g.scene.name === "game" && !String(g.mode).startsWith("intermission") && g.chars && g.chars.blinky && g.level && g.dots && g.dots.length <= g.level.elroy2 && !g.suspendElroy);
     function drawBubble(b) {
-      const cx = -g.startX + b.x, cy = -g.startY + b.y + 24;
+      const cx = camXf() + b.x, cy = camYf() + b.y + 24;
       if (b.age > b.life) { // pop: a little ring of specks flying out
         const t = (b.age - b.life) / 4, rr = b.r + 1 + t * 2;
         ctx.globalAlpha = (1 - t) * 0.7; ctx.fillStyle = b.fire ? "#ffb040" : "#b0b0ff";
@@ -1128,7 +1158,7 @@
     function drawFlames() {
       for (const f of flames) {
         ctx.fillStyle = `rgb(${f.c[0] | 0},${f.c[1] | 0},${f.c[2] | 0})`;
-        ctx.beginPath(); ctx.arc(-g.startX + f.x, -g.startY + f.y + 24, f.size, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(camXf() + f.x, camYf() + f.y + 24, f.size, 0, Math.PI * 2); ctx.fill();
       }
     }
 
@@ -1153,7 +1183,7 @@
         const alpha = p.alpha !== undefined ? p.alpha : 1;
         const c = p.colors;
         ctx.fillStyle = `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${alpha})`;
-        ctx.beginPath(); ctx.arc(-g.startX + p.x, -g.startY + p.y + 24, p.size, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(camXf() + p.x, camYf() + p.y + 24, p.size, 0, Math.PI * 2); ctx.fill();
       }
       for (const b of bubbles) drawBubble(b);
       setColor(1, 1, 1);
@@ -1315,7 +1345,7 @@
         // go on top at full brightness
         const v = g.config.crtEffect ? 13 : 0;
         const k = lanternDark();
-        ctx.fillStyle = `rgba(${v},${v},${v},${(1 - LANTERN_BG) * k})`; ctx.fillRect(0, 0, GW, 24); ctx.fillRect(0, 272, GW, GH - 272);
+        ctx.fillStyle = `rgba(${v},${v},${v},${(1 - LANTERN_BG) * k})`; ctx.fillRect(-V.ox, 0, V.w, 24); ctx.fillRect(-V.ox, V.h - 16, V.w, 16);
         if (wideShown && wideShown.at === drawCount) wideShown.dim = (1 - LANTERN_BG) * k; // (and the window round the game the same)
       }
 
@@ -1343,7 +1373,7 @@
       }
 
       if (!g.state.hideMaze) {
-        clip(0, 24, 224, 248);
+        clip(-V.ox, 24, V.w, V.h - 40);
         if (g.mode === "levelAnimation" && g.modeTimer % 20 > 10) drawMaze(cm, core.maze.maxColors);
         else if (g.mode !== "pause") { if (!g.mazeFrightened) drawMaze(cm, g.currentMazeColor); }
 
@@ -1365,7 +1395,7 @@
         if (g.config.afterDark === 5) drawBrackets(cm);
         unclip();
         if (!g.state.hideLives) {
-          for (let i = 1; i <= Math.min(5, g.lives); i++) drawSpriteAtTile("spr16", 85, i * 2, 34);
+          for (let i = 1; i <= Math.min(5, g.lives); i++) drawSpriteAtTile("spr16", 85, i * 2, 34 + (V.h - GH) / TILE);
         }
       }
 
@@ -1373,7 +1403,7 @@
       for (let i = 1; i <= ld.length; i++) {
         let f = ld[i - 1];
         if (g.config.plusMode) f = core.levels.plusModeFruitMap(f);
-        drawSpriteAtTile(f.sheet, f.quad, 26 - i * 2, 34);
+        drawSpriteAtTile(f.sheet, f.quad, 26 - i * 2, 34 + (V.h - GH) / TILE);
       }
       if (T(g.fruitTimer)) {
         const fl = cm.fruitLoc;
@@ -1390,7 +1420,7 @@
         for (let i = 0; i <= 2; i++) drawSprite("spr16", quad + i, fl.x - 8 + 16 * (i - 1), fl.y + 24 - 8, true);
       }
 
-      clip(0, 24, 224, 248);
+      clip(-V.ox, 24, V.w, V.h - 40);
       const routes = debug && g.state.showGhosts && !g.state.hideMaze ? ghostRoutes() : null;
       if (routes) { drawNoUp(cm); drawRoutes(routes); }
       if (g.state.showPac) drawChar(g.chars.pac, g.chars.pac.x, g.chars.pac.y, g.chars.pac.phased, true);
@@ -1486,14 +1516,14 @@
       ctx.globalAlpha = 1;
       for (let i = 0; i < 4; i++) { // torn bands, yanked sideways
         const y = 24 + Math.floor(Math.random() * 236), h = 2 + Math.floor(Math.random() * 12), dx = Math.round((Math.random() - 0.5) * 20);
-        ctx.drawImage(cv, 0, y, GW, h, dx, y, GW, h);
+        ctx.drawImage(cv, 0, y, V.w, h, dx - V.ox, y, V.w, h);
       }
       const t = performance.now();
       const by = 24 + Math.floor((t / 3) % 260) - 12; // a noise bar rolling up the picture
-      ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(0, GH - by, GW, 12);
+      ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(-V.ox, V.h - by, V.w, 12);
       for (let i = 0; i < 16; i++) { // streaks of static
         ctx.fillStyle = "rgba(255,255,255," + (0.15 + Math.random() * 0.4).toFixed(2) + ")";
-        ctx.fillRect(Math.floor(Math.random() * GW), 24 + Math.floor(Math.random() * 248), 3 + Math.floor(Math.random() * 28), 1);
+        ctx.fillRect(Math.floor(Math.random() * V.w) - V.ox, 24 + Math.floor(Math.random() * 248), 3 + Math.floor(Math.random() * 28), 1);
       }
       if (Math.floor(t / 250) % 2 === 0) { // the rewind sign, two pixel triangles pointing left, top right of the maze
         ctx.fillStyle = "#fff";
@@ -1919,17 +1949,17 @@
       const pac = g.chars.pac, cx = camX() + pac.x, cy = camY() + pac.y + 24;
       // the dark: the screen's own blank and the background picture, faded (the author: the background and lettering stay,
       // dimmed; only the maze, dots and ghosts are hidden)
-      dctx.globalCompositeOperation = "source-over"; dctx.clearRect(0, 0, GW, GH);
+      dctx.globalCompositeOperation = "source-over"; dctx.clearRect(-V.ox, 0, V.w, V.h);
       const v = g.config.crtEffect && g.config.crtEffect !== "vector" ? 13 : 0; // (clearScreen's blank)
-      dctx.fillStyle = `rgb(${v},${v},${v})`; dctx.fillRect(0, 0, GW, GH);
+      dctx.fillStyle = `rgb(${v},${v},${v})`; dctx.fillRect(-V.ox, 0, V.w, V.h);
       const bg = backgroundOf(g.currentBackground);
       if (bg && g.config.crtEffect !== "vector") { dctx.globalAlpha = LANTERN_BG; paintBg(dctx, bg); dctx.globalAlpha = 1; }
       dctx.globalCompositeOperation = "destination-out";
       const glow = dctx.createRadialGradient(cx, cy, LANTERN_R - LANTERN_SOFT, cx, cy, LANTERN_R);
       // (a wide, gradual fade: the light starts dimming halfway out; the author wanted more fade than 2 tiles, not less)
       glow.addColorStop(0, "rgba(0,0,0,1)"); glow.addColorStop(0.5, "rgba(0,0,0,0.5)"); glow.addColorStop(1, "rgba(0,0,0,0)");
-      dctx.fillStyle = glow; dctx.fillRect(0, 0, GW, GH);
-      ctx.globalAlpha = k; ctx.drawImage(dark, 0, 0); ctx.globalAlpha = 1;
+      dctx.fillStyle = glow; dctx.fillRect(-V.ox, 0, V.w, V.h);
+      ctx.globalAlpha = k; ctx.drawImage(dark, -V.ox, 0); ctx.globalAlpha = 1;
       // the lettering (PLAYER ONE, READY!), faded where it's dark
       setColor(1, 1, 1, LANTERN_TEXT);
       if (g.mode === "playerUp") { print("player one", cm.w / 2 - 5, cm.playerone, 3, true); print("ready!", cm.w / 2 - 3, cm.ready, 6, true); }
@@ -2008,7 +2038,7 @@
       for (const r of routes) {
         const [tx, ty] = r.target;
         const inside = tx >= 0 && ty >= 0 && tx < cm.w && ty < cm.h;
-        const cx = Math.min(GW - 5, Math.max(4, tileX(tx))) + 0.5, cy = Math.min(GH - 5, Math.max(4, tileY(ty))) + 0.5;
+        const cx = Math.min(V.w - V.ox - 5, Math.max(4 - V.ox, tileX(tx))) + 0.5, cy = Math.min(V.h - 5, Math.max(4, tileY(ty))) + 0.5;
         ctx.strokeStyle = r.dead ? "#ffffff" : r.color;
         ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI * 2); ctx.stroke();
         if (inside) { ctx.beginPath(); ctx.moveTo(cx - 6, cy); ctx.lineTo(cx + 6, cy); ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6); ctx.stroke(); }
@@ -2028,7 +2058,7 @@
       const shaking = shake > 0 && raveOn() && !g.paused; // (held while paused)
       if (shaking) {
         const amp = 4 * shake / SHAKE, dx = Math.round((Math.random() * 2 - 1) * amp), dy = Math.round((Math.random() * 2 - 1) * amp);
-        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, GW, GH);
+        ctx.fillStyle = "#000"; ctx.fillRect(-V.ox, 0, V.w, V.h);
         for (const c of [ctx, mctx]) { c.save(); c.translate(dx, dy); }
         shake -= 1;
       } else if (!g.paused) shake = 0;
@@ -2061,7 +2091,7 @@
       const rb = raveBeat(), t = rb.b;
       ctx.save(); ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i < 4; i++) { // spotlights
-        const ox = 20 + i * 61, a = Math.PI / 2 + 0.55 * Math.sin(t * Math.PI / 8 + i * 1.7), wd = 0.17, L = 340;
+        const ox = (20 + i * 61) * V.w / GW - V.ox, a = Math.PI / 2 + 0.55 * Math.sin(t * Math.PI / 8 + i * 1.7), wd = 0.17, L = 340;
         const hue = HUES[(rb.bar + i) % HUES.length];
         const gr = ctx.createLinearGradient(ox, 0, ox + Math.cos(a) * L, Math.sin(a) * L);
         gr.addColorStop(0, `hsla(${hue},100%,60%,${0.16 + 0.1 * rb.kick})`); gr.addColorStop(1, `hsla(${hue},100%,50%,0)`);
@@ -2070,10 +2100,10 @@
       }
       if (Math.floor(rb.bar / 2) % 2 === 1) { // lasers, every other two bars
         ctx.lineWidth = 1;
-        for (const [ox, sgn, hue] of [[0, 1, 120], [GW, -1, 330]]) for (let k = 0; k < 5; k++) {
+        for (const [ox, sgn, hue] of [[-V.ox, 1, 120], [V.w - V.ox, -1, 330]]) for (let k = 0; k < 5; k++) {
           const a = -Math.PI / 2 + sgn * (0.25 + k * 0.14 + 0.3 * Math.sin(t * Math.PI / 2 + k));
           ctx.strokeStyle = `hsla(${hue},100%,60%,${0.35 + 0.3 * rb.kick})`;
-          ctx.beginPath(); ctx.moveTo(ox, GH); ctx.lineTo(ox + Math.cos(a) * 420, GH + Math.sin(a) * 420); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ox, V.h); ctx.lineTo(ox + Math.cos(a) * 420 * V.w / GW, V.h + Math.sin(a) * 420); ctx.stroke();
         }
       }
       ctx.restore();
@@ -2165,7 +2195,7 @@
     // the wide background drawn this frame (main.js paints it round the game's canvas), or null
     const wideBackground = () => (wideShown && wideShown.at === drawCount ? wideShown : null);
     const setWide = (w, h) => { wideSize = w && h ? { w: Math.max(GW, Math.round(w)), h: Math.max(GH, Math.round(h)) } : null; };
-    return { fineSign, setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
+    return { fineSign, setDiorama: (on) => { diorama = !!on; }, diorama: () => diorama, styleClock, heavy: () => { Q.heavy = true; }, cyberFlashes: () => (living.cyber && living.cyber.flashes) || 0, fireworks: () => (living.midnight ? living.midnight.heard.splice(0) : []), quality: () => ({ ...Q }), setQuality: (n) => { Q.level = n; Q.floor = 0; }, wideBackground, setWide, setRoom, pickView, view: () => V, screen, textMask, draw, drawWith, saucer, quietSaucer, filmOn: () => film, backdrop: () => backdrop, setDebug: (on) => { debug = !!on; }, setRave: (r) => { rave = r; }, setReplay: (f) => { replayInfo = f; }, setMartini: (f) => { martiniAction = f; }, setLarry: (f) => { larryAction = f; }, ghostColor, print, drawSprite, drawChar, ctx, GW, GH, menuLayout, creditsLinks, oyBlock: () => oyBlock,
       // account corner: fn() -> the logged-in name or null (fn.online false: no corner); hot = under the mouse
       setAccount(fn, online) { accountName = fn; accountOnline = !!online; }, accountBox: () => accountBox, setAccountHot(h) { accountHot = !!h; } };
   }

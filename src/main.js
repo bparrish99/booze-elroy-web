@@ -101,7 +101,7 @@
       favorites: { get: () => ACC.favorites(), load: () => ACC.loadFavorites(), remove: (n) => ACC.removeFavorite(n) },
       picks: { get: () => ACC.picks(), load: () => ACC.loadPicks() }, pickPlayed: () => earned(["trust"]), // Pinback's Picks (trust me)
       addFavorite: (key) => openFavorite(key),
-      saveSettings: () => { try { localStorage.setItem("booze-elroy-options", JSON.stringify(core.g.config)); } catch { /* ignore */ } },
+      saveSettings: () => saveOptions(core.g.config, true),
       miniPlaced: (board, rank, score) => ACC.placedOn(board, rank, score, board.toUpperCase()), // (the hidden games' boards: logged in, the activity page)
       og: () => ogOn, // (OG ELROY: its own boards, out of everyone else's sight; read once the game runs, so after ogOn is set below)
     });
@@ -165,6 +165,29 @@
     let sharedCfg = null;
     try { sharedCfg = SK.configFromCode(new URLSearchParams(location.search).get("cfg")); } catch { /* ignore */ }
     const loadSaved = () => { try { return JSON.parse(localStorage.getItem("booze-elroy-options") || "null"); } catch { return null; } };
+    // THE FRONT MAZE (the owner, 2026-12-25: "I want this to be the default thing you see when you go to booze-elroy.com for a week or two ...
+    // but if someone presses the beach umbrella, it reverts to plain/normal/default when you get to the beach panel"): everyone's visits
+    // open on this maze pack, whatever they have saved, until they pick another themselves (remembered). Their own pack stays saved
+    // underneath, and that is what the beach's panel plays. TO SET IT BACK: FRONT = null. (Off in the tests' browser, unless one asks)
+    const FRONT = navigator.webdriver && !window.__front ? null : "2027";
+    const FRONT_KEY = "booze-elroy-front-left", SITE = !PANEL && !CABINET; // (the key: the front maze this player has left for another)
+    const frontOn = () => { try { return !!FRONT && SITE && !testMaze && !sharedCfg && localStorage.getItem(FRONT_KEY) !== FRONT; } catch { return !!FRONT && SITE && !testMaze && !sharedCfg; } };
+    const loadOptions = () => {
+      const s = loadSaved();
+      if (frontOn()) return { ...s, mazepack: FRONT };
+      return FRONT && !SITE && s && s.mazepack === FRONT ? { ...s, mazepack: "pac" } : s;
+    };
+    function saveOptions(c, chosen) { // (chosen: by the player, in the options or a favorite)
+      try {
+        c = core.toSave(c);
+        if (FRONT && SITE && !testMaze) {
+          if (c.mazepack === FRONT) { const own = (loadSaved() || {}).mazepack, back = chosen && localStorage.getItem(FRONT_KEY) === FRONT; // (back: picked again after leaving it; what's saved then is only whatever the list went past)
+            c.mazepack = own && own !== FRONT && !back ? own : "pac"; if (chosen) localStorage.removeItem(FRONT_KEY); }
+          else if (chosen) localStorage.setItem(FRONT_KEY, FRONT);
+        }
+        localStorage.setItem("booze-elroy-options", JSON.stringify(c));
+      } catch { /* ignore */ }
+    }
     const showToast = (text) => { core.g.toast = { text, until: performance.now() + 2000 }; };
     function shareLink(query) {
       // the real site, except when running locally or on a Netlify deploy/branch preview ("name--site.netlify.app")
@@ -357,8 +380,8 @@
       testMode: () => fpsOn && !(replay && replay.playing()) /* test mode (xyzzy): Pro Mode always; never in a replay (it changes the timing) */,
       exact: () => { const on = replay && replay.playing() ? replay.neat() : !ogOn; core.g.ogOn = !on; return on; } /* the arcade-exact game (NEAT) is the default since 2026-11-23, the original behind "ogelroy"; a replay plays as it was recorded, either way, the viewer's setting untouched (g.ogOn: the header's "og") */, quitGameTo: () => LB.quitGameTo(), createArena: () => LB.createArena("options"),
       saveHighScore: (s) => { if (!slowed && !(replay && replay.playing())) LB.saveBest(s); }, // (someone else's replayed score isn't the viewer's best)
-      saveConfig: (c) => { if (LB.borrowed() || (replay && replay.playing())) return; try { localStorage.setItem("booze-elroy-options", JSON.stringify(c)); } catch { /* ignore */ } },
-      loadConfig: () => (sharedCfg ? Object.assign(loadSaved() || {}, sharedCfg) : loadSaved()),
+      saveConfig: (c) => { if (LB.borrowed() || (replay && replay.playing())) return; saveOptions(c, true); },
+      loadConfig: () => (sharedCfg ? Object.assign(loadSaved() || {}, sharedCfg) : loadOptions()),
       shareConfig,
       setFullscreen: (on) => { try { if (on) document.documentElement.requestFullscreen(); else if (document.fullscreenElement) document.exitFullscreen(); } catch { /* ignore */ } },
     });
@@ -542,8 +565,11 @@
     function fit() {
       const dpr = window.devicePixelRatio || 1;
       const st = document.getElementById("stage"); const availH = st.clientHeight, availW = st.clientWidth;
-      const scale = Math.min(availH / 288, availW / 224);
-      let cssW = Math.floor(224 * scale), cssH = Math.floor(288 * scale);
+      // (the normal look may show a maze bigger than the arcade's screen whole: the picture's size is the renderer's to say, R.view)
+      const plain = core.g.config && core.g.config.crtEffect === false && !CABINET && !dioOn();
+      R.setRoom(plain ? availW : 0, availH); R.pickView(miniOn());
+      const V = R.view(), scale = Math.min(availH / V.h, availW / V.w);
+      let cssW = Math.floor(V.w * scale), cssH = Math.floor(V.h * scale);
       fullBezel = wantsFullBezel(); fitLook = core.g.config && core.g.config.crtEffect; // the bezel is baked per look
       let cw = fullBezel ? Math.min(availW, Math.round(cssW * MARGIN)) : cssW, chh = fullBezel ? Math.min(availH, Math.round(cssH * MARGIN)) : cssH;
       let left = Math.round((availW - cw) / 2), top = Math.round((availH - chh) / 2);
@@ -576,13 +602,14 @@
       wide = null;
       if (dioNow) R.setWide(null); // (the scene is the window: no wide background)
       else if (core.g.config && core.g.config.crtEffect === false) {
-        const s = cssW / 224, ww = 224 + 2 * Math.ceil(Math.max(0, availW / s - 224) / 2 + 1), wh = 288 + 2 * Math.ceil(Math.max(0, availH / s - 288) / 2 + 1);
+        const s = cssW / V.w, ww = V.w + 2 * Math.ceil(Math.max(0, availW / s - V.w) / 2 + 1), wh = V.h + 2 * Math.ceil(Math.max(0, availH / s - V.h) / 2 + 1);
         wide = { s, ww, wh, left: (availW - cssW) / 2, top: (availH - cssH) / 2, W, H, dpr };
         R.setWide(ww, wh);
       } else R.setWide(null);
       wideOn = false;
     }
     let wide = null, wideOn = false;
+    const miniOn = () => EL.active() && !elNaming; // (a hidden game: the arcade's size)
     // scenes (the author, 2026-12-05): in the plain look the window is the scene and the game is set into it (SCENES), always,
     // menus too, painted on #bezel; fit() puts the canvas in its place. dioOn: the scene showing, or false
     let dio = null, dioShown = false, dioWarp = null;
@@ -641,6 +668,7 @@
       audio.setScene(film ? null : far || (!EL.active() ? g.currentBackground : null), far);
       const n = (dio ? dio.living.flashes : 0) + R.cyberFlashes();
       if (n > cyFlashes) audio.thunder(); cyFlashes = n;
+      for (const f of R.fireworks()) audio.firework(f); // (midnight's, the 2027 maze)
       const ps = dio ? dio.living.passes : 0; // (the flying car passing in front of the screen: its engine close)
       if (ps > cyPasses) audio.skycar(true, dio.living.passDir); cyPasses = ps;
     }
@@ -677,7 +705,7 @@
     }
     if (sharedCfg) {
       // keep the shared settings as the player's own, and drop ?cfg so a reload doesn't undo later changes
-      try { localStorage.setItem("booze-elroy-options", JSON.stringify(core.g.config)); } catch { /* ignore */ }
+      saveOptions(core.g.config);
       try { history.replaceState(null, "", location.pathname + location.hash); } catch { /* ignore */ }
     }
 
@@ -795,7 +823,7 @@
       const [k, d] = sk, list = k === "background" ? core.g.backgroundOptions.concat(["random"]) : MAZE_STYLES;
       const i = list.indexOf(core.g.config[k]), v = list[((i < 0 ? 0 : i + d) + list.length) % list.length];
       core.g.config[k] = v;
-      if (!replay.playing()) { const own = LB.ownSettings(); own[k] = v; try { localStorage.setItem("booze-elroy-options", JSON.stringify({ ...own })); } catch { /* ignore */ } }
+      if (!replay.playing()) { const own = LB.ownSettings(); own[k] = v; saveOptions(own); }
       core.applyLooks(k);
       core.g.note = { label: k === "background" ? "bg" : "maze", value: styleName(k, v), until: performance.now() + 1500 }; // (in the corner: render.js drawNote)
       return true;
@@ -849,7 +877,8 @@
         const nx = qx + qy * qy * qx * kx, ny = qy + qx * qx * qy * ky;
         sx = (nx + 1) / 2; sy = (ny + 1) / 2;
       }
-      return { x: sx * 224, y: (1 - sy) * 288 };
+      const V = R.view();
+      return { x: sx * V.w - V.ox, y: (1 - sy) * V.h };
     }
     function openUrl(url) { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }
     function linkAt(e) {
@@ -1108,7 +1137,7 @@
       b.win().__shore.open({ place: beachPlace, rect: titleRect, screen: () => R.screen, background: () => core.g.currentBackground,
         arrived() { atBeach = true; for (const k in down) down[k] = false; if (audio.ctx) audio.ctx.suspend().catch(() => {}); },
         // on the way back: this page is the title again before it's seen, with whatever changed out there (login, options, best scores)
-        leaving() { const was = JSON.stringify(core.g.config); Object.assign(core.g.config, loadSaved() || {}); if (JSON.stringify(core.g.config) !== was) core.applyLooks(); ACC.reread(); try { setOg(localStorage.getItem("booze-elroy-og") === "1"); } catch { /* ignore */ } syncLook(); core.setScene("attract", true); /* (from the top: left standing where it was, it could slip into its demo on the way) */ last = performance.now(); acc = 0; atBeach = false; },
+        leaving() { const was = JSON.stringify(core.g.config); Object.assign(core.g.config, loadOptions() || {}); core.plainOnTracks(); if (JSON.stringify(core.g.config) !== was) core.applyLooks(); ACC.reread(); try { setOg(localStorage.getItem("booze-elroy-og") === "1"); } catch { /* ignore */ } syncLook(); core.setScene("attract", true); /* (from the top: left standing where it was, it could slip into its demo on the way) */ last = performance.now(); acc = 0; atBeach = false; },
         home() { b.el.classList.remove("on"); if (audio.ctx) audio.ctx.resume().catch(() => {}); window.focus(); } });
     }
     umb.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); }, true);
@@ -1130,7 +1159,7 @@
     function cycleLook() {
       const crt = core.g.config.crtEffect;
       core.g.config.crtEffect = crt === false ? true : crt === true ? "tv" : crt === "tv" ? "vector" : crt === "vector" ? "discarded" : false;
-      try { localStorage.setItem("booze-elroy-options", JSON.stringify({ ...LB.ownSettings(), crtEffect: core.g.config.crtEffect })); } catch { /* ignore */ }
+      saveOptions({ ...LB.ownSettings(), crtEffect: core.g.config.crtEffect });
       syncLook();
     }
     window.addEventListener("keydown", (e) => {
@@ -1200,6 +1229,7 @@
       if (EL.active()) { // Elroids: the game stands still (no steps), only Elroids moves (or its name entry: that scene alone)
         if (elNaming) { while (acc >= step) { core.update(); acc -= step; } } else while (acc >= step) { EL.step(); acc -= step; }
         if (wantsFullBezel() !== fullBezel || (core.g.config && core.g.config.crtEffect) !== fitLook) fit();
+        if (R.pickView(miniOn())) fit();
         rave.duck(true, false);
         if (elNaming) R.draw(); else R.drawWith(EL.draw, curMini && curMini.background);
         paintWide(); P.present(); cyberSound();
@@ -1223,6 +1253,7 @@
         rave.duck(g.scene.name === "mina" || /intermission/i.test(g.mode || "") || poppedOut || (real && !live), real);
       }
       core.g.ogOn = replay && replay.playing() ? !replay.neat() : ogOn; // (the header's "og" while the original game is on, render.js; a replay as recorded)
+      if (R.pickView(false)) fit(); // (a big maze on or off the screen in the normal look)
       R.draw(); paintWide(); P.present(); cyberSound(); // (paintWide first: cyber moves the game's place before it's drawn)
       { // no mouse cursor over the game while a real game is on (the author, 2026-12-04: never having to move it out of the way);
         // back for the menus, name entry, a replay and the hidden games; the top buttons keep theirs

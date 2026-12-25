@@ -30,38 +30,72 @@ for (const name of Object.keys(F.MAZES)) {
 }
 
 const net = F.build(F.MAZES[2027]);
+test("walls: a square corner is the arcade's, pixel for pixel, and so is a block's", () => {
+  const W = F.walls(net, F.MAZES[2027]), row = (x, y, n) => Array.from({ length: n }, (_, i) => ([1, 4, 5].includes(W.px[y * W.w + x + i]) ? "#" : ".")).join("");
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((y) => row(0, y, 8)), ["....####", "..##....", ".#......", ".#...###", "#...#...", "#..#....", "#..#...."]);
+  assert.deepEqual([20, 21, 22, 23].map((y) => row(20, y, 8)), ["..######", ".#......", "#.......", "#......."]);
+  // no gaps in a wall: every pixel of a block's line has a line pixel on two sides of it at least
+  const line = (x, y) => W.px[y * W.w + x] === 5; let loose = 0;
+  for (let y = 1; y < W.h - 1; y++) for (let x = 1; x < W.w - 1; x++) if (line(x, y)) { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && line(x + i, y + j)) n++; if (n < 2) loose++; }
+  assert.equal(loose, 0, loose + " loose ends in the blocks' lines");
+});
+test("tunnels: slow only off past the maze's own sides", () => {
+  const e = net.edges.find((q) => q.wraps); for (let s = 0; s <= e.len; s += 2) { const x = F.pointAt(e, s).x; assert.equal(F.inTunnel(net, { e: e.i, s }), x < 6 || x > 346, "x " + x); }
+});
+test("dots: one on every square corner and junction that has any, none crowded, none missing between", () => {
+  const all = net.dots.concat(net.powers), near = (x, y, r) => all.some((o) => Math.hypot(o.px - x, o.py - y) <= r);
+  const start = [176, 188];
+  for (const e of net.edges) { if (e.bare || e.empty || e.wraps) continue; for (let s = 0; s <= e.len; s += 1) { const p = F.pointAt(e, s); if (Math.hypot(p.x - start[0], p.y - start[1]) > 12 && !net.nodes.some((n) => n.out.some((o) => net.edges[o.e].bare) && Math.hypot(n.x - p.x, n.y - p.y) < 9)) assert.ok(near(p.x, p.y, 6.6), "a gap at " + Math.round(p.x) + "," + Math.round(p.y)); } }
+  for (const [x, y] of [[44, 12], [308, 12], [76, 116], [12, 46], [340, 46], [12, 188], [340, 188]]) assert.ok(near(x, y, 0.5), "a dot at " + x + "," + y);
+  assert.deepEqual(all.filter((o) => o.px === 176).map((o) => o.py).sort((a, b) => a - b), [46, 236]); // (the middle corridor: only the rows' own)
+  for (const a of net.dots) for (const b of all) if (a !== b) assert.ok(Math.hypot(a.px - b.px, a.py - b.py) >= 5, "two dots together at " + a.px + "," + a.py);
+});
 function ride(from, dir, held, steps) { // held: (step) => stick; -> where he ends up
   const r = F.attach(net, ...from, dir); let moved = 0;
   for (let i = 0; i < steps; i++) moved += F.stepPac(net, r, held(i)) ? 1 : 0;
   return { ...F.place(net, r, dir), r, moved };
 }
+test("steering: every square corner and flat wall stops him, held on or let go; the other way out of it then takes him on", () => {
+  const corners = net.nodes.filter((n) => n.out.length === 2 && Math.abs(n.out[0].vx * n.out[1].vx + n.out[0].vy * n.out[1].vy) < 0.1);
+  assert.ok(corners.length >= 8, corners.length + " corners");
+  for (const n of net.nodes) for (const o of n.out) { // into every junction, along every way
+    const e = net.edges[o.e], g = o.d > 0 ? e.segs[0] : e.segs[e.segs.length - 1], hx = -g.ux * o.d, hy = -g.uy * o.d; // (his heading as he gets there)
+    const on = n.out.some((q) => q !== o && q.vx * hx + q.vy * hy > 0.6), held = [[1, 0], [0, 1], [-1, 0], [0, -1]].findIndex((w) => w[0] * hx + w[1] * hy > 0.99);
+    if (on) continue;
+    for (const want of held < 0 ? [null] : [null, held]) {
+      const r = { e: o.e, d: -o.d, s: o.d > 0 ? Math.min(3, e.len) : Math.max(0, e.len - 3), ox: 0, oy: 0, held: want };
+      for (let i = 0; i < 12; i++) F.stepPac(net, r, want);
+      const p = F.place(net, r, 0); assert.ok(r.stopped && Math.hypot(p.x - n.x, p.y - n.y) < 0.01, "stopped at " + n.name + " from " + o.e + ": " + JSON.stringify(p));
+    }
+  }
+});
 test("steering: a bend carries him round, holding the same way all along", () => {
   // up the 0's left side holding up: over the top and down the right side, no U-turn as the stick ends up against his way
-  const p = ride([148, 46], UP, () => UP, 90);
-  assert.ok(p.x > 200 && p.hy > 0.7, JSON.stringify(p));
+  const p = ride([212, 46], UP, () => UP, 90);
+  assert.ok(p.x > 264 && p.hy > 0.7, JSON.stringify(p));
 });
 test("steering: a new press against his way turns him round, at once", () => {
-  const p = ride([148, 46], UP, (i) => (i < 20 ? UP : DOWN), 40);
-  assert.ok(Math.abs(p.x - 148) < 3 && Math.abs(p.y - 46) < 3, JSON.stringify(p));
+  const p = ride([212, 46], UP, (i) => (i < 20 ? UP : DOWN), 40);
+  assert.ok(Math.abs(p.x - 212) < 3 && Math.abs(p.y - 46) < 3, JSON.stringify(p));
 });
 test("steering: on the 7's slant, up and right both go up it, down and left down it", () => {
-  for (const [w, up] of [[UP, true], [DOWN, false]]) { const p = ride([180, 216.4], w === UP ? DOWN : UP, () => w, 10); assert.equal(p.hy < 0, up); }
+  for (const [w, up] of [[UP, true], [DOWN, false]]) { const p = ride([244, 216.36], w === UP ? DOWN : UP, () => w, 10); assert.equal(p.hy < 0, up); }
 });
 test("steering: the closest way at a junction; a press ahead of time waits for it; the walls stop him", () => {
-  const slant = ride([150, 194], RIGHT, () => DOWN, 70); // from the crossbar: down is down the slant
+  const slant = ride([214, 188], RIGHT, () => DOWN, 70); // from the crossbar: down is down the slant
   assert.ok(slant.y > 205 && slant.hx < 0, JSON.stringify(slant));
-  const thru = ride([150, 194], RIGHT, () => RIGHT, 60);
-  assert.ok(thru.y === 194 && thru.x > 200, "holding right crosses it");
-  const stop = ride([112, 60], DOWN, () => null, 60); // down to the pen's door, nothing held
+  const thru = ride([214, 188], RIGHT, () => RIGHT, 70);
+  assert.ok(thru.y === 188 && thru.x > 270, "holding right crosses it");
+  const stop = ride([176, 60], DOWN, () => null, 60); // down to the pen's door, nothing held
   assert.equal(Math.round(stop.y), 92); assert.ok(stop.moved < 40);
 });
 test("steering: he cuts corners like the arcade's (a turn from 4 px before the junction)", () => {
-  const cut = ride([112, 60], DOWN, () => LEFT, 40), square = 40 - (92 - 60);
-  assert.ok(112 - cut.x > square + 2, "ahead of a ghost's square turn: " + (112 - cut.x) + " vs " + square);
+  const cut = ride([176, 60], DOWN, () => LEFT, 40), square = 40 - (92 - 60);
+  assert.ok(176 - cut.x > square + 2, "ahead of a ghost's square turn: " + (176 - cut.x) + " vs " + square);
 });
 test("a tunnel: off the left, on at the right", () => {
-  const p = ride([19, 184], DOWN, () => LEFT, 80);
-  assert.ok(p.x > 190 && p.y === 194, JSON.stringify(p));
+  const p = ride([30, 188], LEFT, () => LEFT, 80);
+  assert.ok(p.x > 300 && p.y === 188, JSON.stringify(p));
 });
 
 function play(seed, exact, frames, cfg = {}) {

@@ -103,8 +103,62 @@
       C.node = node; C.chain = chain;
       return C;
     }
-    const BUILD = { cyber: () => (cy = buildCyber()) };
+    const BUILD = { cyber: () => (cy = buildCyber()), midnight: () => (mid = buildMidnight()) };
     const rnd = (a, b) => a + Math.random() * (b - a);
+    // midnight's fireworks (the 2027 maze; the owner, 2026-12-25: "the "pluto" game already has excellent fireworks sounds, so just use
+    // those (but quieted so they're in the background)"): Pluto's own recordings (pluto/src/fireworksound.js, CC0 from freesound.org: single
+    // shells 721166 dr19, crackle 376656 LOVEBURD) and its way with them: the sharp top taken off, each shell's own rumble brought up behind
+    // its pop. In public/fireworks, fetched only once this scene is on (they'd weigh on the page for everyone); offline, silent
+    let mid = null;
+    const FIREWORKS = 1.5; // (how loud all of it is; the owner: 0.3 "TOO quiet", 0.8 "a touch louder", 1.05 "still very quiet"; the limiter after it adds about half as much again)
+    function buildMidnight() {
+      const C = { live: false, cut: 0, events: [], clips: {}, last: 0 }, gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+      C.out = gain(1); C.amb = gain(0, C.out);
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 3.5; comp.knee.value = 10; comp.attack.value = 0.012; comp.release.value = 0.4; // (many at once in the finale: held together)
+      const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = 0.002; lim.release.value = 0.25; lim.connect(C.amb); // (the biggest booms held under full scale)
+      comp.connect(gain(FIREWORKS, lim)); C.bus = gain(1, comp);
+      if (!root.location || !/^https?:$/.test(root.location.protocol)) return C;
+      for (const n of ["crackle", ...Array.from({ length: 10 }, (_, i) => "shell" + (i + 1))]) {
+        fetch("/fireworks/" + n + ".mp3").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).then((b) => { C.clips[n] = trim(b, n !== "crackle"); }).catch(() => { /* (silent without it) */ });
+      }
+      return C;
+    }
+    // a recording's loudest point, and for a shell: from its very bang, up to the next shell in the recording if there is one
+    function trim(b, shell) {
+      const d = b.getChannelData(0), sr = b.sampleRate; let top = 1e-6, from = 0, end = b.duration;
+      for (const v of d) if (Math.abs(v) > top) top = Math.abs(v);
+      if (shell) {
+        while (from < d.length && Math.abs(d[from]) < top * 0.3) from++;
+        const w = Math.round(sr * 0.01), e = [];
+        for (let i = from; i + w < d.length; i += w) { let m = 0; for (let k = 0; k < w; k++) m += d[i + k] * d[i + k]; e.push(m / w); }
+        for (let i = 35; i < e.length; i++) { let was = 1e-9; for (let k = i - 25; k < i - 2; k++) was += e[k] / 23; if (e[i] > was * 9) { end = from / sr + (i - 2) * 0.01; break; } }
+      }
+      return { b, k: 1 / top, at: Math.max(0, from / sr - 0.006), end };
+    }
+    /** one of midnight's fireworks going off: size about 0.7 to 1.3, 2 for the year itself; pan -1..1; crackle: its stars crackle after */
+    function firework({ size, pan, crackle }) {
+      if (!mid || sc.amb !== "midnight" || ctx.state !== "running") return;
+      const C = mid, filt = (type, f, to) => { const q = ctx.createBiquadFilter(); q.type = type; q.frequency.value = f; q.Q.value = 0.4; q.connect(to); return q; };
+      const side = () => { if (!ctx.createStereoPanner) return C.bus; const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.6, Math.min(0.6, pan * 0.6)); p.connect(C.bus); return p; };
+      const shell = (when, peak, rate, cut, rumble) => {
+        let n; do n = 1 + Math.floor(Math.random() * 10); while (n === C.last); C.last = n;
+        const q = C.clips["shell" + n]; if (!q) return;
+        const s = ctx.createBufferSource(), T = when + (q.end - q.at) / rate, k = peak * q.k, p = side(), g = ctx.createGain(), r = ctx.createGain();
+        s.buffer = q.b; s.playbackRate.value = rate; g.connect(p); r.connect(p);
+        s.connect(filt("lowpass", cut * 1.5, filt("lowpass", cut, g))); s.connect(filt("lowpass", 150, r));
+        g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(k, when + 0.006); g.gain.setValueAtTime(k, Math.max(when + 0.007, T - 0.4)); g.gain.linearRampToValueAtTime(0, T - 0.01);
+        r.gain.setValueAtTime(0, when + 0.05); r.gain.linearRampToValueAtTime(k * rumble, Math.min(when + 0.5, T - 0.2)); r.gain.setValueAtTime(k * rumble, Math.min(when + 0.8, T - 0.1)); r.gain.linearRampToValueAtTime(0, T - 0.02); // (swelling in as the pop dies, then rolling away)
+        s.start(when, q.at); s.stop(T + 0.02);
+      };
+      const t = ctx.currentTime + rnd(0.3, 0.6); // (across the harbor: a moment after its light)
+      if (size >= 2) { shell(t, 1, rnd(0.76, 0.82), 2200, 9); shell(t + 0.035, 0.6, rnd(0.66, 0.72), 1300, 6); }
+      else shell(t, 0.42 * size ** 1.4 * rnd(0.85, 1.1), rnd(0.88, 1.02), 2200, 5); // (more top than Pluto's: small speakers hardly play the rumble)
+      const q = crackle && C.clips.crackle; if (!q) return;
+      const len = size >= 2 ? 3 : rnd(1.4, 1.9), at = t + 0.9, s = ctx.createBufferSource(), g = ctx.createGain(), k = 0.2 * q.k;
+      s.buffer = q.b; s.playbackRate.value = rnd(0.95, 1.05); g.connect(side()); s.connect(filt("lowpass", 2400, filt("highpass", 350, g)));
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(k, at + 0.25); g.gain.setValueAtTime(k, at + len - 0.5); g.gain.linearRampToValueAtTime(0, at + len);
+      s.start(at, rnd(0, Math.max(0, Math.min(15.5, q.b.duration - 1.2) - len * 1.05)), len * 1.05 + 0.05);
+    }
     function siren() { // a police siren far off, drifting past: a wail or a hi-lo, Doppler falling as it goes, panned across, in the reverb
       const C = cy, t = ctx.currentTime, dur = rnd(7, 11), base = rnd(700, 950), pan0 = Math.random() < 0.5 ? -0.9 : 0.9;
       const o = C.node("Oscillator", { type: "sawtooth", frequency: base }), lfo = C.node("Oscillator", { type: Math.random() < 0.5 ? "sine" : "square", frequency: rnd(0.35, 0.6) }), lg = C.node("Gain", { gain: base * 0.32 });
@@ -399,7 +453,7 @@
           if (amb) { fade(amb, 1); for (const [fn, a, b] of scene(amb).events) schedule(amb, fn, a, b); }
         }
       },
-      thunder, skycar,
+      thunder, skycar, firework,
       /** the discarded look's dying speaker, on or off */
       setRuin(on) {
         on = !!on;
