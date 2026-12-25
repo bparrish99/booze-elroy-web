@@ -105,8 +105,9 @@ export function makeLakeFx(after) {
     const mode = G.mode, run = inGame && !G.paused ? dt : 0; if (mode !== wasMode) { modeT = 0; wasMode = mode; } else modeT += run; T += run;
     const X = (v) => v - (G.startX || 0), Y = (v) => v - (G.startY || 0) + 24;
     if (inGame && mode === "ready" && modeT > 0.05 && wallsFor !== G.levelNumber) { readWalls(src, G, X, Y); wallsFor = G.levelNumber; }
+    if (mode === "ateGhost" && G.ghostScore !== seen.points) { seen.points = G.ghostScore; seen.score = false; modeT = 0; } /* (a second ghost on the same spot, eaten as the first one's pause ends: the same mode, a new score; the owner, 2026-12-25) */
     if (inGame && mode === "ateGhost" && modeT > 0.05 && !seen.score && G.chars && G.chars.pac) { if (catchScore(src, X(G.chars.pac.x), Y(G.chars.pac.y))) seen.score = true; }
-    if (mode !== "ateGhost") seen.score = false;
+    if (mode !== "ateGhost") { seen.score = false; seen.points = null; }
     const fl = inGame && G.fruitScoreTimer && G.fruitScoreTimer !== 0; /* (the fruit's score: the same, from where the fruit was; the game plays on under it) */
     if (fl && !seen.fruit) { const cm = core && core.getCurrentMaze ? core.getCurrentMaze() : null, at = cm && cm.fruitLoc; if (at && catchScore(src, X(at.x), Y(at.y), 28, PINK, true)) seen.fruit = true; /* (until it's drawn: the first frames it isn't yet) */ }
     if (!fl) seen.fruit = false;

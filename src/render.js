@@ -674,7 +674,7 @@
     // (waiting until it came apart, it was hard to notice). It outlives the pause; a chain of them, each its own
     // (the 2027 maze's too, in its own colours ("just changed to the 2027 color scheme", the owner, 2026-12-25): pink, gold, blue and
     // violet across the figures, starting from a different one each time, each piece blown off in its own colour)
-    const scoreFx = []; let scoreMode = null, scoreAt = null, fruitWas = false;
+    const scoreFx = []; let scoreMode = null, scoreWas = false, scoreAt = null, fruitWas = false;
     const scorePixels = new Map(); // sprite -> its lit pixels and their colours, read once
     function litPixels(q) {
       if (scorePixels.has(q)) return scorePixels.get(q);
@@ -727,8 +727,10 @@
       const dt = sunTick(), W = solarWind(styleClock());
       if (scoreAt === null || drawCount - scoreAt > 2) { scoreFx.length = 0; scoreMode = null; fruitWas = false; } // (away: another scene)
       scoreAt = drawCount;
-      if (g.mode === "ateGhost" && scoreMode !== "ateGhost") { const q = GHOST_SCORES[g.ghostScore]; if (q) spawnScore([q], pac.x, pac.y + 24, W); }
-      scoreMode = g.mode;
+      // (or the score's gone up in the same pause: two blue ghosts on one spot, the second's eaten the moment the first one's pause ends, with no
+      // frame of play between, and its score never showed: the owner, 2026-12-25)
+      if (g.mode === "ateGhost" && (scoreMode !== "ateGhost" || g.ghostScore !== scoreWas)) { const q = GHOST_SCORES[g.ghostScore]; if (q) spawnScore([q], pac.x, pac.y + 24, W); }
+      scoreMode = g.mode; scoreWas = g.ghostScore;
       const fruitNow = T(g.fruitScoreTimer);
       if (fruitNow && !fruitWas) { const q = FRUIT_SCORES[g.level.fruit.score]; if (q) spawnScore([q, q + 1, q + 2], cm.fruitLoc.x, cm.fruitLoc.y + 24, W); }
       fruitWas = !!fruitNow;
@@ -2122,7 +2124,7 @@
     }
     // darkstar's lights, over everything: spotlights sweeping from the top, lasers fanning up from the bottom corners every
     // other phrase, and confetti when something good happens (the bokeh is in drawBackground, behind the maze)
-    let confetti = [], lastMode = null, lastFright = 0;
+    let confetti = [], lastMode = null, lastEaten = false, lastFright = 0;
     const SHAKE = 15; let shake = 0; // frames of screen shake left (an energizer: the author)
     function burst(x, y, n) {
       for (let i = 0; i < n; i++) {
@@ -2153,11 +2155,11 @@
       // confetti: a ghost eaten, an energizer, a board cleared
       if (g.scene.name === "game" && g.chars && g.chars.pac) {
         const pac = g.chars.pac, px = camX() + pac.x, py = camY() + pac.y + 24;
-        if (g.mode === "ateGhost" && lastMode !== "ateGhost") burst(px, py, 40);
+        if (g.mode === "ateGhost" && (lastMode !== "ateGhost" || g.ghostScore !== lastEaten)) burst(px, py, 40); // (or a second ghost on the same spot, as spawnScore's)
         if (typeof g.frightened === "number" && g.frightened > lastFright + 30) { burst(px, py, 60); shake = SHAKE; }
         lastFright = typeof g.frightened === "number" ? g.frightened : 0;
       }
-      lastMode = g.mode;
+      lastMode = g.mode; lastEaten = g.ghostScore;
       if (!g.paused) confetti = confetti.filter((c) => (c.life -= 1) > 0); // (stopped in mid-air while paused)
       ctx.save(); ctx.globalCompositeOperation = "lighter"; // (the colours glow: brighter, more intense, the author)
       for (const c of confetti) {
