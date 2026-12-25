@@ -684,6 +684,7 @@
       const n = (dio ? dio.living.flashes : 0) + R.cyberFlashes();
       if (n > cyFlashes) audio.thunder(); cyFlashes = n;
       for (const f of R.fireworks()) audio.firework(f); // (midnight's, the 2027 maze)
+      audio.helicopter(film || g.paused || EL.active() ? null : R.chopper());
       const ps = dio ? dio.living.passes : 0; // (the flying car passing in front of the screen: its engine close)
       if (ps > cyPasses) audio.skycar(true, dio.living.passDir); cyPasses = ps;
     }
@@ -1181,6 +1182,11 @@
     window.addEventListener("keydown", (e) => {
       if (CABINET || PANEL || dialogOpen() || core.g.scene.name === "nameEntry" || e.code !== "KeyC" || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); cycleLook();
+    });
+    // H calls the helicopter out on the 2027 maze, as it does in Pluto's city ("give me a shortcut key I can bring a helicopter out with", the owner)
+    window.addEventListener("keydown", (e) => {
+      if (CABINET || PANEL || e.repeat || dialogOpen() || core.g.scene.name === "nameEntry" || EL.active() || e.code !== "KeyH" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (R.callChopper()) e.preventDefault();
     });
     lookBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
     lookBtn.addEventListener("click", (e) => { e.preventDefault(); cycleLook(); lookBtn.blur(); });
