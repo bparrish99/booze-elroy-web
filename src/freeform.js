@@ -28,9 +28,10 @@
   const MAZES = {
     // 2027: "20" over the pen, "27" under it
     2027: {
+      looks: { background: "midnight", mazeColor: 102 }, // its own world, always (living.js midnight, render.js NEON): "no choice", the owner
       map: PEN_MAP, w: 28, h: 31, defaultColor: 1, maxColors: 27, fruitLoc: { x: 112, y: 140 }, fruitTriggers: [100, 45], sirenTriggers: [20, 40, 100, 150],
-      houseCenter: { x: 14, y: 14 }, pacStart: { x: 14, y: 29 }, playerone: 14, ready: 20,
-      punkyStart: { x: 14, y: 5 }, gunkyStart: { x: 14, y: 24 }, gronkyStart: { x: 5, y: 14 },
+      houseCenter: { x: 14, y: 14 }, pacStart: { x: 14, y: 23.75 }, playerone: 14, ready: 20,
+      punkyStart: { x: 14, y: 5 }, gunkyStart: { x: 14, y: 29 }, gronkyStart: { x: 5, y: 14 },
       scatterPositions: { blinky: { x: 25, y: -4 }, pinky: { x: 2, y: -4 }, inky: { x: 27, y: 30 }, clyde: { x: 0, y: 30 } },
       scatterTiles: [{ x: 25, y: -4 }, { x: 2, y: -4 }, { x: 27, y: 30 }, { x: 0, y: 30 }],
       freeform: {
@@ -41,7 +42,7 @@
           t2: [46, 164], e2: [74, 194], m2: [112, 194], b2: [76, 236], home: [112, 236],
           s0: [148, 164], s1: [212, 164], s2: [SLANT, 194], foot: [168, 236],
         },
-        door: "door", noUp: ["door", "home"], // (ghosts out chasing don't turn up here: the arcade's two hiding places)
+        door: "door", noUp: ["door", "m2"], // (ghosts out chasing don't turn up here: the arcade's two hiding places)
         energizers: [[46, 12], [180, 12], [12, 236], [212, 164]],
         paths: [
           // the first 2: over the top and out of the left side (to the 0's right), the swoop, the base

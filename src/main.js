@@ -277,7 +277,7 @@
     // DARKSTAR (the author, 2026-11-17): a rave in Pac-Man's honour. It's maze style 27 (config.mazeColor 100): picked on
     // purpose in Options, it's on, everywhere; Random never picks it (the author: "you specifically have to go in there")
     const rave = BoozeRave.create(audio);
-    const raveWanted = () => core.g.config && core.g.config.mazeColor === 100;
+    const raveWanted = () => core.g.config && core.g.config.mazeColor === 100 && !core.ownLook(); // (not on a maze with its own look)
     let raveLastMode = null;
     let typed = "";
     // R in a real game starts it again on the spot, with the same settings (borrowed ones too: an arena's, a leaderboard's, a
@@ -791,6 +791,7 @@
       const sk = STYLE_KEYS[e.code], sc = core.g.scene.name;
       if (!sk || CABINET || e.ctrlKey || e.metaKey || e.altKey || sc === "nameEntry") return false;
       e.preventDefault();
+      if (core.ownLook()) return true; // (2027 has its own look, no choice)
       const [k, d] = sk, list = k === "background" ? core.g.backgroundOptions.concat(["random"]) : MAZE_STYLES;
       const i = list.indexOf(core.g.config[k]), v = list[((i < 0 ? 0 : i + d) + list.length) % list.length];
       core.g.config[k] = v;

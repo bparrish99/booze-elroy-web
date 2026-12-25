@@ -96,14 +96,20 @@ test("whole games: the autoplayer clears boards, ghosts hunt, are eaten and get 
   assert.equal(all[0].out.size, 5, "all four ghosts come out");
 });
 test("the same game twice is the same game (replays)", () => { assert.equal(play(9, true, 6000).trace, play(9, true, 6000).trace); });
-test("OG mode, seven ghosts, Plus Mode: it plays there too", () => {
-  play(3, false, 8000); assert.ok(play(4, true, 8000, { ghostCount: 7 }).out.size >= 6); play(5, true, 8000, { plusMode: true, difficulty: 2 });
+test("OG mode, Plus Mode, Sonar, Blindfold and the ghost options: it plays there too", () => {
+  play(3, false, 8000); assert.ok(play(4, true, 8000, { ghostCount: 7 }).out.size <= 5, "never more than four ghosts (and Pac-Man)"); play(5, true, 8000, { plusMode: true, difficulty: 2 });
+  play(6, true, 8000, { radar: 120, afterDark: 6 }); play(7, true, 8000, { scatterOption: 1, freeGhost: true, pinkyBug: false }); play(8, true, 8000, { scatterOption: 2, afterDark: 5, ghostCount: 1 });
 });
 test("the pack: on its own, abilities and movement off, never in the mixed packs", () => {
   const core = create(DATA, {}); core.init();
   for (const [k, p] of Object.entries(core.g.mazes)) if (k !== "2027") assert.ok(!p.list.includes("2027"), k);
-  Object.assign(core.g.config, { mazepack: "2027", ability: 2, movement: 3 }); core.g.autoplay = false; core.setScene("game");
-  assert.equal(core.g.config.ability, false); assert.equal(core.g.config.movement, 0); assert.equal(core.g.currentMaze, "2027");
+  Object.assign(core.g.config, { mazepack: "2027", ability: 2, movement: 3, ghostCount: 7 }); core.g.autoplay = false; core.setScene("game");
+  assert.equal(core.g.config.ability, false); assert.equal(core.g.config.movement, 0); assert.equal(core.g.config.ghostCount, 4); assert.equal(core.g.currentMaze, "2027");
+  // its own background and maze style, no choice; the player's own picks are back on any other maze
+  assert.deepEqual([core.g.currentBackground, core.g.currentMazeColor], ["midnight", 102]);
+  Object.assign(core.g.config, { background: "ocean", mazeColor: 7 }); core.applyLooks(); assert.equal(core.g.currentBackground, "midnight"); assert.equal(core.g.currentMazeColor, 102);
+  const row = core.optMenu.find((it) => it.key === "background"); core.setScene("options"); core.optMenu.selectedItem = core.optMenu.indexOf(row) + 1; core.keypressed("right"); core.keypressed("left"); assert.equal(core.g.config.background, "ocean");
+  core.g.config.mazepack = "pac"; core.setScene("game"); assert.deepEqual([core.g.currentBackground, core.g.currentMazeColor], ["ocean", 7]);
   core.g.config.mazepack = "9999"; core.setScene("game");
   assert.equal(core.g.currentMaze, "pac", "a pack that's been switched off falls back to pac");
 });

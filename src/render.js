@@ -290,6 +290,7 @@
         setColor(1, 1, 1, fade ? 1 : baseA);
         return;
       }
+      if (!rv && g.powers && g.powers.includes(o) && neonOn() && a.frames[o.frame - 1] !== 1000) sparkler(camX() + x * TILE + 4, camY() + (y + 3) * TILE + 4, baseA, styleClock(), x * 1.7 + y * 2.9); // the neon style: sparklers
       if (!rv && solarOn()) { // the Sun style: the dots warm, shimmering a little with faded sunlight, waves of it rolling across the maze
         const t = styleClock(), sh = 0.5 + 0.5 * Math.sin(t * 1.9 - (x * 0.55 + y * 0.35)) * Math.sin(t * 0.7 + x * 0.21 - y * 0.27 + 1.3);
         const tw = Math.max(0, Math.sin(t * 5.3 + x * 12.9898 + y * 78.233)); // (and each its own faint twinkle)
@@ -326,8 +327,8 @@
     // style's colours read off its own straight walls, the outer one and a block's. The digits' floor is a faint tint of the wall
     // colour, so the year still reads once the dots are gone. outer: the outside walls alone (Blindfold)
     const FLOOR = 0.17, freeWalls = new Map();
-    function freeWall(cm, color, outer) {
-      const key = cm.name + "|" + color + "|" + outer;
+    function freeWall(cm, color, outer, bare) { // (bare: without the floor's tint, neon's own glow does that)
+      const key = cm.name + "|" + color + "|" + outer + "|" + !!bare;
       if (freeWalls.has(key)) return freeWalls.get(key);
       const W = cm.wallPx || (cm.wallPx = BoozeFreeform.walls(cm.net, cm)), s = sheets.spr8, c = document.createElement("canvas"), c2 = c.getContext("2d");
       c.width = 8; c.height = 8;
@@ -340,7 +341,7 @@
       const paint = [null, o[3], o[2], o[1], o[0], b[4], b[5], b[6], b[7], b[7], [line[0], line[1], line[2], Math.round(255 * FLOOR)]];
       c.width = W.w; c.height = W.h;
       const im = c2.createImageData(W.w, W.h);
-      W.px.forEach((k, i) => { if (k && (!outer || k < 5)) im.data.set(paint[k], i * 4); });
+      W.px.forEach((k, i) => { if (k && (!outer || k < 5) && !(bare && k === 10)) im.data.set(paint[k], i * 4); });
       c2.putImageData(im, 0, 0);
       freeWalls.set(key, c); return c;
     }
@@ -438,6 +439,83 @@
     // style; now Default means it, and any style picked on purpose shows instead, just for fun)
     const sunDefault = () => g.currentBackground === "sun" && g.config.mazeColor === 99;
     const solarOn = () => g.scene.name === "game" && !raveOn() && (sunDefault() || g.currentMazeColor === SOLAR);
+    // web edition: the 2027 maze's own style (102, on no menu; the owner, 2026-12-25: an "appropriate environment/maze style" for
+    // it, then "this IS the background/style, no choice"): the walls as neon tubes, each digit its own colour (pink, gold, blue,
+    // violet), the colours changing places over minutes, a soft glow round them, the fireworks' light washing over them, and now
+    // and then one digit stuttering a little dimmer (never brighter: no flashes)
+    const NEON = 102, NEON_HUES = [328, 44, 190, 268], NEON_T = Math.random() * 1000; // (somewhere new in its changes on every visit)
+    const neonOn = () => g.scene.name === "game" && !raveOn() && g.currentMazeColor === NEON;
+    const neonField = document.createElement("canvas"), nfctx = neonField.getContext("2d"); neonField.width = 7; neonField.height = 9;
+    const neonGlow = document.createElement("canvas"), ngctx = neonGlow.getContext("2d"), neonLight = document.createElement("canvas"), nlctx = neonLight.getContext("2d");
+    const neonRgb = (hue) => { const c2 = hueTint(((hue % 360) + 360) % 360, 0.66); return c2; };
+    function neonPaint(c2, w, h, t) {
+      t += NEON_T;
+      const turn = t / 75, k0 = Math.floor(turn), u = turn - k0, mix = u < 0.8 ? 0 : (u - 0.8) / 0.2, e = mix * mix * (3 - 2 * mix); // (a minute as it is, then a slow change)
+      const corner = [0, 1, 3, 2].map((c0) => { // (round the four corners in order, so each colour moves on to the next one)
+        const A = neonRgb(NEON_HUES[(c0 + k0) % 4]), B = neonRgb(NEON_HUES[(c0 + k0 + 1) % 4]);
+        const slow = Math.sin(t * 0.37 + c0 * 2.1) * Math.sin(t * 0.23 + c0 * 4.7), stutter = slow > 0.93 ? 0.72 + 0.28 * Math.abs(Math.sin(t * 9 + c0)) : 1;
+        const lv = (0.93 + 0.07 * Math.sin(t * 1.3 + c0 * 1.9)) * stutter;
+        return A.map((v, i) => (v + (B[i] - v) * e) * lv);
+      });
+      const L = g.currentBackground === "midnight" && living.midnight ? living.midnight.light : null, li = L ? L.rgb.split(",").map((v) => v / 255) : null, lk = L ? 0.2 * L.k : 0;
+      const step = (v) => { const s2 = Math.max(0, Math.min(1, (v - 0.32) / 0.36)); return s2 * s2 * (3 - 2 * s2); };
+      for (let y = 0; y < 9; y++) for (let x = 0; x < 7; x++) {
+        const fx = step(x / 6), fy = step(y / 8);
+        const c3 = [0, 1, 2].map((i) => { let v = (corner[0][i] * (1 - fx) + corner[1][i] * fx) * (1 - fy) + (corner[2][i] * (1 - fx) + corner[3][i] * fx) * fy; if (li) v += li[i] * lk; // (added, not mixed in: mixed, the finale turned the tubes gray)
+          return Math.round(Math.min(1, v) * 255); });
+        nfctx.fillStyle = `rgb(${c3[0]},${c3[1]},${c3[2]})`; nfctx.fillRect(x, y, 1, 1);
+      }
+      c2.save(); c2.globalCompositeOperation = "source-atop"; c2.imageSmoothingEnabled = true; c2.drawImage(neonField, 0, 0, w, h); c2.restore();
+    }
+    // the glow: a true soft blur of the tubes (a tight one and a wide one) and of the digits' floor, worked out once a maze as a
+    // sheet of light, then coloured every frame. (The walls shrunk and stretched back came first: blotchy along the curves, and
+    // the floor's tint ended in blunt caps: "a little rough/awkward", the owner.) It fades out toward the picture's sides
+    let glowKey = null;
+    function blurred(src, w, h, sigma) {
+      const R = Math.ceil(sigma * 3), K = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sigma * sigma))), sum = K.reduce((p, q) => p + q, 0);
+      const pass = (from, dx, dy) => {
+        const to = new Float32Array(w * h);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          let v = 0;
+          for (let i = -R; i <= R; i++) { const px = Math.max(0, Math.min(w - 1, x + dx * i)), py = y + dy * i; if (py >= 0 && py < h) v += from[py * w + px] * K[i + R]; } // (on past the sides as at the edge: the tunnels run off there)
+          to[y * w + x] = v / sum;
+        }
+        return to;
+      };
+      return pass(pass(src, 1, 0), 0, 1);
+    }
+    function neonBake(cm, w, h, upper) {
+      const d = wsctx.getImageData(0, 0, w, h).data, tube = new Float32Array(w * h), floor = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) tube[i] = d[i * 4 + 3] > 30 ? 1 : 0;
+      if (cm.wallPx && upper) cm.wallPx.px.forEach((k, i) => { if (k === 10) floor[i + 3 * TILE * w] = 1; });
+      const near = blurred(tube, w, h, 1.4), far = blurred(tube, w, h, 5), fl = blurred(floor, w, h, 3.5);
+      if (neonGlow.width !== w || neonGlow.height !== h) { neonGlow.width = neonLight.width = w; neonGlow.height = neonLight.height = h; }
+      const im = ngctx.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        const x = i % w, side = Math.min(1, (Math.min(x, w - 1 - x) + 0.5) / 12), v = 1 - Math.exp(-(0.75 * near[i] + 1.5 * far[i] + 0.2 * fl[i]));
+        im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = Math.round(255 * v * side * side * (3 - 2 * side));
+      }
+      ngctx.putImageData(im, 0, 0);
+    }
+    function neonHalo(cm, w, h, upper, fadeA) {
+      if (g.config.crtEffect === "vector") return; // (the beam would trace it)
+      const key = cm.name + "|" + w + "|" + h + "|" + upper;
+      if (key !== glowKey) { if (fadeA < 0.3) return; neonBake(cm, w, h, upper); glowKey = key; }
+      nlctx.globalCompositeOperation = "source-over"; nlctx.clearRect(0, 0, w, h); nlctx.drawImage(neonGlow, 0, 0);
+      nlctx.globalCompositeOperation = "source-in"; nlctx.imageSmoothingEnabled = true; nlctx.drawImage(neonField, 0, 0, w, h);
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = col[3] * fadeA; ctx.drawImage(neonLight, camX(), camY()); ctx.restore();
+    }
+    // the energizers with it: sparklers, fine sparks spitting from a glowing head (their light only: the game's own sprite blinks on top)
+    function sparkler(cx, cy, a, t, seed) {
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 0.7;
+      const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, 10); gr.addColorStop(0, `rgba(255,214,140,${0.5 * a})`); gr.addColorStop(1, "rgba(255,170,80,0)"); ctx.fillStyle = gr; ctx.fillRect(cx - 10, cy - 10, 20, 20);
+      if (qual() === 0) for (let i = 0; i < 11; i++) {
+        const n = t * 2.6 + i * 0.37 + seed, k = n - Math.floor(n), r1 = Math.sin(Math.floor(n) * 127.1 + i * 311.7 + seed) * 43758.5, ang = (r1 - Math.floor(r1)) * Math.PI * 2, d = 3 + 8 * k;
+        ctx.strokeStyle = `rgba(255,${Math.round(236 - 70 * k)},${Math.round(190 - 120 * k)},${0.8 * (1 - k) * a})`;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d + k * k * 2); ctx.lineTo(cx + Math.cos(ang) * (d + 2), cy + Math.sin(ang) * (d + 2) + k * k * 2.6); ctx.stroke();
+      }
+      ctx.restore();
+    }
     const sunFx = { last: null, dt: 0 };
     // the quality governor (the author, 2026-12-04: a friend's slower computer): it watches how often frames actually come and,
     // while the heavy extras are on screen (the Sun style's fire, a living background), turns them down a step when the game
@@ -754,7 +832,7 @@
       // the walls' shapes, drawn tile by tile only when they change (a new maze, the Blindfold showing them, a fade's step); every
       // other frame they're one copy (2026-12-04: drawing ~800 tiles a frame was the biggest cost of styles 27 and 28)
       const upper = showMaze || g.mode === "gameover", fadeA = fadeOn ? Math.round(Math.max(0, Math.min(1, g.fadeTimer / g.fadeLength())) * 64) / 64 : 1;
-      const shapeKey = cm.name + "|" + w + "|" + h + "|" + upper + "|" + ad + "|" + fadeOn + "|" + fadeA;
+      const shapeKey = cm.name + "|" + w + "|" + h + "|" + upper + "|" + ad + "|" + fadeOn + "|" + fadeA + "|" + (paint === neonPaint);
       if (shapeKey !== wallShapeKey || map !== wallShapeMap) {
         if (wallShape.width !== w || wallShape.height !== h) { wallShape.width = w; wallShape.height = h; }
         wsctx.clearRect(0, 0, w, h);
@@ -772,7 +850,7 @@
             }
           }
         }
-        if (cm.net) { wsctx.globalAlpha = fadeOn ? fadeA : 1; wsctx.drawImage(freeWall(cm, 0, !upper), 0, 3 * TILE); }
+        if (cm.net) { wsctx.globalAlpha = fadeOn ? fadeA : 1; wsctx.drawImage(freeWall(cm, 0, !upper, paint === neonPaint), 0, 3 * TILE); }
         wsctx.globalAlpha = 1; wallShapeKey = shapeKey; wallShapeMap = map;
       }
       rctx.clearRect(0, 0, w, h);
@@ -790,6 +868,7 @@
       ctx.globalAlpha = col[3];
       ctx.drawImage(rainbowCanvas, camX(), camY());
       ctx.globalAlpha = 1;
+      if (paint === neonPaint) neonHalo(cm, w, h, upper, fadeA);
       if (solar) wallSparks(w, h, fadeOn ? Math.max(0, Math.min(1, g.fadeTimer / g.fadeLength())) : 1);
       else sparks.length = 0;
     }
@@ -808,8 +887,8 @@
       const ad = g.config.afterDark;
       const showMaze = !T(ad) || ad === 2 || ad >= 4;
       const fadeOn = (ad === 4 || ad === 5) && g.mode !== "gameover"; // (Haunted / Blackout fade; Lantern, 6, doesn't)
-      const rainbow = color === RAINBOW || color === SOLAR, solarStyle = color === SOLAR;
-      if (rainbow) drawRainbowMaze(cm, showMaze, fadeOn, color === SOLAR ? solarPaint : rainbowPaint); // (the decorations still go on top, below)
+      const rainbow = color === RAINBOW || color === SOLAR || color === NEON, solarStyle = color === SOLAR;
+      if (rainbow) drawRainbowMaze(cm, showMaze, fadeOn, color === SOLAR ? solarPaint : color === NEON ? neonPaint : rainbowPaint); // (the decorations still go on top, below)
       color = rainbow ? 0 : (color || 1) - 1;
       const INDEXES = core.INDEXES, MAXC = core.MAX_COLORS, map = cm.map;
       for (let y = 0; y < map.length; y++) {
@@ -860,7 +939,7 @@
       }
       if (!isFinite(B.x0)) return;
       const mc = raveOn() ? RAINBOW : sunDefault() ? SOLAR : g.currentMazeColor;
-      let rgb = mc === SOLAR ? "255,176,64" : mc === RAINBOW ? "225,225,255" : bracketTint.get(mc);
+      let rgb = mc === SOLAR ? "255,176,64" : mc === NEON ? "255,120,200" : mc === RAINBOW ? "225,225,255" : bracketTint.get(mc);
       if (!rgb) { // the style's own wall colour: the brightest pixel of a straight wall in it
         const s2 = sheets.spr8, j = (INDEXES.indexOf("2")) * core.MAX_COLORS + 2 + ((mc || 1) - 1), c = document.createElement("canvas"); c.width = 8; c.height = 8;
         const c2 = c.getContext("2d"); c2.drawImage(s2.img, (j % s2.cols) * 8, Math.floor(j / s2.cols) * 8, 8, 8, 0, 0, 8, 8);
@@ -1098,7 +1177,7 @@
         if (fresh) setColor(1, 1, 1);
         else if (item.options) {
           const o = item.options[(item.selectedOption || 1) - 1];
-          if (o) print(o.text, item.x !== undefined ? item.x : x, item.y !== undefined ? item.y : y + (i - 1) * spacing, color);
+          if (o) print(item.locked && item.locked() ? g.config.mazepack : o.text, item.x !== undefined ? item.x : x, item.y !== undefined ? item.y : y + (i - 1) * spacing, color);
         }
       });
     }
@@ -1507,7 +1586,7 @@
       for (const it of core.optMenu) if (AV_LABELS[it.key]) print(AV_LABELS[it.key], 3, it.y);
       drawMenu(core.optMenu, 18, 5, 1);
       const mc = g.config.mazeColor;
-      if (mc === RAINBOW) rainbowSwatch(21 * TILE, 25 * TILE);
+      if (core.ownLook()) { /* (2027's own look: its row says so) */ } else if (mc === RAINBOW) rainbowSwatch(21 * TILE, 25 * TILE);
       else if (mc === SOLAR) rainbowSwatch(21 * TILE, 25 * TILE, solarPaint);
       else if (mc > 0 && mc < 99) drawSpriteAtTile("spr8", mc + 2, 21, 25);
     }

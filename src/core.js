@@ -302,7 +302,10 @@
     const TOUCH2 = 25, touching = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= TOUCH2;
     // free-form is plain Pac-Man (the owner, 2026-12-25: "just straight up Pac"): no abilities, no other movement; the
     // settings are set to Off / Normal as the pack is picked, so its boards are one per real difference
-    const plainOnTracks = () => { if (FREEFORM.includes(g.config.mazepack)) { g.config.ability = false; g.config.movement = 0; } };
+    const plainOnTracks = () => { if (FREEFORM.includes(g.config.mazepack)) { g.config.ability = false; g.config.movement = 0; g.config.ghostCount = Math.min(4, g.config.ghostCount); } }; // (and no extra ghosts: the owner, 2026-12-25)
+    // a free-form pack's own background and maze style, whatever the settings say (the owner, 2026-12-25: "when you select the 2027
+    // maze this IS the background/style, no choice"); the player's own picks are kept for every other maze
+    const ownLook = () => (FREEFORM.includes(g.config.mazepack) && FF.MAZES[g.config.mazepack].looks) || null;
     const allPackMazes = () => { const out = []; for (const k of PACK_ORDER) for (const m of g.mazes[k].list) out.push(m); return out; };
     const setCurrentMaze = (pack) => {
       if (pack !== "random" && !g.mazes[pack]) pack = g.config.mazepack = "pac"; // (a saved pack that's been switched off)
@@ -1680,6 +1683,7 @@
       const item = menu[menu.selectedItem - 1];
       if (!item.options) return false;
       wakka();
+      if (item.locked && item.locked()) return true; // (a free-form maze's own look)
       item.selectedOption += dir;
       if (item.selectedOption < 1) item.selectedOption = item.options.length;
       if (item.selectedOption > item.options.length) item.selectedOption = 1;
@@ -1688,7 +1692,7 @@
       return true;
     };
     const mLeft = (menu) => { cycle(menu, -1); };
-    const mRight = (menu) => { wakka(); const item = menu[menu.selectedItem - 1]; if (item.options) { item.selectedOption += 1; if (item.selectedOption > item.options.length) item.selectedOption = 1; item.options[item.selectedOption - 1].action(); if (menu.autosave) menu.autosave(); } else menuConfirm(menu); };
+    const mRight = (menu) => { wakka(); const item = menu[menu.selectedItem - 1]; if (item.locked && item.locked()) return; if (item.options) { item.selectedOption += 1; if (item.selectedOption > item.options.length) item.selectedOption = 1; item.options[item.selectedOption - 1].action(); if (menu.autosave) menu.autosave(); } else menuConfirm(menu); };
     menus.keypressed = (menu, key) => {
       if (key === "up") { wakka(); menu.selectedItem -= 1; }
       else if (key === "down") { wakka(); menu.selectedItem += 1; }
@@ -2520,11 +2524,12 @@
     // 101 = style "28": the sun's colours swirling (render.js SOLAR; the author, 2026-12-02; shown as "Sun" for a while, back to
     // "28" on 2026-12-04: every other style is a number). The Sun background has it with style
     // Default (since 2026-12-04; before, whatever the style); any background has it when it's picked. Random never picks it
+    // (102, neon tubes, and the background "midnight" aren't here: they are the 2027 maze's own look, freeform.js looks)
     const MAZE_COLORS = [99].concat(range(1, 26), [100, 101, 0]);
-    // (a free-form maze: Ability and Movement go back to Off and Normal, and the page shows it)
+    // (a free-form maze: Ability and Movement go back to Off and Normal, more than 4 ghosts to 4, and the page shows it)
     function keepPlain() { if (FREEFORM.includes(g.config.mazepack)) { plainOnTracks(); selectFromConfig(); } }
     const optMenu = Object.assign([
-      Object.assign(opt("mazepack", PACKS, PACK_TEXTS, (v) => { g.currentMaze = setCurrentMaze(v); keepPlain(); }), { y: 4 }),
+      Object.assign(opt("mazepack", PACKS, PACK_TEXTS, (v) => { const had = !!ownLook() || g.currentBackground === "midnight"; g.currentMaze = setCurrentMaze(v); keepPlain(); if (had || ownLook()) applyLooks(); }), { y: 4 }),
       Object.assign(opt("startingLevel", range(1, 21)), { y: 5 }),
       Object.assign(opt("difficulty", [0, 1, 2], ["Normal", "Hard", "Plus"]), { y: 6 }),
       Object.assign(opt("plusMode", [false, true], ["Off", "On"]), { y: 7 }),
@@ -2534,12 +2539,12 @@
       Object.assign(opt("freeGuy", [1, 2, 3, 4, 5], ["10000", "20000", "every 10k", "every 5k", "none"]), { y: 13 }),
       Object.assign(opt("ability", [false, 1, 2, 3, 4, 5, 6, 7, 8], ["Off", "Phase", "Boost", "Stun", "Rewind", "Pause", "Suck", "Blow", "Random"], () => keepPlain()), { y: 14 }),
       Object.assign(opt("movement", [0, 1, 2, 3], ["Normal", "Faster", "Fastest", "Jetpack"], () => keepPlain()), { y: 15 }),
-      Object.assign(opt("ghostCount", range(0, 7)), { y: 18 }),
+      Object.assign(opt("ghostCount", range(0, 7), null, () => keepPlain()), { y: 18 }),
       Object.assign(ON_OFF("pinkyBug"), { y: 19 }),
       Object.assign(opt("scatterOption", [false, 1, 2, 3], ["Normal", "Random", "mspac", "Never"]), { y: 20 }),
       Object.assign(ON_OFF("freeGhost"), { y: 21 }),
-      Object.assign(opt("background", bgNames, bgNames.map(cap), (v) => { g.currentBackground = v === "random" ? RANDOM_BG() : v; }), { y: 24 }),
-      Object.assign(opt("mazeColor", MAZE_COLORS, ["Default"].concat(range(1, 26), [27, 28, "Random"])), { y: 25 }),
+      Object.assign(opt("background", bgNames, bgNames.map(cap), () => applyLooks("background")), { y: 24, locked: ownLook }),
+      Object.assign(opt("mazeColor", MAZE_COLORS, ["Default"].concat(range(1, 26), [27, 28, "Random"])), { y: 25, locked: ownLook }),
       Object.assign(ON_OFF("crtEffect"), { y: 26 }),
       Object.assign(opt("volume", range(0, 10), null, () => applyVolume()), { y: 27, x: 18 }),
       { text: "Reset Classic Pac-Man", sound: "phase", x: 6, y: 29, action() {
@@ -2678,6 +2683,7 @@
       else if (g.config.mazeColor === 0) g.currentMazeColor = styleRand(1, maze.maxColors - 1); // Random: 1-26 (never 27, darkstar: the author)
       else g.currentMazeColor = g.config.mazeColor;
       if (only !== "mazeColor") g.currentBackground = g.config.background === "random" ? RANDOM_BG() : g.config.background;
+      const own = ownLook(); if (own) { g.currentMazeColor = own.mazeColor; g.currentBackground = own.background; }
     }
 
     function init() {
@@ -2689,12 +2695,13 @@
       if (g.config.background === "random") g.currentBackground = RANDOM_BG();
       setCurrentMaze(g.config.mazepack);
       plainOnTracks();
+      if (ownLook()) applyLooks();
       applyVolume(); applyMusicVolume();
       setScene("attract");
     }
 
     return {
-      g, init, setScene, keypressed, applyLooks, update: () => g.scene.update(FIXED_DT),
+      g, init, setScene, keypressed, applyLooks, ownLook, update: () => g.scene.update(FIXED_DT),
       FIXED_DT, mode, maze, levels, graphics, getCurrentMaze, applyVolume, applyMusicVolume, resetConfigs, rand, curAbility, ABILITY_NAMES, RANDOM, REWIND, PAUSE, VACUUM, VACUUM_FX, PUSH, PUSH_FX, PUSH_MAX,
       // web edition (rewind.js): put the looping sounds back in line with the game state, the way the game itself picks
       // them: eyes heading home -> "dead", any ghost frightened -> "scared", otherwise the siren for the dots left
