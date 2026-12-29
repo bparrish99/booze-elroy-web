@@ -19,7 +19,7 @@ Pinback's ("the owner", they/them) Pac-Man variant, a JS port of their Love2D or
 - Calm, real sounds: a free real recording (CC0 first) over a synthesized one whenever one exists; nothing harsh or sudden.
 
 ## Workflow
-- Node 24 via nvm (`. ~/.nvm/nvm.sh` first; system Node is 12). `npm run build` -> `public/index.html` (commit it). `npm run lint` must stay clean. `npm test` = unit + golden replay + rewind + smoke + leaderboard/arena e2e (targeted tests per change, the full run before a push). `npm run dev` = local preview with the API (admin password "dev"; restart it after API changes).
+- Node 24 via nvm (`. ~/.nvm/nvm.sh` first; system Node is 12). `npm run build` -> `public/index.html` (commit it). `npm run lint` must stay clean. `npm test` = unit + golden replay + rewind + smoke + leaderboard/arena e2e (targeted tests per change; the full run before a push that changes the arcade game, the leaderboards or the accounts; a beach-only push, nothing changed outside `pluto/` and `public/pluto/` but notes, gets the quick check instead: build Pluto, see that the game's files are the same as what's live, load the built beach page and see it run without errors: the owner, 2026-12-28). `npm run dev` = local preview with the API (admin password "dev"; restart it after API changes).
 - `assets/data.json` is edited by the maze editor (tools/maze-editor, `npm run dev` then /editor/); never re-run `tools/export_data.py`.
 - Pluto (`pluto/`, its own package and its own CLAUDE.md) holds a copy of the game's page: `cd pluto && npm run build` after a game change if Pluto should get it.
 
