@@ -488,3 +488,5 @@ THE CAR'S KEYS (2026-12-19, night; the owner: "in the car, let's change CTRL to 
   - STAND-IN: the cars' sound is the city's wet-road recording. A dry pass-by (CC0) would be better; ask before downloading.
   - The key on the panel: tag and key hang from one ring, through both holes (the owner: "the room tag is not actually connected to the key by the key ring").
   - Far mountains and ground are a heightmap: nothing there is rock you can reach.
+  - THE LAG WHEN TURNING (the owner, 2026-12-29: "every time I turn there's a five second lag"): each kind of surface was compiled the first time it came into view, about 25 of them, 7 s of freezes in one turn. makeMotel() now compiles everything and draws one unseen picture before you arrive; none left in full turns at the back, lot, road and woods, by night and at noon. Anything added to the motel must be in the scene (hidden is fine) when that runs. To test it cold, the shaders have to be made different each time, or the browser's own cache hides it.
+  - "TRUCKERS WELCOME" is off the sign (the owner, 2026-12-29).

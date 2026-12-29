@@ -39,7 +39,7 @@ export async function makeCars(scene) {
   let wait = rnd(8, 28); const live = [], at = V3(), dir = V3();
   const send = () => { const free = pool.filter((c) => !c.on && (!c.K.truck || Math.random() < 0.6)); if (!free.length || live.length > 3) return; const c = free[Math.floor(Math.random() * free.length)], s = Math.random() < 0.5 ? 1 : -1; if (live.some((o) => o.s === s && (o.x * o.s + FAR) < 60)) return; /* (never on another's bumper) */ for (const o of c.G.children) if (o.isMesh && c.K.parts.some((p) => p.paint && p.g === o.geometry)) o.material.color.set(PAINT[Math.floor(Math.random() * PAINT.length)]); Object.assign(c, { on: true, s, x: -s * FAR, v: rnd(14.5, 21) * (c.K.truck ? 0.82 : 1), id: Math.random() }); c.G.visible = true; live.push(c); };
   const gap = (h) => { const mean = 3600 / PER_HOUR[Math.floor(h) % 24]; return Math.random() < 0.14 ? rnd(4, 9) : Math.max(5, -Math.log(1 - Math.random()) * mean * 1.13); };
-  return { live, solids, park, send, get wait() { return wait; }, kits: KITS.length,
+  return { live, pool, solids, park, send, get wait() { return wait; }, kits: KITS.length,
     clear() { for (const c of live) { c.on = false; c.G.visible = false; } live.length = 0; wait = rnd(8, 28); },
     // (dark: how much the lamps show, 0 full day .. 1 night)
     frame(dt, hour, dark, eye) { if ((wait -= dt) < 0) { send(); wait = gap(hour); } let best = null, bd = 1e9;
