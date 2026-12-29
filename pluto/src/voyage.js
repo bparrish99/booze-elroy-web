@@ -43,7 +43,7 @@ export function makeVoyage(G) { // G: what main.js lends (see there)
   function toGarden() { at = "garden"; G.stage("garden", garden.scene); garden.enter(); hint = "?"; camera.far = 14000; camera.updateProjectionMatrix(); }
   function toCity() { at = "city"; G.stage("city", city.scene); cityLook = "city"; city.enter(); hint = "?"; camera.far = 14000; camera.updateProjectionMatrix(); } // (the city: out where Pac-Man starts, facing north)
   function toMotel() { msnd(); /* (its sound made now, while the screen is dark: half a second of work) */ at = "motel"; G.stage("motel", motel.scene); motel.enter(); hint = "?"; camera.near = 0.1; camera.far = 14000; camera.updateProjectionMatrix(); } // (the motel: out of its back wall, facing the forest)
-  function fromMotel() { busy = true; toBase(); base.portal.arrive(false, "motel"); busy = null; hint = "?"; }
+  function fromMotel() { busy = true; if (!import.meta.env.DEV && location.search) history.replaceState(null, "", location.pathname); /* (came by "beef": next time it is the motel as ever) */ toBase(); base.portal.arrive(false, "motel"); busy = null; hint = "?"; }
   function fromCity() { busy = true; toBase(); base.portal.arrive(false, "city"); busy = null; hint = "?"; }
   function fromGarden() { busy = true; toBase(); base.portal.arrive(false, "garden"); busy = null; hint = "?"; } // (back out of the hall's ring, its flash covering the cut)
   function toBase() { at = "base"; const s = ship(); s.exit(); G.stage("base", base.scene); base.scene.add(G.sky); base.scene.add(s.luna.group); base.enter(AIR.x0 + 1.3, 0, 0); base.sit = null; camera.far = 200000; camera.updateProjectionMatrix();

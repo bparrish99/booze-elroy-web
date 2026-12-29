@@ -239,6 +239,8 @@
       ogelroy: { scenes: [...CHEAT_SCENES, "arena"], run() { setOg(!ogOn); toast(ogOn ? "OG ELROY on\nthe original game" : "OG ELROY off"); } },
       // where to start, past the umbrella: a menu of places (the author, 2026-12-11; it went straight into the bar before), for friends testing it
       ghostpen: { scenes: CHEAT_SCENES, run() { if (window === window.top) core.setScene("pluto"); } },
+      // straight to the motel's river, just before dawn (the author, 2026-12-29: "a secret code ("BEEF") you can type at the main booze-elroy.com menu that brings you to the river location at hour=5.2")
+      beef: { scenes: CHEAT_SCENES, run() { toPluto("river"); } },
     };
     // to one of them: the beach's own places by way of the umbrella's frame (BEACH), the rest at booze-elroy.com/pluto: a ticket in (without it,
     // pluto/index.html sends you back here), and where to start (pluto/src/main.js PLACES). Nothing else leads there by its address (2026-12-13)
