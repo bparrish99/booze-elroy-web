@@ -18,6 +18,9 @@ import doorsU from "./motel/doors.mp3";
 import riverU from "./motel/river.mp3";
 import wadeU from "./motel/wade.mp3";
 import fishingU from "./motel/fishing.mp3";
+import wakka1U from "../../assets/sounds/wakka1.flac";
+import wakka2U from "../../assets/sounds/wakka2.flac";
+import sirenU from "../../assets/sounds/siren1.flac";
 import { makeGardenSound } from "./gardensound.js";
 import { makeTVSound } from "./moteltvsound.js";
 import { seam, lanes } from "./soundbeds.js";
@@ -55,9 +58,12 @@ export function makeMotelSound(ctx) {
   const WADE = { deep: [[0.06, 1.06], [1.81, 1.56], [3.56, 1.18], [5.31, 0.8], [7.06, 0.78], [8.81, 1.28], [10.56, 0.78], [12.31, 1.54], [14.06, 0.7]], shallow: [[15.81, 1.04], [17.56, 0.8], [19.31, 0.62], [21.06, 1.22], [22.81, 0.96], [24.56, 1.16], [26.31, 1.16], [28.06, 1.36], [29.81, 0.72]] }, lastW = {}, wadeG = gain(0.24); /* (it was 1: "wading sounds are way too loud" (the owner, 2026-12-29)) */ wadeG.connect(all); let footW = -1, seen = null, spin = null;
   const dip = (kind, v, rate) => { if (!B.wade) return; const L = WADE[kind]; let i = Math.floor(Math.random() * L.length); if (i === lastW[kind]) i = (i + 1) % L.length; lastW[kind] = i; const s = ctx.createBufferSource(); s.buffer = B.wade; s.playbackRate.value = rate; chain(s, gain(v), wadeG); s.start(0, L[i][0], L[i][1]); };
   const reelG = gain(0), reelF = filt("lowpass", 5200, 0.4); chain(reelF, reelG, all); load("fishing", fishingU, (b) => { const n = Math.floor(1.02 * b.sampleRate), o = ctx.createBuffer(1, b.length - n, b.sampleRate); o.copyToChannel(b.getChannelData(0).subarray(n), 0); spin = ring(seam(ctx, o, 0.25), reelF); return b; });
+  /* one of the game's own on the line: Pac's chomp, a ghost's siren, the game's own sounds, quiet ("Catching Pac plays a little wacka-wacka sound. catching a ghost plays a little of the chase-siren sound", the owner, 2026-12-29) */
+  const toonG = gain(1); toonG.connect(all); load("wakka1", wakka1U); load("wakka2", wakka2U); load("siren", sirenU, (b) => seam(ctx, b, 0.004)); let sung = null; const hush = () => { if (sung) { to(sung.g.gain, 0, 0.06); sung.s.stop(now() + 0.4); sung = null; } };
+  const sing = (who) => { if (who === "pac" && B.wakka1 && B.wakka2) for (let i = 0; i < 8; i++) { const s = ctx.createBufferSource(); s.buffer = B[i % 2 ? "wakka2" : "wakka1"]; chain(s, gain(0.3), toonG); s.start(now() + 0.03 + i * 0.136); } else if (/^(pinky|inky|clyde)$/.test(who) && B.siren) { hush(); const g = gain(0), t = now(), s = ring(B.siren, g); g.connect(toonG); g.gain.setTargetAtTime(0.42, t, 0.08); g.gain.setTargetAtTime(0, t + 2, 0.22); s.stop(t + 3.4); sung = { s, g }; } };
   const river = (h) => { const f = h.fish, near = 1 / (1 + (Math.max(0, h.river.d - 9) / 16) ** 2); to(wet.gain, h.house ? 0 : 0.36 * near, 0.4); to(wetF.frequency, 1400 + 6000 * near, 0.4); if (!h.house && h.river.d < 110) water.feed(); for (const u of ups) to(u.p.pan, clamp(Math.sin(Math.atan2(h.river.z - h.ez, u.s * 14) - h.yaw), -1, 1) * 0.75, 0.15);
     if (footW !== h.steps) { if (footW >= 0 && f.depth > 0.06) dip(f.depth > 0.4 ? "deep" : "shallow", (0.5 + 0.12 * Math.random()) * (h.run ? 1.25 : 1), 0.92 + 0.14 * Math.random()); footW = h.steps; }
-    if (seen) { if (f.cast !== seen.cast && B.fishing) { const s = ctx.createBufferSource(); s.buffer = B.fishing; s.playbackRate.value = 0.92 + 0.16 * Math.random(); chain(s, gain(0.7), all); s.start(0, 0.03, 0.45); } if (f.splash !== seen.splash) dip(f.k < 0.3 ? "shallow" : "deep", 0.22 + 0.45 * Math.min(1, f.k), f.k < 0.3 ? 1.3 + 0.2 * Math.random() : 1.05 + 0.15 * Math.random()); } seen = f;
+    if (seen) { if (f.toon !== seen.toon) sing(f.who); else if (!f.who && seen.who) hush(); if (f.cast !== seen.cast && B.fishing) { const s = ctx.createBufferSource(); s.buffer = B.fishing; s.playbackRate.value = 0.92 + 0.16 * Math.random(); chain(s, gain(0.7), all); s.start(0, 0.03, 0.45); } if (f.splash !== seen.splash) dip(f.k < 0.3 ? "shallow" : "deep", 0.22 + 0.45 * Math.min(1, f.k), f.k < 0.3 ? 1.3 + 0.2 * Math.random() : 1.05 + 0.15 * Math.random()); } seen = f;
     to(reelG.gain, 0.3 * f.reel + 0.2 * f.drag, 0.05); if (spin) to(spin.playbackRate, f.drag ? 1.35 : 0.95, 0.06); }; /* (the line running out: the same reel, faster) */
   // ---- the buzz of signs and lamps
   const buzz = gain(0), bp = ctx.createStereoPanner(); { const f = filt("lowpass", 900); for (const [h, a] of [[120, 0.5], [240, 0.32], [360, 0.12], [600, 0.06]]) { const o = ctx.createOscillator(), g = gain(a); o.type = h < 200 ? "triangle" : "sine"; o.frequency.value = h; chain(o, g, f); o.start(); } chain(f, buzz, bp, all); }
@@ -70,7 +76,7 @@ export function makeMotelSound(ctx) {
   const clunk = () => { const o = ctx.createOscillator(), g = gain(0), t = now() + 0.01; o.type = "sine"; o.frequency.setValueAtTime(88, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); chain(o, g, acF); o.start(t); o.stop(t + 0.3); }; /* (the compressor's relay and the case giving a jump) */
   const TV = makeTVSound(ctx, all);
   let on = false;
-  return { all, garden: G, slots, AC, TV, meters: { river: wet, wade: wadeG, reel: reelG, crickets: G.all, cars: slots, ac: acG, car: cG },
+  return { all, garden: G, slots, AC, TV, meters: { river: wet, wade: wadeG, reel: reelG, toon: toonG, crickets: G.all, cars: slots, ac: acG, car: cG },
     play(q) { if (q === "click") hit("click", 0.22); else if (q === "open") { shut = false; hit("open", 0.55); } else if (q === "shut") shut = true; /* (heard when it meets its frame) */ else if (q === "in" || q === "out") { hit("carOpen", 0.5); hit("carShut", 0.6, 0.95); } }, /* (real recordings since 2026-12-29. The city's crash, muffled, stood in at first: "bizarre, they sound like jail doors being shut in the next room" (the owner, 2026-12-29)) */
     frame(dt, h) { G.frame(dt, h); if (ctx.state !== "running") return; TV.frame(h.tv); river(h); if (!on) { on = true; to(all.gain, 0.5, 0.8); }
       const pan = (x, z) => clamp(Math.sin(Math.atan2(z - h.ez, x - h.x) - h.yaw), -1, 1) * 0.8;
@@ -84,6 +90,6 @@ export function makeMotelSound(ctx) {
         if ((AC.rt -= dt) < 0) { AC.rt = 0.5 + Math.random() * 4; AC.r = Math.random() < 0.45 ? 0.25 + Math.random() * 0.75 : 0.06; } to(blow.gain, 0.07 * s * s, 0.1); to(hum.gain, 0.15 * Math.min(1, s * 2.5), 0.1); to(comp.gain, AC.comp ? 0.16 : 0, AC.comp ? 0.15 : 0.3); to(rat.gain, 0.02 * s * (AC.r || 0) * (AC.comp ? 1.3 : 1), 0.2); fan[0].frequency.setTargetAtTime(70 + 48 * s, now(), 0.1); fan[1].frequency.setTargetAtTime(70.8 + 48.5 * s, now(), 0.1); fan[2].frequency.setTargetAtTime(140 + 96 * s, now(), 0.1);
         const d = Math.hypot(a.x - h.x, a.z - h.ez), heard = a.in ? 0.75 / (0.75 + 0.22 * d) : h.ez > 3.9 ? 0.45 / (1 + 0.45 * d) * (a.open ? 1.3 : 1) : 0; to(acG.gain, heard, 0.15); to(acF.frequency, a.in ? 6000 : a.open ? 2200 : 900, 0.15); to(acP.pan, pan(a.x, a.z) * (a.in ? 0.6 : 1)); }
       let bv = 0, bx = null; for (const [x, z, k] of h.hums) { const v = k * (1.5 / (1.5 + Math.hypot(x - h.x, z - h.ez))) ** 2; if (v > bv) { bv = v; bx = [x, z]; } } to(buzz.gain, bv * 0.05 * (a_(h) ? 0.2 : 1), 0.2); if (bx) to(bp.pan, pan(...bx)); },
-    quiet() { if (on) TV.reset(); shut = false; G.quiet(); if (on) { on = false; to(all.gain, 0, 0.25); for (const s of slots.values()) stop(s); slots.clear(); to(reelG.gain, 0, 0.1); to(wet.gain, 0, 0.3); } } };
+    quiet() { if (on) TV.reset(); shut = false; G.quiet(); if (on) { on = false; to(all.gain, 0, 0.25); for (const s of slots.values()) stop(s); slots.clear(); to(reelG.gain, 0, 0.1); hush(); to(wet.gain, 0, 0.3); } } };
 }
 const a_ = (h) => h.ac.in || h.car.drive; /* (indoors, or in the car: the signs' buzz shut out) */
