@@ -497,6 +497,7 @@ THE CAR'S KEYS (2026-12-19, night; the owner: "in the car, let's change CTRL to 
   - The door trapped you ("I'm stuck "behind" the door"): the strip it swings through now only stops you walking in, and you're stepped back as it opens.
   - The AC goes on and off ("that cheap-motel-fan sound we all know and love"): synthesized for now: mostly a mains hum that slowly throbs, barely any air ("the AC should be more of an electrical hum, not a wispy fan"), a compressor that comes and goes.
   - The bathroom's walls are thinner than the gap between the points your body was checked at, so your face went through ("You can noclip into the wall in between the toilet and the sink"): in the room the space between is checked too.
+  - Each room has its own ceiling ("The bathroom light seeps through the top of the wall", the owner, 2026-12-29): a baked surface must never run on past a wall.
   - The Pac-Man car from the city, parked outside 109 (motelride.js); E in and out, L the headlights, dimmer the nearer the motel's wall. The road runs on both ways; about 380 m out the picture dips and you come in again at the other end, as Pac-Man goes. Traffic slows behind you.
   - The trees move in the wind ("The trees are all motionless, would appreciate a little life there"); the sign no longer flickers from a distance.
   - Night sounds: "on obvious loops with starts/stops". The cause was a hop every 5 s or so between two recordings on random sides. soundbeds.js: each recording keeps its own side, long stretches melted together.
