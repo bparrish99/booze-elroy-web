@@ -1,1 +1,0 @@
-export{i as makeLighthouse}from"./beachlightwalk-CprXXmDy.js";
