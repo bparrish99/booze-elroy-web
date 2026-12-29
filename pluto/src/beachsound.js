@@ -46,7 +46,7 @@ export function makeBeachSound(ctx) {
   // "close up to the breakers, it's still too bass-only. The waves should sound far-away when you're farther away, but have a richer sound the closer you get"). A different noise at each ear, churning
   // unevenly, each wave its own; the top end kept well under the middle, never harsh. d: meters to where the lip lands
   // (It must still be there in the lifeguard's chair, 39 m from the lip but looking far nearer: "From that distance you should still pick up some of the richness, but right now that still sounds like you're far away": the owner, the same day; at 39 m it was down to an eighth)
-  const closeBy = (d) => 1 / (1 + (Math.max(0, d - 12) / 32) ** 2.4);
+  const closeBy = (d) => 1 / (1 + (Math.max(0, d - 12) / 27) ** 2.4);
   function rich(size, falls, side, near, d) { const c = closeBy(d); if (c * near < 0.04) return; const t = now() + 0.02, m = near * c * size ** 1.2 / (1 + 0.25 * size ** 1.2), rise = 0.14 + 0.07 * size, tone = rnd(0.85, 1.18), churn = rnd(4.2, 6.2);
     for (const ear of [-1, 1]) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, side * Math.sin(look) * 0.6 + ear * 0.6)); p.connect(breakG);
       for (const [f0, f1, lo, top, peak, tail, long, rate] of [[850, 520, 300, 2600, RICH[0], 0.8 + 0.45 * size, 0, 9], [2300, 1500, 1100, 5200, RICH[1] * c ** 0.5, 0.5 + 0.3 * size, 0, 12], [720, 480, 280, 2200, RICH[2], churn * 0.42, 1, 5], [1700, 1200, 900, 4200, RICH[3] * c ** 0.5, churn * 0.3, 1, 7]]) { const T = falls + rise + tail * 3.6, r = Array.from({ length: 128 }, () => Math.random()), rough = (x) => { const q = x * rate, i = Math.floor(q), g = q - i, k = g * g * (3 - 2 * g); return r[i % 128] * (1 - k) + r[(i + 1) % 128] * k; }, up = long ? 0.7 : rise;
