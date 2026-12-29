@@ -1,6 +1,8 @@
 // THE MOTEL, heard: the night outdoors is the garden's own real recordings (crickets, an owl, leaves, birds by day, a footstep for every step: gardensound.js), here in its calm way: long
 // stretches that melt into each other, each recording always from its own side (soundbeds.js), so nothing starts, stops or comes round again (the owner, 2026-12-29).
-// Each car's tires and engine, from the city's real recordings (citysound.js: wetroad, engine), coming up through the trees before you see it, falling in pitch as it goes by.
+// Each car going by is one real car going by, whole, lined up so it's loudest as it passes you: "Cars passing by on the road next to the desert, Highway 62" by felix.blume (freesound 709874, CC0): motel/cars.mp3.
+// The room's door: "hotel door, open and close" by jvmyka@gmail.com (freesound 520682, CC0); the car's: "Car Door open and close" by NachtmahrTV (556689, CC0); switches: "lamp click_on_off" by simosco (235540, CC0): motel/doors.mp3.
+// (The city's tires and engine, looped, are left for when you're driving yourself, or a car is held up.)
 // Your yellow car as in the city (engine, squeal, crash, thump).
 // Made here: the sign's and the lamps' faint mains buzz, close to; the room's air conditioner (an electrical hum that beats against itself, a breath of air, a loose grille, a compressor that comes and goes).
 import wetU from "./city/wetroad.mp3";
@@ -8,9 +10,14 @@ import engineU from "./city/engine.mp3";
 import squealU from "./city/squeal.mp3";
 import crashU from "./city/crash.mp3";
 import thumpU from "./city/thump.mp3";
+import carsU from "./motel/cars.mp3";
+import doorsU from "./motel/doors.mp3";
 import { makeGardenSound } from "./gardensound.js";
 import { seam } from "./soundbeds.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/* where each clip is in its file (seconds: start, length); for the cars also when it's closest. The last one's a truck */
+const CLIPS = { open: [[0.15, 0.92], [1.22, 1.01]], slam: [[2.38, 0.89], [3.42, 0.87]], carOpen: [[4.44, 1.23]], carShut: [[5.82, 0.64]], click: [6.61, 6.985, 7.36, 7.735, 8.11, 8.485, 8.86, 9.235].map((a) => [a, 0.225]) };
+const PASS = [[0.3, 12.6, 7.37], [13.2, 13.6, 5.5], [27.1, 12.5, 7.75], [39.9, 18.5, 9.25], [58.7, 19.5, 12.12], [78.5, 15.5, 5.62], [94.3, 30, 17.12], [124.6, 17.5, 5.37], [142.4, 46, 14.1]];
 export function makeMotelSound(ctx) {
   const G = makeGardenSound(ctx, { calm: true }), now = () => ctx.currentTime, to = (p, v, tc = 0.12) => p.setTargetAtTime(v, now(), tc), gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; }, filt = (t, f, q = 0.6) => { const b = ctx.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; return b; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n.at(-1); };
   const all = gain(0); all.connect(ctx.destination); const B = {}, load = (k, u, f) => fetch(u).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { B[k] = f ? f(b) : b; }).catch(() => {});
@@ -19,14 +26,23 @@ export function makeMotelSound(ctx) {
   const ring = (b, dest) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(dest); s.start(0, Math.random() * b.duration); return s; };
   // ---- the cars going by
   const slots = new Map(); /* (one per car on the road) */
-  const start = () => { if (!B.road || !B.engine) return null; const s = { out: gain(0), lp: filt("lowpass", 800), pan: ctx.createStereoPanner(), src: [] }; chain(s.lp, s.out, s.pan, all); for (const [k, v, f] of [["road", 0.8, 180], ["engine", 0.32, 50]]) { const h = filt("highpass", f); chain(h, gain(v), s.lp); s.src.push(ring(B[k], h)); } s.base = 0.92 + Math.random() * 0.16; return s; };
-  const stop = (s) => { to(s.out.gain, 0, 0.2); for (const a of s.src) a.stop(now() + 1.2); };
+  const start = () => { if (!B.road || !B.engine) return null; const s = { out: gain(0), lp: filt("lowpass", 800), pan: ctx.createStereoPanner(), src: [] }; chain(s.lp, s.out, s.pan, all); for (const [k, v, f] of [["road", 0.8, 180], ["engine", 0.32, 50]]) { const h = filt("highpass", f); chain(h, gain(v), s.lp); s.src.push(ring(B[k], h)); } s.base = 0.92 + Math.random() * 0.16; s.p = null; s.mute = 0; s.loop = 0; return s; };
+  const stop = (s) => { if (s.p) { to(s.p.g.gain, 0, 0.3); s.p.src.stop(now() + 1.5); s.p = null; } to(s.out.gain, 0, 0.2); for (const a of s.src) a.stop(now() + 1.2); };
+  /* a real pass: which recording (none twice in a row), started as far ahead of its loudest moment as the car is of you, nudged to stay with it */
+  const rest = PASS.map((_, i) => i).sort(() => Math.random() - 0.5); let shut = false;
+  const pass = (s, c, h, dt) => { const v2 = c.v * c.v, ok = B.cars && !h.car.drive && c.v > 7, tca = ok ? c.d * c.vr / v2 : 0, dm = Math.max(4, ok ? c.d * Math.sqrt(Math.max(0, 1 - (c.vr / c.v) ** 2)) : c.d);
+    if (s.p) { const p = s.p, err = p.K[2] - tca - p.t; if (!ok || (p.t < p.K[2] && Math.abs(err) > 3)) { to(p.g.gain, 0, 0.35); p.src.stop(now() + 2); s.p = null; s.mute = 4; } else { const r = clamp(p.r + err * 0.3, 0.86, 1.16); p.src.playbackRate.setTargetAtTime(r, now(), 0.2); p.t += dt * r; if (p.t > p.K[1]) s.p = null, s.done = true; else { to(p.g.gain, 1.5 * Math.min(2.4, 34 / (9 + dm)) ** 1.1 * (h.behind ? 0.5 : 1), 0.3); to(p.lp.frequency, h.behind ? 800 : 15000 * Math.exp(-dm / 90), 0.3); to(p.pan.pan, pan_(h, c.x, c.z)); } } }
+    else if (ok && !s.done && !((s.mute -= dt) > 0)) { const fit = (i) => { const K = PASS[i], t = K[2] - tca; return (i === 8) === !!c.truck && t > 0 && t < K[1] - 3; }, j = rest.findIndex(fit); if (j >= 0) { const i = rest.splice(j, 1)[0]; rest.push(i); const K = PASS[i], t = K[2] - tca, src = ctx.createBufferSource(), p = { K, t, r: 0.95 + Math.random() * 0.1, src, g: gain(0), lp: filt("lowpass", 9000, 0.4), pan: ctx.createStereoPanner() }; src.buffer = B.cars; chain(src, p.lp, p.g, p.pan, all); src.start(0, K[0] + t, K[1] - t + 0.1); s.p = p; } }
+    return s.p || s.done || (ok && tca > 0) ? 0 : 1; }; /* (how much of the looped tires to hear instead) */
+  const pan_ = (h, x, z) => clamp(Math.sin(Math.atan2(z - h.ez, x - h.x) - h.yaw), -1, 1) * 0.8;
   // ---- your own car: citysound.js's, on a dry road
   const mine = gain(0.64), cLP = filt("lowpass", 1200, 0.7), cG = gain(0), sLP = filt("lowpass", 260, 0.8), sG = gain(0), qG = gain(0), rLP = filt("lowpass", 900, 0.5), rG = gain(0), hitG = gain(1); let eng, eng2, sq, tyre, hitT = 0; mine.connect(all); chain(cLP, cG, mine); chain(sLP, sG, mine); chain(qG, filt("highpass", 500), mine); chain(rLP, rG, mine); hitG.connect(mine);
   load("road", wetU, (b) => { const o = seam(ctx, b, 2); tyre = ring(level(seam(ctx, b, 2), 0.2), rLP); return o; });
+  load("cars", carsU); load("doors", doorsU);
   load("engine", engineU, (b) => { const o = seam(ctx, b), l = level(seam(ctx, b), 0.2); eng = ring(l, cLP); eng2 = ring(l, sLP); return o; });
   load("squeal", squealU, (b) => { const o = seam(ctx, level(b, 0.13)); sq = ring(o, qG); return o; }); load("crash", crashU, (b) => peak(b, 0.9)); load("thump", thumpU, (b) => peak(b, 0.9));
   const once = (k, v, rate, dest = hitG) => { if (!B[k]) return; const s = ctx.createBufferSource(); s.buffer = B[k]; s.playbackRate.value = rate; chain(s, gain(v), dest); s.start(); };
+  const last = {}, hit = (k, v, wait = 0, rate = 0.96 + Math.random() * 0.08) => { if (!B.doors || ctx.state !== "running") return; const L = CLIPS[k]; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === last[k]) i = (i + 1) % L.length; last[k] = i; const s = ctx.createBufferSource(); s.buffer = B.doors; s.playbackRate.value = rate; chain(s, gain(v), all); s.start(now() + wait, L[i][0] - 0.005, L[i][1] + 0.05); };
   // ---- the river: silent until there's a real recording of one (the city's gully and the cove's fall stood in: "sounds like a loud, leaky toilet", the owner, 2026-12-29)
   // ---- the buzz of signs and lamps
   const buzz = gain(0), bp = ctx.createStereoPanner(); { const f = filt("lowpass", 900); for (const [h, a] of [[120, 0.5], [240, 0.32], [360, 0.12], [600, 0.06]]) { const o = ctx.createOscillator(), g = gain(a); o.type = h < 200 ? "triangle" : "sine"; o.frequency.value = h; chain(o, g, f); o.start(); } chain(f, buzz, bp, all); }
@@ -39,10 +55,11 @@ export function makeMotelSound(ctx) {
   const clunk = () => { const o = ctx.createOscillator(), g = gain(0), t = now() + 0.01; o.type = "sine"; o.frequency.setValueAtTime(88, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); chain(o, g, acF); o.start(t); o.stop(t + 0.3); }; /* (the compressor's relay and the case giving a jump) */
   let on = false;
   return { all, garden: G, slots, AC, meters: { crickets: G.all, cars: slots, ac: acG, car: cG },
-    play(q) { void q; }, /* (doors and switches: silent until there are real recordings of them. The city's crash, muffled, stood in at first: "bizarre, they sound like jail doors being shut in the next room" (the owner, 2026-12-29)) */
+    play(q) { if (q === "click") hit("click", 0.22); else if (q === "open") { shut = false; hit("open", 0.55); } else if (q === "shut") shut = true; /* (heard when it meets its frame) */ else if (q === "in" || q === "out") { hit("carOpen", 0.5); hit("carShut", 0.6, 0.95); } }, /* (real recordings since 2026-12-29. The city's crash, muffled, stood in at first: "bizarre, they sound like jail doors being shut in the next room" (the owner, 2026-12-29)) */
     frame(dt, h) { G.frame(dt, h); if (ctx.state !== "running") return; if (!on) { on = true; to(all.gain, 0.5, 0.8); }
       const pan = (x, z) => clamp(Math.sin(Math.atan2(z - h.ez, x - h.x) - h.yaw), -1, 1) * 0.8;
-      for (const c of h.cars) { let s = slots.get(c.id); if (!s) { s = start(); if (!s) continue; slots.set(c.id, s); } const d = Math.max(4, c.d), v = 5 * (9 / (9 + d)) ** 1.25 * /* (it was 0.5: from the lot about -56 dB, under the crickets: "Need sound effect for cars passing by" (the owner, 2026-12-29)) */ clamp((430 - d) / 160, 0, 1) * (h.behind ? 0.6 : 1) * (c.truck ? 1.7 : 1); to(s.out.gain, v); to(s.lp.frequency, 260 + 5200 * Math.exp(-d / 45) * (h.behind ? 0.4 : 1)); to(s.pan.pan, pan(c.x, c.z)); const dop = 343 / (343 - c.vr); s.src[0].playbackRate.setTargetAtTime(s.base * dop, now(), 0.1); s.src[1].playbackRate.setTargetAtTime((c.truck ? 0.62 : 1.05) * s.base * dop, now(), 0.1); }
+      if (shut && h.ajar < 0.06) { shut = false; hit("slam", 0.6); }
+      for (const c of h.cars) { let s = slots.get(c.id); if (!s) { s = start(); if (!s) continue; slots.set(c.id, s); } const d = Math.max(4, c.d), v = 5 * (9 / (9 + d)) ** 1.25 * /* (it was 0.5: from the lot about -56 dB, under the crickets: "Need sound effect for cars passing by" (the owner, 2026-12-29)) */ clamp((430 - d) / 160, 0, 1) * (h.behind ? 0.6 : 1) * (c.truck ? 1.7 : 1); s.loop += (pass(s, c, h, dt) - s.loop) * Math.min(1, dt * 1.5); to(s.out.gain, v * s.loop); to(s.lp.frequency, 260 + 5200 * Math.exp(-d / 45) * (h.behind ? 0.4 : 1)); to(s.pan.pan, pan(c.x, c.z)); const dop = 343 / (343 - c.vr); s.src[0].playbackRate.setTargetAtTime(s.base * dop, now(), 0.1); s.src[1].playbackRate.setTargetAtTime((c.truck ? 0.62 : 1.05) * s.base * dop, now(), 0.1); }
       for (const [id, s] of slots) if (!h.cars.some((c) => c.id === id)) { stop(s); slots.delete(id); }
       { const c = h.car, k = c.drive ? 1 : 0; if (eng) to(eng.playbackRate, 0.5 + 1.3 * c.rpm, 0.03); if (eng2) to(eng2.playbackRate, 0.25 + 0.65 * c.rpm, 0.03); to(cLP.frequency, 600 + 2600 * c.rpm + 4200 * c.load * (0.3 + 0.7 * c.rpm), 0.05); to(cG.gain, k * (0.32 + 0.5 * c.load + 0.35 * c.rpm), k ? 0.06 : 0.5); to(sG.gain, k * (0.5 + 0.6 * c.load) * (1 - 0.4 * c.rpm), 0.08); if (sq) to(sq.playbackRate, 0.85 + 0.3 * c.slide, 0.05); to(qG.gain, k * c.slide * Math.min(1, c.speed / 4) * (c.tar ? 2 : 0), 0.03); if (tyre) to(tyre.playbackRate, 0.5 + Math.min(1, c.speed / 30) * 0.6, 0.1); to(rLP.frequency, 400 + 60 * c.speed, 0.1); to(rG.gain, k * Math.min(1, c.speed / 25) ** 1.3 * 0.7, 0.1);
         hitT -= dt; if (k && c.bump > 1.2 && hitT <= 0) { hitT = 0.25; const v = Math.min(1, c.bump / 14); if (v > 0.35) once("crash", 0.35 + 0.65 * v, 0.9 + 0.2 * Math.random()); once("thump", 0.4 + 0.6 * v, 0.85 + 0.3 * Math.random()); } }
@@ -51,6 +68,6 @@ export function makeMotelSound(ctx) {
         if ((AC.rt -= dt) < 0) { AC.rt = 0.5 + Math.random() * 4; AC.r = Math.random() < 0.45 ? 0.25 + Math.random() * 0.75 : 0.06; } to(blow.gain, 0.07 * s * s, 0.1); to(hum.gain, 0.15 * Math.min(1, s * 2.5), 0.1); to(comp.gain, AC.comp ? 0.16 : 0, AC.comp ? 0.15 : 0.3); to(rat.gain, 0.02 * s * (AC.r || 0) * (AC.comp ? 1.3 : 1), 0.2); fan[0].frequency.setTargetAtTime(70 + 48 * s, now(), 0.1); fan[1].frequency.setTargetAtTime(70.8 + 48.5 * s, now(), 0.1); fan[2].frequency.setTargetAtTime(140 + 96 * s, now(), 0.1);
         const d = Math.hypot(a.x - h.x, a.z - h.ez), heard = a.in ? 0.75 / (0.75 + 0.22 * d) : h.ez > 3.9 ? 0.45 / (1 + 0.45 * d) * (a.open ? 1.3 : 1) : 0; to(acG.gain, heard, 0.15); to(acF.frequency, a.in ? 6000 : a.open ? 2200 : 900, 0.15); to(acP.pan, pan(a.x, a.z) * (a.in ? 0.6 : 1)); }
       let bv = 0, bx = null; for (const [x, z, k] of h.hums) { const v = k * (1.5 / (1.5 + Math.hypot(x - h.x, z - h.ez))) ** 2; if (v > bv) { bv = v; bx = [x, z]; } } to(buzz.gain, bv * 0.05 * (a_(h) ? 0.2 : 1), 0.2); if (bx) to(bp.pan, pan(...bx)); },
-    quiet() { G.quiet(); if (on) { on = false; to(all.gain, 0, 0.25); for (const s of slots.values()) stop(s); slots.clear(); } } };
+    quiet() { shut = false; G.quiet(); if (on) { on = false; to(all.gain, 0, 0.25); for (const s of slots.values()) stop(s); slots.clear(); } } };
 }
 const a_ = (h) => h.ac.in || h.car.drive; /* (indoors, or in the car: the signs' buzz shut out) */
