@@ -513,3 +513,4 @@ THE CAR'S KEYS (2026-12-19, night; the owner: "in the car, let's change CTRL to 
   - CHANNEL 11, the bar's soccer match ("let's add the sports channel from the pac-man bar as a channel (with the ghosts playing soccer)"): ghostmatch.js, one match drawn for both; here with a stand of ghosts and boards for a 4:3 set, some other minute and score every visit. Its crowd is synthesized (a real one would be better).
   - "There's a long pause when you turn the TV on": the game's page now loads on arrival (main.js stage) and the TV's picture is in the motel's warm-up. Longest frame at switch-on: 35 ms.
   - A SEAT ON THE END OF THE BED ("to be able to clearly see the TV and play the game"): E at the foot of the bed sits, from its sides lies down.
+  - The TV's picture turned up, the game's most ("the brightness needs turned up on the tv, at least on the game screen"): any more and the pink ghost goes white.
