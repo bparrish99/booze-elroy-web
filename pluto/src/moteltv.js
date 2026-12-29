@@ -22,7 +22,7 @@ void main(){ vec2 uv = vUv, q = uv * 2.0 - 1.0; q += q.yx * q.yx * q * vec2(0.03
   vec2 ou = (uv - vec2(0.76, 0.78)) / vec2(0.18, 0.15); if (showing > 0.0 && ou.x > 0.0 && ou.x < 1.0 && ou.y > 0.0 && ou.y < 1.0) c = mix(c, vec3(0.2, 1.0, 0.3), texture2D(osd, ou).r * showing);
   float fw = fwidth(uv.y * 240.0), v = fract(uv.y * 240.0) - 0.5; c *= mix(0.72 + 0.4 * exp(-v * v * 9.0), 0.94, smoothstep(0.3, 0.9, fw)); /* its lines, only from close enough to see them apart */
   c *= 1.0 - 0.3 * pow(length(q * vec2(0.8, 0.74)), 2.6); c += vec3(0.5, 0.55, 0.6) * (1.0 - open) * step(0.01, open); c = max(c, 0.0);
-  bool gm = mode > 1.5; /* (the game brighter still, its thin dark blue most of all: "the brightness needs turned up on the tv, at least on the game screen", the owner, 2026-12-29) */ gl_FragColor = vec4(pow(c, vec3(gm ? 1.65 : 2.1)) * (gm ? 1.2 : 1.12) /* (more, and the pink ghost goes white) */ * edge * step(0.002, open), 1.0); }`;
+  c = mix(c, vec3(0.93, 0.97, 1.0), 0.15 * open); /* a little white over all of it, as a lit tube has: "just add a little white to everything so the background black isn't dead black" (the owner, 2026-12-29; brighter colors instead looked like "contrast") */ gl_FragColor = vec4(pow(c, vec3(2.2)) * 0.98 * edge * step(0.002, open), 1.0); }`;
 export function makeTV(glass, { w, h }) {
   const weather = makeWeather(), wt = new THREE.CanvasTexture(weather.canvas); wt.minFilter = THREE.LinearMipmapLinearFilter; wt.anisotropy = 8;
   const soccer = makeSoccer(), st = new THREE.CanvasTexture(soccer.canvas); st.minFilter = THREE.LinearMipmapLinearFilter; st.anisotropy = 8;
