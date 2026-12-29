@@ -102,6 +102,7 @@ export function makeLakeFx(after) {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     Object.assign(cv.style, { display: "block", left: rect.x + "px", top: rect.y + "px", width: rect.w + "px", height: rect.h + "px", opacity: k.toFixed(3) });
     const inGame = G.scene && G.scene.name === "game" && !G.attract && !G.autoplay; if (!inGame) { reset(); wasMode = null; }
+    const film = /intermission/i.test(G.mode || ""); if (film) reset(); /* (an intermission has no maze: its walls went on shimmering over the cartoon, "the maze doesn't clear": the owner, 2026-12-28) */
     const mode = G.mode, run = inGame && !G.paused ? dt : 0; if (mode !== wasMode) { modeT = 0; wasMode = mode; } else modeT += run; T += run;
     const X = (v) => v - (G.startX || 0), Y = (v) => v - (G.startY || 0) + 24;
     if (inGame && mode === "ready" && modeT > 0.05 && wallsFor !== G.levelNumber) { readWalls(src, G, X, Y); wallsFor = G.levelNumber; }
@@ -123,7 +124,7 @@ export function makeLakeFx(after) {
       for (let e = Math.random() < Math.min(0.75, mv * 0.45) ? 1 : 0; /* (a few more back: the owner) */ e > 0; e--) { const th = rnd(0, TAU), sp = rnd(22, 60), kind = Math.random(); trail.push({ x: x + rnd(-1.5, 1.5), y: y + rnd(-1.5, 1.5), vx: Math.cos(th) * sp, vy: Math.sin(th) * sp, age: 0, life: rnd(0.6, 1.1), sz: rnd(1.3, 2.4) * (c.dead ? 0.75 : 1), ph: rnd(0, TAU), fq: rnd(0.35, 1.15) * TAU, wf: rnd(0.2, 0.6), kind: kind < 0.2 ? 1 : 0, /* (no four-point glints: too big and bright, the owner) */ from: col, to: CAVE[Math.floor(Math.random() * CAVE.length)] }); }
     }
     // the walls' glints: a few at a time, each a slow breath of light on the rock
-    if (run > 0 && walls.length && inGame) for (let n = 0; n < 4; n++) { if (glints.length >= 90 || Math.random() > run * 30) continue; let best = -1, bv = 0; for (let t = 0; t < 10; t++) { const i = walls[Math.floor(Math.random() * walls.length)], v = lightAt(i % 224, Math.floor(i / 224)); if (v > bv) { bv = v; best = i; } } if (bv > 0.55) glints.push({ x: (best % 224) + 0.5, y: Math.floor(best / 224) + 0.5, age: 0, life: rnd(0.25, 0.7), sz: rnd(1.6, 2.8) }); } /* (the bright patches sparkle: quick small twinkles where the light is strongest, the owner) */
+    if (run > 0 && walls.length && inGame && !film) for (let n = 0; n < 4; n++) { if (glints.length >= 90 || Math.random() > run * 30) continue; let best = -1, bv = 0; for (let t = 0; t < 10; t++) { const i = walls[Math.floor(Math.random() * walls.length)], v = lightAt(i % 224, Math.floor(i / 224)); if (v > bv) { bv = v; best = i; } } if (bv > 0.55) glints.push({ x: (best % 224) + 0.5, y: Math.floor(best / 224) + 0.5, age: 0, life: rnd(0.25, 0.7), sz: rnd(1.6, 2.8) }); } /* (the bright patches sparkle: quick small twinkles where the light is strongest, the owner) */
 
     for (const p of trail) { p.age += run; const dr = Math.pow(0.008, run); p.vx *= dr; p.vy *= dr; p.x += (p.vx + 0.9 * Math.sin(p.age * p.wf * TAU + p.ph)) * run; p.y += (p.vy + 0.7 * Math.cos(p.age * p.wf * 5 + p.ph) - 0.6) * run; } /* (a burst that slows to a hang, then wanders a little, as the cavern's own) */
     trail = trail.filter((p) => p.age < p.life); if (trail.length > 900) trail.splice(0, trail.length - 900);
@@ -131,7 +132,7 @@ export function makeLakeFx(after) {
     stepScores(run * 60);
 
     const sc = W / 224; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H);
-    if (walls.length && inGame) { /* (all through a game, deaths too: the owner) */ // the shimmer: two fields drifting across each other, through the walls' pixels only
+    if (walls.length && inGame && !film) { /* (all through a game, deaths too: the owner) */ // the shimmer: two fields drifting across each other, through the walls' pixels only
       sx.globalCompositeOperation = "source-over"; sx.clearRect(0, 0, 224, 288); sx.globalAlpha = 1;
       for (const [vx, vy, ph] of FIELDS) { const ox = ((T * vx + ph) % 256 + 256) % 256, oy = ((T * vy + ph) % 256 + 256) % 256; for (let a = -1; a < 1; a++) for (let b = -1; b < 2; b++) sx.drawImage(CA, ox + a * 256, oy + b * 256); }
       gwx.globalCompositeOperation = "source-over"; gwx.clearRect(0, 0, 448, 576); gwx.drawImage(sh, 0, 0, 448, 576); gwx.globalCompositeOperation = "destination-in"; gwx.drawImage(gm, 0, 0); /* (the moving light, through the walls' halo) */
