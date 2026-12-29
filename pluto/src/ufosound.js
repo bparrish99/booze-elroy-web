@@ -1,23 +1,24 @@
-// The visitor's sound (beachufo.js; the owner, 2026-12-28: "properly ufo-y sounds as it flies through the scene"). Synthesized: there is no real recording of one. A low hum that beats slowly against itself,
-// a thin wavering voice over it that wanders from note to note, a shimmer while the cone is down, and a long rise as it leaves; all of it through a slow echo, so it seems to come from high up and far off.
-// Everything swells and sinks: nothing sudden.
-const LEVEL = 0.3, NOTES = [220, 246.9, 277.2, 329.6, 370, 415.3];
+// The visitor's sound (beachufo.js; the owner, 2026-12-28: "properly ufo-y sounds as it flies through the scene"; then, of a first one with a thin wavering voice, a high shimmer for the cone and a long rising
+// sweep: "less whistlye/sireny sound, and the light ray should be a deeper, more electric hum"). Synthesized: there is no real recording of one. A low hum that beats slowly against itself; a murky drone over it,
+// its color turning over slowly, never a tune or a waver; while the cone is down a deep electric hum, buzzing like a great transformer; and as it leaves all of it swells and is drawn away, hardly rising.
+// All through a slow echo, so it seems to come from high up and far off. Everything swells and sinks: nothing sudden.
+const LEVEL = 0.3, HUMS = [[82.4, 0.5], [83.3, 0.5], [164.8, 0.3], [166.1, 0.3]], DRONE = [[110, 0.5], [110.7, 0.5], [164.6, 0.22]], RAY = [[60, 0.5], [60.35, 0.4], [120.2, 0.42], [180.5, 0.16]];
 export function makeUfoSound(ctx, to) {
-  const now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a), ease = (p, v, k) => p.setTargetAtTime(v, now(), k);
-  const gain = (v, d) => { const g = ctx.createGain(); g.gain.value = v; g.connect(d); return g; }, osc = (type, f, d) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(d); o.start(); all.push(o); return o; }, all = [];
-  const pan = ctx.createStereoPanner(); pan.connect(to); const out = gain(0, pan), lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.4; lp.frequency.value = 2400; lp.connect(out);
-  const dl = ctx.createDelay(1), fb = gain(0.42, dl), wet = gain(0.5, out), dull = ctx.createBiquadFilter(); dull.type = "lowpass"; dull.frequency.value = 1300; dl.delayTime.value = 0.43; dl.connect(dull); dull.connect(fb); dull.connect(wet); const mix = gain(1, lp); mix.connect(dl);
+  const now = () => ctx.currentTime, rnd = (a, b) => a + Math.random() * (b - a), ease = (p, v, k) => p.setTargetAtTime(v, now(), k), all = [];
+  const gain = (v, d) => { const g = ctx.createGain(); g.gain.value = v; g.connect(d); return g; }, osc = (type, f, d) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(d); o.start(); all.push(o); return o; }, low = (f, q, d) => { const b = ctx.createBiquadFilter(); b.type = "lowpass"; b.frequency.value = f; b.Q.value = q; b.connect(d); return b; };
+  const pan = ctx.createStereoPanner(); pan.connect(to); const out = gain(0, pan), lp = low(1600, 0.4, out), mix = gain(1, lp);
+  const dl = ctx.createDelay(1), fb = gain(0.4, dl), wet = gain(0.45, out), dull = low(700, 0.4, fb); dull.connect(wet); dl.delayTime.value = 0.43; dl.connect(dull); mix.connect(dl);
   // the hum: two pairs a hair apart, high enough for small speakers, throbbing as the lights go round
-  const hum = gain(0.3, mix), throb = gain(0.3, hum.gain), hums = [[82.4, 0.5], [83.3, 0.5], [164.8, 0.34], [166.1, 0.34], [247.5, 0.12]].map(([f, a]) => osc("sine", f, gain(a, hum))); osc("sine", 0.72, throb);
-  // the voice: a sine and its octave, a slow wide waver on both
-  const voice = gain(0.1, mix), v1 = osc("sine", 277.2, voice), v2 = osc("triangle", 554.4, gain(0.16, voice)), wav = osc("sine", 4.3, gain(5, v1.frequency)); { const g = gain(10, v2.frequency); wav.connect(g); } let next = 0;
-  // the cone: three high tones beating, trembling quickly
-  const sh = gain(0, mix), tr = gain(0.6, sh), tg = gain(0.38, tr.gain), trem = osc("sine", 7.5, tg), shim = [[831, 0.3], [837, 0.3], [1247, 0.13]].map(([f, a]) => osc("sine", f, gain(a, tr)));
+  const hum = gain(0.3, mix); osc("sine", 0.72, gain(0.08, hum.gain)); const hums = HUMS.map(([f, a]) => osc("sine", f, gain(a, hum)));
+  // the drone: dark reeds behind a filter that opens and closes slowly, somewhere new each time
+  const dr = gain(0.16, mix), drF = low(260, 2.2, dr), drone = DRONE.map(([f, a]) => osc("sawtooth", f, gain(a, drF))); let next = 0;
+  // the cone: the mains' own note and its overtones, rasping, with an uneven flutter
+  const ray = gain(0, mix), flut = gain(0.8, ray), rayF = low(520, 0.9, flut); osc("sine", 13.7, gain(0.1, flut.gain)); osc("sine", 5.3, gain(0.08, flut.gain)); const rays = RAY.map(([f, a]) => osc("sawtooth", f, gain(a, rayF)));
   let went = false, dead = false; return {
     get dead() { return dead; },
     frame(h, yaw) { if (dead) return; if (!h) { dead = true; ease(out.gain, 0, 0.5); for (const o of all) o.stop(now() + 4); setTimeout(() => pan.disconnect(), 5000); return; }
-      ease(pan.pan, Math.max(-0.7, Math.min(0.7, (h.dx * -Math.sin(yaw) + h.dz * Math.cos(yaw)) * 0.75)), 0.3); ease(lp.frequency, 700 + 2300 * Math.min(1, h.k), 0.8); ease(sh.gain, 0.17 * h.scan, 0.5); ease(trem.frequency, 6 + 3 * h.scan, 1);
-      if (h.go < 0) { went = false; ease(out.gain, LEVEL * h.k, 1); if (now() > next) { next = now() + rnd(2.2, 5); const f = NOTES[Math.floor(Math.random() * NOTES.length)] * (Math.random() < 0.3 ? 2 : 1); ease(v1.frequency, f, 0.55); ease(v2.frequency, f * 2, 0.55); ease(voice.gain, rnd(0.04, 0.15), 1); } }
-      else if (!went) { went = true; const t = now(); /* (it gathers itself, then climbs away, thinning to nothing) */ for (const [o, f, up] of [...hums.map((o, i) => [o, [82.4, 83.3, 164.8, 166.1, 247.5][i], 3.2]), [v1, 0, 3.4], [v2, 0, 3.4]]) { o.frequency.cancelScheduledValues(t); const f0 = f || o.frequency.value; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 1.12, t + 1.3); o.frequency.exponentialRampToValueAtTime(f0 * up, t + 5); }
-        ease(voice.gain, 0.17, 0.5); out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(LEVEL * 1.05, t, 0.6); out.gain.setTargetAtTime(0, t + 2.1, 1); } } };
+      ease(pan.pan, Math.max(-0.7, Math.min(0.7, (h.dx * -Math.sin(yaw) + h.dz * Math.cos(yaw)) * 0.75)), 0.3); ease(lp.frequency, 600 + 1100 * Math.min(1, h.k), 0.8); ease(ray.gain, 0.42 * h.scan, 0.5); ease(rayF.frequency, 260 + 420 * h.scan, 0.7);
+      if (h.go < 0) { went = false; ease(out.gain, LEVEL * h.k, 1); if (now() > next) { next = now() + rnd(3, 7); ease(drF.frequency, rnd(170, 480), 1.8); ease(dr.gain, rnd(0.1, 0.2), 1.8); } }
+      else if (!went) { went = true; const t = now(); /* (it gathers itself, then is drawn away: up by a fourth at most, never a wail) */ for (const [os, F] of [[hums, HUMS], [drone, DRONE], [rays, RAY]]) os.forEach((o, i) => { const f = F[i][0]; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.05, t + 1.3); o.frequency.linearRampToValueAtTime(f * 1.33, t + 4.5); });
+        ease(drF.frequency, 620, 0.7); ease(dr.gain, 0.24, 0.5); out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(LEVEL * 1.1, t, 0.5); out.gain.setTargetAtTime(0, t + 1.9, 0.8); } } };
 }
