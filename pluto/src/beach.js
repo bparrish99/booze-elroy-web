@@ -482,7 +482,7 @@ export async function makeBeach(renderer) {
         if ((Math.abs(e - lastE) > 0.006 || Math.abs(moon.y - lastM) > 0.02 || Math.abs(weather.look - lastC) > 0.04 || Math.abs(F - lastF) > 0.06 || (!F && lastF) || Math.abs(EV.dome - lastG) > 0.12) && (since > 0.25 || lastE === 9)) { since = 0; lastE = e; lastM = moon.y; lastC = weather.look; lastF = F; lastG = EV.dome; probe(sunW, P); } } }; return api; })(); day.arrive();
   const fireworks = makeFireworks(root, { hz, U, OFF, SEA, renderer }), noGo = X.blocks; X.blocks = (x, z) => noGo?.(x, z) || fireworks.blocks(x, z);
   const jet = makeJet(scene, { U, COMMON, OFF }), heli = makeHeli(root, { hz }), ufo = makeUfo(root);
-  laser = makeLaser(root, { hz, U, OFF, EV, museum: museum.group, light, scene, day: () => day });
+  laser = makeLaser(root, { hz, U, OFF, EV, museum: museum.group, light, scene, day: () => day }); ufo.over(museum.group, laser); /* (its last look, down on the dome: beachufo.js) */
   let rain = null; { const skip = new Set([skyBox, nearSea, breaker, puffs.pts, crash.pts, flags.cloth]); rain = makeRain(root, { U, COMMON, SEA, OFF, renderer, scene, W: weather, skip }); } /* (the sky, and the seas, aren't roofs; the far sea is drawn first of all, order 1: left out by that) */
   let side = 1, turned = 1; // (side: which side of the glass the game faces: 1 the beach, -1 the sea; turned: how far it has turned over)
   const turnGlass = (v) => { turned = v; const q = sm(-1, 1, v) * 2 - 1; glassM.uniforms.uGame.value.w = Math.sin(q * PI / 2); };
