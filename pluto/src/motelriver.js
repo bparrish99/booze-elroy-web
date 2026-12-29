@@ -21,6 +21,6 @@ float rh(vec2 p) { return gn(vec3(p.x * 0.55 - uT * 0.85, p.y * 1.2, uT * 0.22))
         .replace("#include <map_fragment>", `#include <map_fragment>\nfloat dst = length(vGW - cameraPosition), rif = smoothstep(0.5, 0.72, gn(vec3(vGW.x * 0.07, vGW.z * 0.09, 3.0))), edg = smoothstep(${(RIVW - 3).toFixed(1)}, ${(RIVW + 0.5).toFixed(1)}, abs(vR.y));
 float fm = smoothstep(0.55, 0.78, 0.65 * gn(vec3(vR.x * 0.9 - uT * 1.35, vR.y * 2.1, uT * 0.3)) + 0.35 * gn(vec3(vR.x * 3.1 - uT * 4.4, vR.y * 6.0, uT * 0.8))) * clamp(rif + 0.45 * edg, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.55, 0.55), 0.8 * fm); diffuseColor.a = mix(diffuseColor.a - 0.35 * edg, 0.92, fm);`)
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n{ float e = 0.07, h0 = rh(vR), hs = (rh(vR + vec2(e, 0.0)) - h0) / e, ho = (rh(vR + vec2(0.0, e)) - h0) / e, k = (0.16 + 0.2 * rif) / (1.0 + dst * 0.015); normal = normalize((viewMatrix * vec4(normalize(vec3(hs * k, 1.0, -ho * k)), 0.0)).xyz); }`); }; m.customProgramCacheKey = () => "motelriver";
-    const o = new THREE.Mesh(geo(P, null, UV, ix), m); o.renderOrder = 1; o.receiveShadow = true; scene.add(o); }
+    U.water = m; const o = new THREE.Mesh(geo(P, null, UV, ix), m); o.renderOrder = 1; o.receiveShadow = true; scene.add(o); }
   void PI;
 }

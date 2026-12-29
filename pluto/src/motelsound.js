@@ -3,6 +3,8 @@
 // Each car going by is one real car going by, whole, lined up so it's loudest as it passes you: "Cars passing by on the road next to the desert, Highway 62" by felix.blume (freesound 709874, CC0): motel/cars.mp3.
 // The room's door: "hotel door, open and close" by jvmyka@gmail.com (freesound 520682, CC0); the car's: "Car Door open and close" by NachtmahrTV (556689, CC0); switches: "lamp click_on_off" by simosco (235540, CC0): motel/doors.mp3.
 // (The city's tires and engine, looped, are left for when you're driving yourself, or a car is held up.)
+// Wading, and the splashes: "deep water footsteps.wav" by bruno.auzet (553863, CC0): motel/wade.mp3.
+// The cast: "Fishing Rod Cast - Swoosh" by mwchristian95 (725426, CC0); the reel: "fishing reel.wav" by fennelliott (347840, CC0): motel/fishing.mp3.
 // Your yellow car as in the city (engine, squeal, crash, thump).
 // Made here: the sign's and the lamps' faint mains buzz, close to; the room's air conditioner (an electrical hum that beats against itself, a breath of air, a loose grille, a compressor that comes and goes).
 import wetU from "./city/wetroad.mp3";
@@ -12,9 +14,11 @@ import crashU from "./city/crash.mp3";
 import thumpU from "./city/thump.mp3";
 import carsU from "./motel/cars.mp3";
 import doorsU from "./motel/doors.mp3";
+import wadeU from "./motel/wade.mp3";
+import fishingU from "./motel/fishing.mp3";
 import { makeGardenSound } from "./gardensound.js";
 import { makeTVSound } from "./moteltvsound.js";
-import { seam } from "./soundbeds.js";
+import { seam, lanes } from "./soundbeds.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /* where each clip is in its file (seconds: start, length); for the cars also when it's closest. The last one's a truck */
 const CLIPS = { open: [[0.15, 0.92], [1.22, 1.01]], slam: [[2.38, 0.89], [3.42, 0.87]], carOpen: [[4.44, 1.23]], carShut: [[5.82, 0.64]], click: [6.61, 6.985, 7.36, 7.735, 8.11, 8.485, 8.86, 9.235].map((a) => [a, 0.225]) };
@@ -44,7 +48,15 @@ export function makeMotelSound(ctx) {
   load("squeal", squealU, (b) => { const o = seam(ctx, level(b, 0.13)); sq = ring(o, qG); return o; }); load("crash", crashU, (b) => peak(b, 0.9)); load("thump", thumpU, (b) => peak(b, 0.9));
   const once = (k, v, rate, dest = hitG) => { if (!B[k]) return; const s = ctx.createBufferSource(); s.buffer = B[k]; s.playbackRate.value = rate; chain(s, gain(v), dest); s.start(); };
   const last = {}, hit = (k, v, wait = 0, rate = 0.96 + Math.random() * 0.08) => { if (!B.doors || ctx.state !== "running") return; const L = CLIPS[k]; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === last[k]) i = (i + 1) % L.length; last[k] = i; const s = ctx.createBufferSource(); s.buffer = B.doors; s.playbackRate.value = rate; chain(s, gain(v), all); s.start(now() + wait, L[i][0] - 0.005, L[i][1] + 0.05); };
-  // ---- the river: silent until there's a real recording of one (the city's gully and the cove's fall stood in: "sounds like a loud, leaky toilet", the owner, 2026-12-29)
+  // ---- the river (the city's gully and the cove's fall stood in at first: "sounds like a loud, leaky toilet", the owner, 2026-12-29): a real, slow one, soft; one stretch from up the river, another from down it
+  const wet = gain(0), wetF = filt("lowpass", 7000, 0.4), water = lanes(ctx), ups = [1, -1].map((s) => { const g = gain(0.7), p = ctx.createStereoPanner(); chain(g, p, wetF); water.add(() => B.river, g, { rate: s > 0 ? [0.94, 0.99] : [1, 1.05] }); return { s, p }; }); chain(wetF, wet, all); load("wade", wadeU); /* (B.river: silent until there's a clean recording. "river.wav" by Laughingfish78 (freesound 537282) was in for an hour: engines far off in it, gliding right through the water's own range: "sounds like cars racing in the background? Kill that" (the owner, 2026-12-29). Look at a recording's spectrogram first) */
+  const WADE = { deep: [[0.06, 1.06], [1.81, 1.56], [3.56, 1.18], [5.31, 0.8], [7.06, 0.78], [8.81, 1.28], [10.56, 0.78], [12.31, 1.54], [14.06, 0.7]], shallow: [[15.81, 1.04], [17.56, 0.8], [19.31, 0.62], [21.06, 1.22], [22.81, 0.96], [24.56, 1.16], [26.31, 1.16], [28.06, 1.36], [29.81, 0.72]] }, lastW = {}, wadeG = gain(0.24); /* (it was 1: "wading sounds are way too loud" (the owner, 2026-12-29)) */ wadeG.connect(all); let footW = -1, seen = null, spin = null;
+  const dip = (kind, v, rate) => { if (!B.wade) return; const L = WADE[kind]; let i = Math.floor(Math.random() * L.length); if (i === lastW[kind]) i = (i + 1) % L.length; lastW[kind] = i; const s = ctx.createBufferSource(); s.buffer = B.wade; s.playbackRate.value = rate; chain(s, gain(v), wadeG); s.start(0, L[i][0], L[i][1]); };
+  const reelG = gain(0), reelF = filt("lowpass", 5200, 0.4); chain(reelF, reelG, all); load("fishing", fishingU, (b) => { const n = Math.floor(1.02 * b.sampleRate), o = ctx.createBuffer(1, b.length - n, b.sampleRate); o.copyToChannel(b.getChannelData(0).subarray(n), 0); spin = ring(seam(ctx, o, 0.25), reelF); return b; });
+  const river = (h) => { const f = h.fish, near = 1 / (1 + (Math.max(0, h.river.d - 9) / 16) ** 2); to(wet.gain, h.house ? 0 : 1.1 * near, 0.4); to(wetF.frequency, 1400 + 6000 * near, 0.4); if (!h.house && h.river.d < 110) water.feed(); for (const u of ups) to(u.p.pan, clamp(Math.sin(Math.atan2(h.river.z - h.ez, u.s * 14) - h.yaw), -1, 1) * 0.75, 0.15);
+    if (footW !== h.steps) { if (footW >= 0 && f.depth > 0.06) dip(f.depth > 0.4 ? "deep" : "shallow", (0.5 + 0.12 * Math.random()) * (h.run ? 1.25 : 1), 0.92 + 0.14 * Math.random()); footW = h.steps; }
+    if (seen) { if (f.cast !== seen.cast && B.fishing) { const s = ctx.createBufferSource(); s.buffer = B.fishing; s.playbackRate.value = 0.92 + 0.16 * Math.random(); chain(s, gain(0.7), all); s.start(0, 0.03, 0.45); } if (f.splash !== seen.splash) dip(f.k < 0.3 ? "shallow" : "deep", 0.22 + 0.45 * Math.min(1, f.k), f.k < 0.3 ? 1.3 + 0.2 * Math.random() : 1.05 + 0.15 * Math.random()); } seen = f;
+    to(reelG.gain, 0.3 * f.reel + 0.2 * f.drag, 0.05); if (spin) to(spin.playbackRate, f.drag ? 1.35 : 0.95, 0.06); }; /* (the line running out: the same reel, faster) */
   // ---- the buzz of signs and lamps
   const buzz = gain(0), bp = ctx.createStereoPanner(); { const f = filt("lowpass", 900); for (const [h, a] of [[120, 0.5], [240, 0.32], [360, 0.12], [600, 0.06]]) { const o = ctx.createOscillator(), g = gain(a); o.type = h < 200 ? "triangle" : "sine"; o.frequency.value = h; chain(o, g, f); o.start(); } chain(f, buzz, bp, all); }
   // ---- the air conditioner (the owner, 2026-12-29: "that cheap-motel-fan sound we all know and love")
@@ -56,9 +68,9 @@ export function makeMotelSound(ctx) {
   const clunk = () => { const o = ctx.createOscillator(), g = gain(0), t = now() + 0.01; o.type = "sine"; o.frequency.setValueAtTime(88, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); chain(o, g, acF); o.start(t); o.stop(t + 0.3); }; /* (the compressor's relay and the case giving a jump) */
   const TV = makeTVSound(ctx, all);
   let on = false;
-  return { all, garden: G, slots, AC, TV, meters: { crickets: G.all, cars: slots, ac: acG, car: cG },
+  return { all, garden: G, slots, AC, TV, meters: { river: wet, wade: wadeG, reel: reelG, crickets: G.all, cars: slots, ac: acG, car: cG },
     play(q) { if (q === "click") hit("click", 0.22); else if (q === "open") { shut = false; hit("open", 0.55); } else if (q === "shut") shut = true; /* (heard when it meets its frame) */ else if (q === "in" || q === "out") { hit("carOpen", 0.5); hit("carShut", 0.6, 0.95); } }, /* (real recordings since 2026-12-29. The city's crash, muffled, stood in at first: "bizarre, they sound like jail doors being shut in the next room" (the owner, 2026-12-29)) */
-    frame(dt, h) { G.frame(dt, h); if (ctx.state !== "running") return; TV.frame(h.tv); if (!on) { on = true; to(all.gain, 0.5, 0.8); }
+    frame(dt, h) { G.frame(dt, h); if (ctx.state !== "running") return; TV.frame(h.tv); river(h); if (!on) { on = true; to(all.gain, 0.5, 0.8); }
       const pan = (x, z) => clamp(Math.sin(Math.atan2(z - h.ez, x - h.x) - h.yaw), -1, 1) * 0.8;
       if (shut && h.ajar < 0.06) { shut = false; hit("slam", 0.6); }
       for (const c of h.cars) { let s = slots.get(c.id); if (!s) { s = start(); if (!s) continue; slots.set(c.id, s); } const d = Math.max(4, c.d), v = 5 * (9 / (9 + d)) ** 1.25 * /* (it was 0.5: from the lot about -56 dB, under the crickets: "Need sound effect for cars passing by" (the owner, 2026-12-29)) */ clamp((430 - d) / 160, 0, 1) * (h.behind ? 0.6 : 1) * (c.truck ? 1.7 : 1); s.loop += (pass(s, c, h, dt) - s.loop) * Math.min(1, dt * 1.5); to(s.out.gain, v * s.loop); to(s.lp.frequency, 260 + 5200 * Math.exp(-d / 45) * (h.behind ? 0.4 : 1)); to(s.pan.pan, pan(c.x, c.z)); const dop = 343 / (343 - c.vr); s.src[0].playbackRate.setTargetAtTime(s.base * dop, now(), 0.1); s.src[1].playbackRate.setTargetAtTime((c.truck ? 0.62 : 1.05) * s.base * dop, now(), 0.1); }
@@ -70,6 +82,6 @@ export function makeMotelSound(ctx) {
         if ((AC.rt -= dt) < 0) { AC.rt = 0.5 + Math.random() * 4; AC.r = Math.random() < 0.45 ? 0.25 + Math.random() * 0.75 : 0.06; } to(blow.gain, 0.07 * s * s, 0.1); to(hum.gain, 0.15 * Math.min(1, s * 2.5), 0.1); to(comp.gain, AC.comp ? 0.16 : 0, AC.comp ? 0.15 : 0.3); to(rat.gain, 0.02 * s * (AC.r || 0) * (AC.comp ? 1.3 : 1), 0.2); fan[0].frequency.setTargetAtTime(70 + 48 * s, now(), 0.1); fan[1].frequency.setTargetAtTime(70.8 + 48.5 * s, now(), 0.1); fan[2].frequency.setTargetAtTime(140 + 96 * s, now(), 0.1);
         const d = Math.hypot(a.x - h.x, a.z - h.ez), heard = a.in ? 0.75 / (0.75 + 0.22 * d) : h.ez > 3.9 ? 0.45 / (1 + 0.45 * d) * (a.open ? 1.3 : 1) : 0; to(acG.gain, heard, 0.15); to(acF.frequency, a.in ? 6000 : a.open ? 2200 : 900, 0.15); to(acP.pan, pan(a.x, a.z) * (a.in ? 0.6 : 1)); }
       let bv = 0, bx = null; for (const [x, z, k] of h.hums) { const v = k * (1.5 / (1.5 + Math.hypot(x - h.x, z - h.ez))) ** 2; if (v > bv) { bv = v; bx = [x, z]; } } to(buzz.gain, bv * 0.05 * (a_(h) ? 0.2 : 1), 0.2); if (bx) to(bp.pan, pan(...bx)); },
-    quiet() { if (on) TV.reset(); shut = false; G.quiet(); if (on) { on = false; to(all.gain, 0, 0.25); for (const s of slots.values()) stop(s); slots.clear(); } } };
+    quiet() { if (on) TV.reset(); shut = false; G.quiet(); if (on) { on = false; to(all.gain, 0, 0.25); for (const s of slots.values()) stop(s); slots.clear(); to(reelG.gain, 0, 0.1); to(wet.gain, 0, 0.3); } } };
 }
 const a_ = (h) => h.ac.in || h.car.drive; /* (indoors, or in the car: the signs' buzz shut out) */
