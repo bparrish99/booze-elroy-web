@@ -3,7 +3,8 @@
 // Its picture is laid over the dark glass as light, so the room still shows in it; what's on lights the room (its share of the bake).
 import * as THREE from "three";
 import { makeWeather } from "./motelweather.js";
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CH = [2, 3, 6], GAMEW = 0.7778; /* 2 nothing but static, 3 Booze Elroy (where a game always was), 6 the weather */
+import { makeSoccer } from "./ghostmatch.js";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CH = [2, 3, 6, 11], GAMEW = 0.7778; /* 2 nothing but static, 3 Booze Elroy (where a game always was), 6 the weather, 11 the match */
 const FRAG = `precision highp float; varying vec2 vUv; uniform sampler2D tex, osd; uniform float time, mode, open, wide, snow, showing, aspect;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float wideOf(){ return ${GAMEW} / aspect; }
@@ -24,6 +25,7 @@ void main(){ vec2 uv = vUv, q = uv * 2.0 - 1.0; q += q.yx * q.yx * q * vec2(0.03
   gl_FragColor = vec4(pow(c, vec3(2.2)) * 0.98 * edge * step(0.002, open), 1.0); }`;
 export function makeTV(glass, { w, h }) {
   const weather = makeWeather(), wt = new THREE.CanvasTexture(weather.canvas); wt.minFilter = THREE.LinearMipmapLinearFilter; wt.anisotropy = 8;
+  const soccer = makeSoccer(), st = new THREE.CanvasTexture(soccer.canvas); st.minFilter = THREE.LinearMipmapLinearFilter; st.anisotropy = 8;
   const oc = Object.assign(document.createElement("canvas"), { width: 128, height: 80 }), ox = oc.getContext("2d"), ot = new THREE.CanvasTexture(oc), osd = (s) => { ox.fillStyle = "#000"; ox.fillRect(0, 0, 128, 80); ox.fillStyle = "#fff"; ox.font = "bold 74px 'Courier New', monospace"; ox.textAlign = "right"; ox.fillText(s, 122, 62); ot.needsUpdate = true; };
   const u = { tex: { value: wt }, osd: { value: ot }, time: { value: 0 }, mode: { value: 1 }, open: { value: 0 }, wide: { value: 1 }, snow: { value: 0 }, showing: { value: 0 }, aspect: { value: w / h } };
   { const m = glass.material, was = m.onBeforeCompile; m.onBeforeCompile = function (s, r) { was.call(this, s, r); s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.0;"); }; m.customProgramCacheKey = () => "moteltv glass"; } /* (the lamps along the porch glinted in it, straight through the wall) */
@@ -32,12 +34,13 @@ export function makeTV(glass, { w, h }) {
   const lin = (v) => (v / 255) ** 2.2, sample = (c) => { sx.fillStyle = "#000"; sx.fillRect(0, 0, 4, 4); sx.drawImage(c, 0, 0, 4, 4); const d = sx.getImageData(0, 0, 4, 4).data; let r = 0, g = 0, b = 0; for (let k = 0; k < 64; k += 4) { r += lin(d[k]); g += lin(d[k + 1]); b += lin(d[k + 2]); } want.setRGB(r / 16, g / 16, b / 16); };
   const tuned = () => { osd(String(CH[i])); seen = 2.6; snow = 1; quietT = 0; };
   const api = { mesh, light: lit, pic: null, setGame(t) { game = t; }, /* (main.js cabPic) */ get on() { return on; }, get ch() { return CH[i]; }, get game() { return on && CH[i] === 3; }, get snow() { return snow; }, get warm() { return warm; }, get rest() { return quietT > 7; },
-    power() { on = !on; if (on) tuned(); quietT = 0; }, next() { if (!on) return; i = (i + 1) % CH.length; tuned(); }, stir() { quietT = 0; }, reset() { on = false; i = 2; warm = 0; lit.setRGB(0, 0, 0); weather.fresh(); },
+    power() { on = !on; if (on) tuned(); quietT = 0; }, next() { if (!on) return; i = (i + 1) % CH.length; tuned(); }, stir() { quietT = 0; }, reset() { on = false; i = 2; warm = 0; lit.setRGB(0, 0, 0); weather.fresh(); soccer.fresh(); }, get cheer() { return soccer.cheer; }, get press() { return soccer.press; },
     /* where the mouse is on the game's picture, from a place on the glass */ onGame(p) { const x = (p.x - 0.5) * 1.07 * (w / h) / GAMEW + 0.5, y = (p.y - 0.5) * 1.07 + 0.5; return x < 0 || x > 1 || y < 0 || y > 1 ? null : { u: x, v: 1 - y }; },
     // (near: could you see it at all; sec, words: the motel's clock)
     frame(dt, t, near, sec, words) { warm = clamp(warm + (on ? dt / 0.9 : -dt / 0.4), 0, 1); mesh.visible = warm > 0; quietT += dt; if (!warm) { lit.setRGB(0, 0, 0); return; } const c = CH[i];
-      u.time.value = t % 1000; u.open.value = on ? clamp((warm - 0.35) / 0.4, 0.006 * (warm > 0.2), 1) : clamp((warm - 0.55) / 0.45, 0.006, 1); u.wide.value = on ? 1 : clamp(warm / 0.55, 0.01, 1); snow = Math.max(0, snow - dt / 0.45); u.snow.value = c === 3 && !game ? 1 : snow > 0.5 ? 1 : snow * 2; seen = Math.max(0, seen - dt); u.showing.value = Math.min(1, seen * 3); u.mode.value = c === 2 ? 0 : c === 3 ? 2 : 1; u.tex.value = c === 3 && game ? game : wt;
+      u.time.value = t % 1000; u.open.value = on ? clamp((warm - 0.35) / 0.4, 0.006 * (warm > 0.2), 1) : clamp((warm - 0.55) / 0.45, 0.006, 1); u.wide.value = on ? 1 : clamp(warm / 0.55, 0.01, 1); snow = Math.max(0, snow - dt / 0.45); u.snow.value = c === 3 && !game ? 1 : snow > 0.5 ? 1 : snow * 2; seen = Math.max(0, seen - dt); u.showing.value = Math.min(1, seen * 3); u.mode.value = c === 2 ? 0 : c === 3 ? 2 : 1; u.tex.value = c === 3 && game ? game : c === 11 ? st : wt;
       if (c === 6 && (draw += dt) > 1 / 30) { if (near) { weather.draw(draw, sec, words); wt.needsUpdate = true; } draw = 0; }
-      if ((look -= dt) < 0) { look = 0.12; if (c === 2 || u.snow.value > 0.4) { const v = 0.16 + 0.05 * Math.random(); want.setRGB(v * 0.92, v * 0.97, v * 1.05); } else if (c === 6) sample(weather.canvas); else if (game) { sample(game.image); want.multiplyScalar(0.6); } } lit.lerp(want, Math.min(1, dt * 9)); } };
+      if (c === 11 && (draw += dt) > 1 / 30) { if (near) { soccer.draw(Math.min(draw, 0.1)); st.needsUpdate = true; } draw = 0; }
+      if ((look -= dt) < 0) { look = 0.12; if (c === 2 || u.snow.value > 0.4) { const v = 0.16 + 0.05 * Math.random(); want.setRGB(v * 0.92, v * 0.97, v * 1.05); } else if (c === 6) sample(weather.canvas); else if (c === 11) sample(soccer.canvas); else if (game) { sample(game.image); want.multiplyScalar(0.6); } } lit.lerp(want, Math.min(1, dt * 9)); } };
   osd("6"); return api;
 }

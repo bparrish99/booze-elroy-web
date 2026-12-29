@@ -109,6 +109,6 @@ export const ACU = { x: mx(0.75), y: 0.5, z: ZF - 0.1 };
 export const SW3 = at(SWITCH3), BLAMP = at(BEDLAMP);
 // where you can sit or lie: the eye, which way it looks to begin with, and what you walk up to (the bed: anywhere along it)
 const yawTo = (x, z, a, b) => Math.atan2(b - z, a - x), seat = (n, x, y, z, a, b, hx, hz) => ({ n, x: mx(x), y, z, yaw: yawTo(mx(x), z, mx(a), b), hx: mx(hx), hz });
-export const SEATS = [seat("chair", 0.13, 1.14, 2.86, 1.2, 2.75, 0.16, 2.86), seat("chair", 1.45, 1.14, 1.875, TV.x, TV.z, 1.42, 1.86), ...[-0.36, 0.36].map((s) => seat("bed", 1.52, 1.16, TV.z + s, TV.x, TV.z, 0.84, TV.z + s))], BED = { x0: mx(1.83), x1: mx(-0.17), z0: TV.z - 0.8, z1: TV.z + 0.8 };
+export const SEATS = [seat("chair", 0.13, 1.14, 2.86, 1.2, 2.75, 0.16, 2.86), seat("chair", 1.45, 1.14, 1.875, TV.x, TV.z, 1.42, 1.86), ...[-0.36, 0.36].map((s) => seat("bed", 1.52, 1.16, TV.z + s, TV.x, TV.z, 0.84, TV.z + s)), seat("edge", -0.3, 1.14, TV.z, TV.x, TV.z, -0.1, TV.z)], /* (the last: up on the end of the bed, close to the TV: the owner, 2026-12-29) */ BED = { x0: mx(1.83), x1: mx(-0.17), z0: TV.z - 0.8, z1: TV.z + 0.8 };
 export const WMID = mx((WIN.gap[0] + WIN.gap[1]) / 2);
 export { L_ as XL, R_ as XR, P_ as XP, D_ as DOOR, T_ as TV, C_ as CLOCK, S_ as SWITCH, S2_ as SWITCH2, M_ as MIRROR, F_ as FLOORS };
