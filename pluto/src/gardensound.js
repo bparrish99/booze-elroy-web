@@ -10,6 +10,7 @@
 // crickets1 522299 (Defelozedd94), crickets2 333221 (hdfreema: night crickets), bees1 93571 (pete668: bees round flowers), bees2 152789 (Cheeseheadburger:
 // bumblebees on blossom), woodpecker 102972 (DjangoAltona), owl 398734 (Anthousai), gravel 274832 (rempen), grass 206030 (Yuval), stone 208103 (Phil25),
 // stone2 521590 (Fission9). Turned down: 187912 (one bird chirping on a steady beat: it would sound like a loop), 415646 (swans honking).
+import { lanes } from "./soundbeds.js";
 import birds1U from "./garden/birds1.mp3";
 import birds2U from "./garden/birds2.mp3";
 import birds3U from "./garden/birds3.mp3";
@@ -27,7 +28,8 @@ import grassU from "./garden/grass.mp3";
 import stoneU from "./garden/stone.mp3";
 import stone2U from "./garden/stone2.mp3";
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export function makeGardenSound(ctx) {
+// (calm: the motel's way with the same recordings: soundbeds.js; the garden's own is as it was)
+export function makeGardenSound(ctx, { calm = false } = {}) {
   const node = (t, o = {}) => { const n = ctx["create" + t](); for (const k in o) if (n[k] instanceof AudioParam) n[k].value = o[k]; else n[k] = o[k]; return n; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n.at(-1); };
   const now = () => ctx.currentTime, to = (p, v, tc = 0.5) => p.setTargetAtTime(v, now(), tc), F = (type, frequency, Q = 0.7) => node("BiquadFilter", { type, frequency, Q });
   // all of it -> (indoors: duller) -> the speakers. `out` is what's outside; the steps go straight to `all`
@@ -59,14 +61,15 @@ export function makeGardenSound(ctx) {
   const grain = (b, t) => { const have = b.keys.filter((k) => B[k]); if (!have.length) return false; const buf = B[have[Math.floor(Math.random() * have.length)]], len = rnd(...b.len), r = rnd(...b.rate), span = len * r;
     if (buf.duration < span + 0.1) return false; const s = node("BufferSource", { buffer: buf }), e = node("Gain", { gain: 0 }), p = node("StereoPanner", { pan: rnd(-b.wide, b.wide) }); s.playbackRate.value = r; chain(s, e, p, b.g);
     e.gain.setValueCurveAtTime(fadeIn, t, b.xf); e.gain.setValueCurveAtTime(fadeOut, t + len - b.xf, b.xf); s.start(t, rnd(0, buf.duration - span), span); s.stop(t + len + 0.05); b.next = t + len - b.xf; return true; };
-  const feed = () => { for (const b of Object.values(BEDS)) { if (b.next < now()) b.next = now() + 0.05; let n = 0; while (b.next < now() + 1.5 && n++ < 4) if (!grain(b, b.next)) break; } };
+  const LN = calm ? lanes(ctx) : null; if (calm) for (const b of Object.values(BEDS)) b.keys.forEach((k, i, a) => LN.add(() => B[k], b.g, { pan: (i / Math.max(1, a.length - 1) - 0.5) * 1.1, gain: 1 / Math.sqrt(a.length) }));
+  const feed = () => { if (calm) { LN.feed(); return; } for (const b of Object.values(BEDS)) { if (b.next < now()) b.next = now() + 0.05; let n = 0; while (b.next < now() + 1.5 && n++ < 4) if (!grain(b, b.next)) break; } };
   // ---- the breeze (made: noise swelling with the gusts; a long buffer at a drifting speed, so it never comes round the same)
-  const sr = ctx.sampleRate, noise = ctx.createBuffer(2, sr * 23, sr); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { l = 0.985 * l + 0.12 * (Math.random() * 2 - 1); d[i] = l; } }
+  const sr = ctx.sampleRate, noise = ctx.createBuffer(2, sr * 23, sr); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c), n = sr * 2, tail = new Float32Array(n); let l = 0; for (let i = 0; i < d.length + n; i++) { l = 0.985 * l + 0.12 * (Math.random() * 2 - 1); if (i < d.length) d[i] = l; else tail[i - d.length] = l; } for (let i = 0; i < n; i++) { const t = i / n * Math.PI / 2; d[i] = d[i] * Math.sin(t) + tail[i] * Math.cos(t); } } /* (its end runs into its beginning: there was a small thud every time round) */
   const breezeG = node("Gain", { gain: 0 }), breezeF = F("lowpass", 420, 0.5), bs = node("BufferSource", { buffer: noise, loop: true }); chain(bs, F("highpass", 70, 0.5), breezeF, breezeG, out); bs.start(0, rnd(0, 20));
   // ---- things heard now and then, from a place round you
   let ear = { x: 0, z: 0, yaw: 0 };
   const call = (buf, off, dur, x, z, loud, rate = 1) => { const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz), side = Math.sin(Math.atan2(dz, dx) - ear.yaw); const s = node("BufferSource", { buffer: buf }), f = F("lowpass", 16000 * Math.pow(1800 / 16000, clamp(d / 70, 0, 1)), 0.5), g = node("Gain", { gain: 0 }), p = node("StereoPanner", { pan: clamp(side, -1, 1) * 0.85 });
-    s.playbackRate.value = rate; chain(s, f, g, p, out); const wet = node("Gain", { gain: clamp(d / 40, 0.15, 0.8) }); p.connect(wet); wet.connect(verb); const t = now() + 0.05, len = dur / rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud * 14 / (14 + d), t + 0.03); g.gain.setValueAtTime(loud * 14 / (14 + d), t + len - 0.08); g.gain.linearRampToValueAtTime(0, t + len); s.start(t, off, dur); s.stop(t + len + 0.05); };
+    s.playbackRate.value = rate; chain(s, f, g, p, out); const wet = node("Gain", { gain: clamp(d / 40, 0.15, 0.8) }); p.connect(wet); wet.connect(verb); const t = now() + 0.05, len = dur / rate; g.gain.setValueAtTime(0, t); const soft = calm && len > 1.4; g.gain.linearRampToValueAtTime(loud * 14 / (14 + d), t + (soft ? 0.4 : 0.03)); g.gain.setValueAtTime(loud * 14 / (14 + d), t + len - (soft ? 0.7 : 0.08)); /* (calm: the recording's own hush eased in and out too) */ g.gain.linearRampToValueAtTime(0, t + len); s.start(t, off, dur); s.stop(t + len + 0.05); };
   let woodT = rnd(15, 40), owlT = rnd(30, 90), steps = -1, mixNow = 0;
   const api = {
     // h: where you are and what's round you (garden.js hear()); on: in the garden at all
