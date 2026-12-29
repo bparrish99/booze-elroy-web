@@ -586,3 +586,7 @@ The owner: "I'd also love to add some weather, as we did for the beach. definite
 
 ### The flicker in the mountains (2026-12-29)
 The owner, of the drive to and from the station: "there's occasional weird flickering in these mountains". It was the far firs, flat pictures a few dots across, not the rock: each gust shook them by less than a dot, and their hard edges popped on and off as you went by. Now the wind dies away between 220 and 420 m off (`windOff`), and the smaller a far fir gets the softer its outline (`SOFT` in motelland.js, with alphaToCoverage). Measured past 450 m from the road: nothing moves when you stand still; about half the twinkle while driving. Not the depth buffer: moving the camera's near plane hardly changed it.
+
+### The signs' glow, and a third folding chair (2026-12-29)
+- The owner: "the red light seems to be unevenly lighting the motel sign in stripes". The glow is two flat round halos that always face you, and the sign, standing at a slant, cut through both: two glows, one, none. `halo(..., near)` in motel.js now lets a glow count as some meters nearer when something may hide it (the motel's sign 2.8, the GAS sign 4), so its own sign can't slice it; cars and trees well in front still hide it. Give `near` to any halo set close to something big and flat.
+- A folding chair on the grass about two meters past the dumpster ("maybe a few extra feet away to avoid the smell"), facing back down the front of the motel: 109, the car and the sign.
