@@ -11,15 +11,15 @@ const CARS = {
   knobby: () => ({ roar: rnd(0.75, 0.95), hz: rnd(420, 620), q: rnd(0.6, 1), body: rnd(0.45, 0.7), air: rnd(0.1, 0.18), eng: rnd(0.35, 0.6), fire: rnd(80, 110), lump: 6, dull: 420, sing: rnd(0.35, 0.7), note: rnd(230, 370) }), /* (a pickup on heavy tread, which hums) */
 };
 /* (a rig is its engine first: a big diesel, growling, over a low rumble. At first it was mostly air: "I saw A big rig roll by and it was just a whoosh", the owner, 2026-12-29) */
-const CAB = () => ({ roar: rnd(0.5, 0.75), hz: rnd(300, 500), q: rnd(0.45, 0.7), body: rnd(0.6, 0.95), air: 0.03, eng: rnd(2.1, 3), fire: rnd(62, 100), lump: rnd(0, 1) < 0.5 ? 3 : 6, dull: rnd(420, 760) });
+const CAB = () => ({ roar: rnd(0.9, 1.3), hz: rnd(480, 700), q: rnd(0.45, 0.7), body: rnd(0.6, 0.95), air: 0.03, eng: rnd(2.01, 2.6), fire: rnd(62, 100), lump: rnd(0, 1) < 0.5 ? 3 : 6, dull: rnd(420, 760) });
 const TRAILERS = {
-  box: () => ({ roar: rnd(0.65, 0.95), hz: rnd(340, 560), q: rnd(0.4, 0.6), body: rnd(0.8, 1.2), air: 0.04, eng: 0 }), /* (a wall of air behind it) */
-  tanker: () => ({ roar: rnd(0.55, 0.8), hz: rnd(360, 580), q: rnd(0.5, 0.8), body: rnd(0.6, 0.85), air: 0.03, eng: 0, sing: rnd(0.5, 0.9), note: rnd(120, 175) }), /* (hollow) */
-  singing: () => ({ roar: rnd(0.55, 0.8), hz: rnd(400, 620), q: rnd(0.5, 0.8), body: rnd(0.6, 0.9), air: 0.03, eng: 0, sing: rnd(0.5, 0.9), note: rnd(230, 380) }), /* (its worn tires all on one note) */
+  box: () => ({ roar: rnd(1.7, 2.4), hz: rnd(520, 780), q: rnd(0.4, 0.6), body: rnd(0.8, 1.2), air: 0.04, eng: 0 }), /* (a wall of air behind it; and eighteen tires to a car's four, heard over the engine: "it had no tires-on the road sound, it was all just engine", the owner, 2026-12-29) */
+  tanker: () => ({ roar: rnd(1.5, 2.1), hz: rnd(560, 840), q: rnd(0.5, 0.8), body: rnd(0.6, 0.85), air: 0.03, eng: 0, sing: rnd(0.5, 0.9), note: rnd(120, 175) }), /* (hollow) */
+  singing: () => ({ roar: rnd(1.5, 2.1), hz: rnd(600, 880), q: rnd(0.5, 0.8), body: rnd(0.6, 0.9), air: 0.03, eng: 0, sing: rnd(0.5, 0.9), note: rnd(230, 380) }), /* (its worn tires all on one note) */
 };
 /* how bright the whole thing can get: what the real ones measured, their top 20 to 28 dB under the rest ("way too trebly", the owner) */
 const c_ = (V) => V.eng > 2; /* (a diesel) */
-const TONE = { car: () => rnd(1050, 1450), truck: () => rnd(800, 1100) };
+const TONE = { car: () => rnd(1050, 1450), truck: () => rnd(1000, 1300) };
 export function makeTraffic(ctx, { gain, filt, chain, to, out }) {
   const sr = ctx.sampleRate, now = () => ctx.currentTime, noise = [13.7, 17.9].map((s) => { const b = ctx.createBuffer(1, Math.floor(sr * s), sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 1.6 - 0.8; return b; });
   // one thing that rolls: its noise in four parts, its engine
