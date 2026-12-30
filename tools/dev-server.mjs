@@ -3,6 +3,7 @@
 //   npm run dev                    -> http://localhost:8888   (reset password: "dev")
 //   PORT=9000 LEADERBOARD_ADMIN_PASSWORD=secret npm run dev
 //   http://localhost:8888/editor/  -> the maze editor (tools/maze-editor)
+import { door } from "../netlify/lib/door.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { mkdirSync } from "node:fs";
@@ -45,6 +46,7 @@ export async function startDev(opts = {}) {
         return;
       }
       if (await handleEditor(req, res, u, { root: opts.editorRoot })) return; // the maze editor: /editor/ (dev only)
+      const front = door("http://" + (req.headers.host || "localhost") + req.url, ""); if (front) u.pathname = front.pathname; // (http://motel.localhost: the front door, as Netlify's edge function hands it out)
       const rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, "").replace(/(^|[/\\])$/, "$1index.html");
       if (rel === "pluto") { res.writeHead(301, { location: "/pluto/" }); res.end(); return; }
       if (rel.startsWith("..")) { res.writeHead(403); res.end(); return; }

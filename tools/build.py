@@ -1,5 +1,5 @@
 """Bundle src/ + assets/ into one self-contained page: public/index.html.  Needs Python 3 and Node (esbuild via npx)."""
-import base64, glob, json, os, subprocess
+import base64, glob, json, os, re, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); A = f"{ROOT}/assets"
 b64 = lambda b: base64.b64encode(b).decode()
 rd = lambda p: open(p, "rb").read()
@@ -19,6 +19,10 @@ open(f"{ROOT}/build/bundle.js", "w").write("\n".join(open(f"{ROOT}/src/{n}.js").
 subprocess.run(["npx", "--yes", "esbuild@0.25.0", f"{ROOT}/build/bundle.js", "--minify", f"--outfile={ROOT}/build/bundle.min.js"], check=True, capture_output=True)
 code = open(f"{ROOT}/build/bundle.min.js").read().replace("</script", "<\\/script")
 html = open(f"{ROOT}/template/index.html").read().replace("/*ASSETS*/", json.dumps(assets, separators=(",", ":")), 1).replace("/*CODE*/", code, 1)
+# the opening (template/index.html OPENING): told to the front door too (netlify/lib/door.mjs); and once the game has its own address, its link preview says so
+opening = re.search(r'OPENING = window\.__testOpening \|\| "(\w+)"', html).group(1)
+open(f"{ROOT}/netlify/lib/opening.mjs", "w").write(f'// written by tools/build.py from template/index.html\'s OPENING: change it there\nexport default "{opening}";\n')
+if opening == "motel": html = html.replace('content="https://booze-elroy.com/', 'content="https://game.booze-elroy.com/')
 open(f"{ROOT}/public/index.html", "w").write(html)
 print(f"public/index.html  {len(html)//1024} KB")
 # the author's secret activity page (template/activity.html), with the achievement names (id -> name) baked in

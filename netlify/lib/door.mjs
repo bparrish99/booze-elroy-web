@@ -1,0 +1,3 @@
+// Who gets the front door (public/door.html) instead of the game's page: anyone at booze-elroy.com's bare address, once it opens in the motel (template/index.html OPENING). A link pasted
+// in a chat is read without running the page, so one page couldn't show two previews. With anything after a ? it's the game's page as ever: shared links, ?game, the games inside Pluto's machines
+export const door = (url, opening) => { const u = new URL(url), h = u.hostname.replace(/^www\./, ""); return u.pathname === "/" && !u.search && ((h === "booze-elroy.com" && opening === "motel") || h === "motel.localhost") ? new URL("/door.html", u) : undefined; };

@@ -3,9 +3,10 @@
 import { chromium } from "playwright";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
+import { door } from "../netlify/lib/door.mjs";
 let bad = 0; const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) bad++; };
-const [page, hand] = await Promise.all(["index.html", "handover.html"].map((f) => readFile(new URL("../public/" + f, import.meta.url))));
-const srv = http.createServer((q, r) => { const u = q.url.split("?")[0], html = (b) => { r.writeHead(200, { "content-type": "text/html" }); r.end(b); }; if (u === "/") html(page); else if (u === "/handover.html") html(hand); else if (u === "/pluto/") html("<title>motel</title>"); else if (u === "/none") html(""); else if (u === "/framer") html('<iframe src="/handover.html"></iframe><script>window.got = []; addEventListener("message", (e) => got.push(e.data));</script>'); else { r.writeHead(404); r.end(); } });
+let doors = true; const [page, hand, front] = await Promise.all(["index.html", "handover.html", "door.html"].map((f) => readFile(new URL("../public/" + f, import.meta.url))));
+const srv = http.createServer((q, r) => { const u = q.url.split("?")[0], html = (b) => { r.writeHead(200, { "content-type": "text/html" }); r.end(b); }; if (u === "/" && doors && door("http://" + q.headers.host + q.url, "motel")) html(front); else if (u === "/") html(page); else if (u === "/handover.html") html(hand); else if (u === "/pluto/") html("<title>motel</title>"); else if (u === "/none") html(""); else if (u === "/framer") html('<iframe src="/handover.html"></iframe><script>window.got = []; addEventListener("message", (e) => got.push(e.data));</script>'); else { r.writeHead(404); r.end(); } });
 await new Promise((ok) => srv.listen(0, "127.0.0.1", ok)); const P = ":" + srv.address().port, FRONT = "http://booze-elroy.com" + P, GAME = "http://game.booze-elroy.com" + P;
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--host-resolver-rules=MAP * 127.0.0.1"] });
 const up = (p) => p.waitForFunction(() => window.__core && window.__core.g.scene), umb = (p) => p.evaluate(() => { const u = document.getElementById("umb"); return !!u && u.classList.contains("on"); });
@@ -14,6 +15,8 @@ const keep = async (p, at, o) => { await p.goto(at + "/none"); await p.evaluate(
 
 await Promise.all([(async () => { // the front door
   const { ctx, p } = await visitor("motel"); await p.goto(FRONT + "/"); await p.waitForURL("**/pluto/?wake"); check(p.url() === FRONT + "/pluto/?wake", "booze-elroy.com opens in the motel");
+  { const D = String(front), words = (D.match(/<(title|meta)[^]*?>/g) || []).join(" "); check(/og:title" content="109"/.test(D) && /109\.jpg/.test(D) && !/pac-man|parrish|game/i.test(words), "its link preview gives nothing away"); check(/og:title" content="Booze Elroy: Pac-Man/.test(String(page)), "the game's page keeps its banner"); }
+  for (const [u, o, yes] of [["https://booze-elroy.com/", "motel", 1], ["https://www.booze-elroy.com/", "motel", 1], ["https://booze-elroy.com/", "title", 0], ["https://booze-elroy.com/?panel", "motel", 0], ["https://booze-elroy.com/?cfg=a", "motel", 0], ["https://game.booze-elroy.com/", "motel", 0], ["https://booze-elroy.com/pluto/", "motel", 0]]) check(!!door(u, o) === !!yes, (yes ? "the front door: " : "not the front door: ") + u + (o === "title" ? " (old opening)" : ""));
   await p.goto(FRONT + "/?cfg=abc&x=1#y"); await p.waitForURL(GAME + "/**"); check(p.url() === GAME + "/?cfg=abc&x=1#y", "a shared link goes on to the game's address whole: " + p.url());
   await p.goto(FRONT + "/?game"); await up(p); check(p.url() === FRONT + "/?game", "?game stays on the plain game"); await ctx.close();
 })(), (async () => {
@@ -25,7 +28,11 @@ await Promise.all([(async () => { // the front door
   await keep(p, FRONT, { "booze-elroy-invaders-best": "9" }); await p.goto(GAME + "/"); await up(p); await p.waitForTimeout(1500); check(await kept(p, "booze-elroy-invaders-best") === null, "handed over once only"); await ctx.close();
 })(), (async () => { // nobody else can have them
   const { ctx, p } = await visitor("motel"); await keep(p, FRONT, { "booze-elroy-name": "PINBACK" }); for (const o of ["http://pw.booze-elroy.com", "http://elsewhere.test"]) { await p.goto(o + P + "/none"); await p.setContent(`<script>window.got = []; addEventListener("message", (e) => got.push(e.data));</script><iframe src="${FRONT}/handover.html"></iframe>`); await p.waitForTimeout(1200); check((await p.evaluate(() => window.got.length)) === 0, "handover.html tells " + o + " nothing"); } await ctx.close();
-})(), (async () => { // the switch back
-  const { ctx, p } = await visitor("title"); await p.goto(FRONT + "/"); await up(p); await p.waitForTimeout(1500); check(p.url() === FRONT + "/", "OPENING \"title\": the old opening, right there"); check(await umb(p), "with its umbrella"); await ctx.close();
 })()]);
+doors = false; await (async () => { // the front door missed out (Netlify's edge function failing): the game's page finds the way by itself
+  const { ctx, p } = await visitor("motel"); await p.goto(FRONT + "/"); await p.waitForURL("**/pluto/?wake"); check(true, "without the front door, still the motel"); await ctx.close();
+})();
+await (async () => { // the switch back
+  const { ctx, p } = await visitor("title"); await p.goto(FRONT + "/"); await up(p); await p.waitForTimeout(1500); check(p.url() === FRONT + "/", "OPENING \"title\": the old opening, right there"); check(await umb(p), "with its umbrella"); await ctx.close();
+})();
 await b.close(); srv.close(); if (bad) process.exit(1);

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script>
+// booze-elroy.com's front door (the owner, 2026-12-30): what a link pasted in a chat shows, a picture and a number, and straight on into the motel. netlify/lib/door.mjs says who gets it
+// instead of the game's page; the ways on are the same as in template/index.html's first script, which still does all of it if this is ever missed out
+(() => {
+  if (location.pathname !== "/") { stop(); location.replace("/"); return; }
+  if (window !== window.top || window.name === "booze-elroy-popout") { stop(); location.replace("/?game"); return; }
+  const able = !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches, bare = location.hostname.replace(/^(www|motel)\./, "");
+  stop(); location.replace(able ? "/pluto/?wake" : location.protocol + "//game." + bare + (location.port ? ":" + location.port : "") + "/" + location.hash);
+})();
+</script><meta name="viewport" content="width=device-width,initial-scale=1"><title>109</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://booze-elroy.com/">
+<meta property="og:title" content="109">
+<meta property="og:image" content="https://booze-elroy.com/109.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dark room, a television left on.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<style>html,body{margin:0;height:100%;background:#000}</style></head><body></body></html>
