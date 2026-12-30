@@ -4,7 +4,7 @@
 // "Dead Tree Trunk 02", slimmed into motel/river.glb. The water's reflections and depths: motelair.js. What grows and lives along it: motelbank.js.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { pathD, GN, noisy, natural, riverZ, riverY, bankY, FALLS, fallX, RIVW, vn, R, SHACK } from "./motelland.js";
+import { trodden, pathD, GN, noisy, natural, riverZ, riverY, bankY, FALLS, fallX, RIVW, vn, R, SHACK } from "./motelland.js";
 import glbU from "./motel/river.glb?url";
 import pebU from "./motel/pebbles.jpg";
 import pebNU from "./motel/pebblesn.jpg";
@@ -31,7 +31,7 @@ export function makeRiver(scene, U, scans, groundCol, rock) {
           stoneK = smoothstep(0.25, 0.75, vS + 0.55 * (l * 2.2 - 0.5) * step(0.02, vS) * (1.0 - vS)); wetK = 1.0 - smoothstep(0.03, 0.16 + 0.12 * gn(vGW * 1.3), hh); c *= mix(1.0, 0.48, wetK); float silt = smoothstep(0.35, 0.95, -hh); c = mix(c, c * vec3(0.8, 0.86, 0.6), silt); vec3 g = vColor.rgb * (0.55 + 0.9 * gn(vGW * vec3(17.0, 5.0, 17.0)) * (0.6 + 0.8 * gn(vGW * 3.0))); diffuseColor.rgb = mix(g, c, stoneK); pebN = n; }`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.42, wetK * stoneK);")
         .replace("#include <normal_fragment_maps>", "{ vec3 w = inverseTransformDirection(normal, viewMatrix); normal = normalize((viewMatrix * vec4(normalize(w + vec3(pebN.x, 0.0, pebN.y) * 1.1 * stoneK), 0.0)).xyz); }"); }; m.customProgramCacheKey = () => "motelbed3";
-    const o = new THREE.Mesh(g, m); o.receiveShadow = true; scene.add(o); }
+    const o = new THREE.Mesh(g, trodden(m, "stoneK *= 1.0 - 0.8 * tk; wetK *= 1.0 - tk;")); o.receiveShadow = true; scene.add(o); }
   // ---- stones on the bars and in the shallows, boulders you go round
   const wake = []; { const L = []; for (let i = 0; i < 1300; i++) { const x = R(-125, 125), sd = R(0, 1) < 0.5 ? -1 : 1, big = i < 60, s = big ? R(0.5, 1.5) : R(0.08, 0.34), o = sd * (big ? R(2, RIVW + 5) : R(RIVW - 3.2, RIVW + 5)), z = riverZ(x) + o, a = [R(0, 6.3), R(0.75, 1.3), R(0.75, 1.3), R(0.75, 1.2)]; if (Math.hypot(x - SHACK.x, z - SHACK.z) < 5 || pathD(x, z) < 0.8 + s) continue; L.push([x, natural(x, z), z, s, ...a, i]); if (s > 0.45) { rock(x, z, s * 0.8); wake.push([x, o, s]); } }
     { let s = 91; const r = (a, b) => a + (b - a) * ((s = (s * 16807) % 2147483647) / 2147483647); let n = 5000; for (const f of FALLS) for (let o = -RIVW - 1.5; o < RIVW + 1.5; o += r(0.55, 1.7)) { const k = r(0.28, 0.72) * (Math.abs(o) > 6.5 ? 1.25 : 1), x = fallX(f, o) + r(-0.15, 0.75), z = riverZ(x) + o; L.push([x, natural(x, z) - 0.06, z, k, r(0, 6.3), r(0.9, 1.4), r(0.9, 1.4), r(0.75, 1.1), n++]); if (k > 0.5) { rock(x, z, k * 0.7); wake.push([x - 0.6, o, k * 0.8]); } if (r(0, 1) < 0.5) { const q = fallX(f, o) - r(0.7, 3.2), w = riverZ(q) + o, g = r(0.25, 0.5); L.push([q, natural(q, w), w, g, r(0, 6.3), 1, 1.1, 0.85, n++]); } } } /* (blocks along each step's lip, and fallen below it) */
