@@ -10,7 +10,7 @@
 // crickets1 522299 (Defelozedd94), crickets2 333221 (hdfreema: night crickets), bees1 93571 (pete668: bees round flowers), bees2 152789 (Cheeseheadburger:
 // bumblebees on blossom), woodpecker 102972 (DjangoAltona), owl 398734 (Anthousai), gravel 274832 (rempen), grass 206030 (Yuval), stone 208103 (Phil25),
 // stone2 521590 (Fission9). Turned down: 187912 (one bird chirping on a steady beat: it would sound like a loop), 415646 (swans honking).
-import { lanes } from "./soundbeds.js";
+import { lanes, unsnap } from "./soundbeds.js";
 import birds1U from "./garden/birds1.mp3";
 import birds2U from "./garden/birds2.mp3";
 import birds3U from "./garden/birds3.mp3";
@@ -37,7 +37,7 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
   // a little air round the things heard from a distance (the woodpecker, the owl): a short outdoor tail
   const ir = ctx.createBuffer(2, ctx.sampleRate * 2.5, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; l += (Math.random() * 2 - 1 - l) * 0.3; d[i] = l * Math.exp(-t * 2.4) * Math.min(1, t * 60) * 0.6; } }
   const verb = node("Convolver", { buffer: ir }); chain(verb, F("lowpass", 3500), node("Gain", { gain: 0.5 }), out);
-  const B = {}, load = (k, u, f) => fetch(u).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { B[k] = f ? f(b) : b; }).catch(() => {});
+  const B = {}, load = (k, u, f) => fetch(u).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then(async (b) => { B[k] = f ? await f(b) : b; }).catch(() => {});
   // each recording brought to the same loudness (its RMS), so the mix's levels are ours
   const level = (b, want = 0.1) => { let q = 0, n = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i += 4) { q += d[i] * d[i]; n++; } } const k = want / (Math.sqrt(q / n) || 1); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= k; } return b; };
   const peak = (b, want) => { let m = 0; for (let c = 0; c < b.numberOfChannels; c++) for (const v of b.getChannelData(c)) m = Math.max(m, Math.abs(v)); const k = want / (m || 1); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= k; } return b; }; // (single calls: by their loudest moment)
@@ -47,7 +47,7 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
     env.forEach((v, i) => { if (v > thr) { if (on < 0 || (i - last) / 100 > gap) { if (on >= 0) out.push([on / 100 - pre, last / 100 + post]); on = i; } last = i; } }); if (on >= 0) out.push([on / 100 - pre, last / 100 + post]);
     return out.map(([a, z]) => [Math.max(0, a), Math.min(b.duration, z)]).filter(([a, z]) => z - a > 0.08); };
   const marks = {};
-  load("birds1", birds1U, level); load("birds2", birds2U, level); load("birds3", birds3U, level); load("leaves1", leaves1U, level); load("leaves2", leaves2U, level); load("leaves3", leaves3U, level);
+  load("birds1", birds1U, level); load("birds2", birds2U, level); load("birds3", birds3U, level); const leafy = calm ? async (b) => level(await unsnap(b)) : level; load("leaves1", leaves1U, leafy); load("leaves2", leaves2U, leafy); load("leaves3", leaves3U, leafy);
   load("crickets1", crickets1U, level); load("crickets2", crickets2U, level); load("bees1", bees1U, level); load("bees2", bees2U, level); load("owl", owlU, (b) => peak(b, 0.5));
   load("wood", woodU, (b) => { peak(b, 0.5); marks.wood = hits(b, 4, 0.5, 0.15, 0.5).filter(([a, z]) => z - a < 4); return b; });
   for (const [k, u] of [["gravel", gravelU], ["grass", grassU], ["stone", stoneU], ["stone2", stone2U]]) load(k, u, (b) => { peak(b, 0.6); marks[k] = hits(b, 3, 0.18, 0.015, 0.3).map(([a, z]) => [a, Math.min(z, a + 0.45)]); return b; });
@@ -55,7 +55,7 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
   const fadeIn = new Float32Array(32).map((_, i) => Math.sin((i / 31) * Math.PI / 2)), fadeOut = fadeIn.slice().reverse();
   const bed = (keys, o) => { const g = node("Gain", { gain: 0 }), b = { keys, g, next: 0, ...o }; chain(g, ...(o.chain || []), out); return b; };
   const BEDS = { birds: bed(["birds1", "birds2", "birds3"], { len: [6, 11], xf: 2.2, rate: [0.96, 1.04], wide: 0.7, chain: [F("highpass", 260, 0.6)] }),
-    leaves: bed(["leaves1", "leaves2", "leaves3"], { len: [3, 6], xf: 1.5, rate: [0.9, 1.08], wide: 0.8, chain: [F("highpass", 170, 0.6)] }),
+    leaves: bed(["leaves1", "leaves2", "leaves3"], { len: [3, 6], xf: 1.5, rate: [0.9, 1.08], wide: 0.8, chain: [F("highpass", 170, 0.6), ...(calm ? [node("BiquadFilter", { type: "highshelf", frequency: 4200, gain: -8 })] : [])] }), /* (the pines: less hiss than leaves) */
     crickets: bed(["crickets1", "crickets2"], { len: [5, 9], xf: 2, rate: [0.97, 1.03], wide: 0.8, chain: [F("highpass", 1500, 0.6)] }),
     bees: bed(["bees1", "bees2"], { len: [4, 8], xf: 1.6, rate: [0.93, 1.07], wide: 0.6, chain: [F("highpass", 120, 0.6)] }) };
   const grain = (b, t) => { const have = b.keys.filter((k) => B[k]); if (!have.length) return false; const buf = B[have[Math.floor(Math.random() * have.length)]], len = rnd(...b.len), r = rnd(...b.rate), span = len * r;

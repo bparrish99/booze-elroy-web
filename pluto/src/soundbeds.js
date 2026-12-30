@@ -13,3 +13,14 @@ export function lanes(ctx) {
 }
 // a recording made into a ring: its tail melted into its head, so going round has no seam
 export const seam = (ctx, b, xf = 0.35) => { const n = Math.floor(xf * b.sampleRate), L = b.length - n, o = ctx.createBuffer(1, L, b.sampleRate), d = o.getChannelData(0), s = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = s[i]; for (let i = 0; i < n; i++) { const t = i / n * Math.PI / 2; d[i] = s[i] * Math.sin(t) + s[L + i] * Math.cos(t); } return o; };
+// the snaps taken out of a recording of leaves ("a tiny bit too much of a "crackle" ... just a hint of bacon frying", the owner, 2026-12-29): above `split` Hz no thousandth of a second may stand more than
+// `over` times above the tenth of a second round it. What's under that, and the swell of the wind, stay as they were. A little at a time, so the picture doesn't stop for it
+export async function unsnap(b, { split = 2000, over = 1.25 } = {}) {
+  const sr = b.sampleRate, H = Math.round(sr / 1000), W = 50, a = 1 - Math.exp(-2 * Math.PI * split / sr), rest = () => new Promise((r) => setTimeout(r, 0));
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c), n = d.length, M = Math.ceil(n / H), hi = new Float32Array(n), e = new Float32Array(M), sum = new Float64Array(M + 1), g = new Float32Array(M); let l = 0, m = 0;
+    for (let i = 0; i < n; i++) { l += a * (d[i] - l); m += a * (l - m); hi[i] = d[i] - m; d[i] = m; e[Math.floor(i / H)] += hi[i] * hi[i]; if (i % 400000 === 399999) await rest(); }
+    for (let i = 0; i < M; i++) { e[i] = Math.sqrt(e[i] / H); sum[i + 1] = sum[i] + e[i]; } await rest();
+    for (let i = 0; i < M; i++) { const p = Math.max(0, i - W), q = Math.min(M, i + W + 1); g[i] = Math.min(1, over * (sum[q] - sum[p]) / (q - p) / (e[i] || 1e-9)); }
+    for (let i = 0; i < n; i++) { const f = i / H - 0.5, k = Math.max(0, Math.floor(f)), u = Math.max(0, f - k), at = (j) => Math.min(g[Math.max(0, j - 1)], g[Math.min(M - 1, j)], g[Math.min(M - 1, j + 1)]); if (i % H === 0) { l = at(k); m = at(k + 1); } d[i] += hi[i] * (l + (m - l) * Math.min(1, u)); if (i % 400000 === 399999) await rest(); } }
+  return b;
+}
