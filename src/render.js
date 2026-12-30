@@ -1763,7 +1763,7 @@
 
     // the pluto background's picture credit (its licence, CC BY, asks for a visible one), as tiny as it goes (the author): a 3 x 5
     // pixel font of its own, each letter's rows from the top as bits (the cedilla hangs below)
-    const TINY = { M: "57755", O: "75557", N: "65555", ":": "02020", E: "74647", S: "74717", "/": "11244", L: "44447", ".": "00002", C: "74447", A: "75755", "Ç": "7444722", D: "65556", B: "65656", Y: "55222", 4: "55711", 0: "75557", P: "75744", U: "55557", T: "72222", K: "55655", H: "55755", R: "75655", G: "74557", ",": "00024", I: "72227", Z: "71247" };
+    const TINY = { M: "57755", O: "75557", N: "65555", ":": "02020", E: "74647", S: "74717", "/": "11244", L: "44447", ".": "00002", C: "74447", A: "75755", "Ç": "7444722", D: "65556", B: "65656", Y: "55222", 4: "55711", 0: "75557", P: "75744", U: "55557", T: "72222", K: "55655", H: "55755", R: "75655", G: "74557", ",": "00024", I: "72227", Z: "71247", W: "55775", J: "11157", F: "74744" };
     function tiny(text, y) {
       ctx.fillStyle = "#8a8a8a";
       [...text].forEach((ch, i) => [...(TINY[ch] || "")].forEach((row, j) => { for (let b = 0; b < 3; b++) if (row & (4 >> b)) ctx.fillRect(Math.round(GW / 2 - text.length * 2) + i * 4 + b, y + j, 1, 1); }));
@@ -1786,6 +1786,7 @@
       tiny("PLUTO: ESO/L. CALÇADA  CC BY 4.0", 241);
       tiny("PLUTO MODELS: BLAKE STAHLBAUM, MELEAGORS  CC BY 4.0", 247); // (Pluto's cavern: "Alien Plant (Cydrakoniss)", "Glowing Mushroom", sketchfab.com)
       tiny("CITY CARS: DANIEL ZHABOTINSKY  CC BY 4.0", 253); // (Pluto's city: his low-poly Carter '98, Fairheaven LT '80 (and taxi), Kiri '10, Shvan '92, Illinois '90 Taxi, sketchfab.com)
+      tiny("HORSE WHINNY: INSPECTORJ, FREESOUND.ORG  CC BY 4.0", 259); // (the motel's horse farm: "Horse Whinny, Close, A.wav", freesound.org/s/419231, trimmed)
       scrollMessage();
       drawChar(core.creditsBooze, core.creditsBooze.x, core.creditsBooze.y);
     }
