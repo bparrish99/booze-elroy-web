@@ -89,6 +89,7 @@ export async function makeRoom(renderer, scene, { step, doorT }) {
     chairs(L) { for (const s of L) out.push({ ...s, x: s.x - WX, y: s.y - step, hx: s.hx - WX }); }, /* (the folding chairs outside, in the motel's own places) */
     nearest(x, z) { return out.reduce((a, b) => Math.hypot(b.x + WX - x, b.z - z) < Math.hypot(a.x + WX - x, a.z - z) ? b : a); },
     /* (every light off at once, the AC too) */ dark() { for (const k in L) L[k] = 0; }, /* (the side of the bed by the lamp) */ get bed() { const D = RG.DRAWERS.at(-1).z; return RG.SEATS.filter((s) => s.n === "bed").sort((a, b) => Math.abs(a.z - D) - Math.abs(b.z - D))[0]; },
+    /* (on the floor by the bed, the lamp's side, clear of the nightstand) */ get beside() { const B = RG.BED; return { x: B.x0 + (B.x1 - B.x0) * 0.66, z: B.z0 - 0.38 }; },
     settleIn(n) { sit.at = n; sit.up = false; sit.k = 1; me.yaw = n.yaw; me.pitch = 0; }, /* (already sitting) */
     settle(dt, going) { if (!sit.at) return 0; if (going && sit.k > 0.9) sit.up = true; sit.k = clamp(sit.k + (sit.up ? -dt : dt) / 0.8, 0, 1); if (!sit.up && sit.k < 1) { const e = sm(0, 1, sit.k); me.yaw = sit.y0 + sit.dy * e; me.pitch = sit.p0 * (1 - e); } if (sit.up && sit.k === 0) { sit.at = null; sit.up = false; } return sm(0, 1, sit.k); },
     get seat() { return sit.at ? { x: WX + sit.at.x, y: step + sit.at.y, z: sit.at.z } : null; },

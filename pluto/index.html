@@ -28,6 +28,14 @@ kbd{display:inline-block;font:inherit;line-height:1.25;color:#1c1003;background:
 .arcade.whole{border-radius:0}
 #tip{position:fixed;display:none;z-index:8;max-width:min(260px,calc(100vw - 32px));padding:8px 11px;background:#000;color:#ffd400;border:2px solid #2121de;border-radius:6px;font:14px/1.4 "Courier New",monospace;pointer-events:none;white-space:pre-line}
 </style></head><body>
+<script>
+// the opening's wait: a line of Pac-dots, barely brighter than the black, coming up one by one as the motel loads ("a VERY subtle interstitial thing ... very dim/dark gray pac dots appearing in a line as things load", the owner,
+// 2026-12-30). Here, not in main.js: most of the wait is before that has even arrived. wakeup.js takes the black over and fades it
+if (window.__wake || new URLSearchParams(location.search).has("wake")) { const N = 15, ALL = 15.5e6 /* (about what the motel weighs, in bytes) */, el = document.createElement("div"), row = document.createElement("div"); el.id = "waking"; el.style.cssText = "position:fixed;inset:0;z-index:40;background:#000;cursor:none";
+  row.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:20px;transition:opacity 1.6s"; for (let i = 0; i < N; i++) { const d = document.createElement("i"); d.style.cssText = "width:4px;height:4px;background:#2b2a29;opacity:0;transition:opacity .9s"; row.appendChild(d); } el.appendChild(row); document.body.appendChild(el);
+  let n = 0, last = 0; const t0 = performance.now(), tick = setInterval(() => { const t = performance.now(); let b = 0; for (const r of performance.getEntriesByType("resource")) b += r.encodedBodySize || 0; const want = Math.max(Math.min(1, b / ALL) * N, Math.min(N * 0.6, (t - t0) / 1100)) /* (a big file on its way says nothing till it's in: on slowly meanwhile) */; if (n < want && n < N && t - last > 160) { row.children[n++].style.opacity = 1; last = t; } }, 60);
+  window.__dots = () => { clearInterval(tick); row.style.opacity = 0; }; }
+</script>
 <iframe id="game" data-src="%BASE_URL%game/index.html" tabindex="-1" aria-label="Booze Elroy"></iframe><script>if (!window.__wake && !new URLSearchParams(location.search).has("wake")) { const f = document.getElementById("game"); f.src = f.dataset.src; }</script>
 <canvas id="view" tabindex="0"></canvas><div id="port"></div><canvas id="arc"></canvas><div id="warp"></div><div id="hint"></div><div id="tip"></div>
 <div id="cover"><div id="msg"></div></div>
