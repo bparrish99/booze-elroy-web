@@ -20,6 +20,8 @@ const TRAILERS = {
 /* how bright the whole thing can get: what the real ones measured, their top 20 to 28 dB under the rest ("way too trebly", the owner) */
 const c_ = (V) => V.eng > 2; /* (a diesel) */
 const TONE = { car: () => rnd(1050, 1450), truck: () => rnd(1000, 1300) };
+/* its gears, top first: how much faster the engine turns in each; and the speed it cruises at in top */
+const GEARS = { car: [1, 1.35, 1.85, 2.7, 4.1], truck: [1, 1.22, 1.5, 1.85, 2.3, 2.9, 3.7] }, TOP = { car: 19, truck: 15 };
 export function makeTraffic(ctx, { gain, filt, chain, to, out }) {
   const sr = ctx.sampleRate, now = () => ctx.currentTime, noise = [13.7, 17.9].map((s) => { const b = ctx.createBuffer(1, Math.floor(sr * s), sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 1.6 - 0.8; return b; });
   // one thing that rolls: its noise in four parts, its engine
@@ -33,14 +35,16 @@ export function makeTraffic(ctx, { gain, filt, chain, to, out }) {
   return {
     // a new one coming: kind, a truck's length
     make(c) { const V = [], tone = TONE[c.truck ? "truck" : "car"](); if (c.truck) { const box = c.garb ? "" : pick({ box: 5, tanker: 2.5, singing: 3 }); V.push([CAB(), 5]); if (box) V.push([TRAILERS[box](), -7]); } else { let k; do k = c.hot ? "boat" : pick({ sedan: 4, quiet: 3, boat: 2, buzzy: 1.6, knobby: 2.4 }); while (k === last && !c.hot && Math.random() < 0.8); last = k; V.push([CARS[k](), 0]); }
-      return { parts: V.map(([v, o]) => part(v, o, tone)), loud: c.truck ? rnd(0.8, 1.2) : rnd(0.68, 1.15), pace: rnd(0.95, 1.05), reach: rnd(48, 85), t: 0, wob: [rnd(0, 6.3), rnd(0.9, 1.7)], shift: Math.random() < (c.truck ? 0.45 : 0.15) ? rnd(60, 330) * (Math.random() < 0.4 ? 1 : -1) : null, gear: 1 }; },
+      return { parts: V.map(([v, o]) => part(v, o, tone)), loud: c.truck ? rnd(0.8, 1.2) : rnd(0.68, 1.15), pace: rnd(0.95, 1.05), reach: rnd(48, 85), t: 0, wob: [rnd(0, 6.3), rnd(0.9, 1.7)], bold: rnd(0.7, 1.5), gear: null, rest: 0, dip: 0 }; },
     stop(m) { for (const p of m.parts) { to(p.g.gain, 0, 0.25); for (const s of p.src) s.stop(now() + 1.6); for (const [o] of p.osc) o.stop(now() + 1.6); setTimeout(() => p.pan.disconnect(), 2500); } },
     // level: 0 to 1, faded out for one hardly rolling; pan(x, z): which side
-    frame(m, c, h, dt, level, pan) { m.t += dt; const side = c.vr >= 0 ? -1 : 1, k = c.v / 24;
-      if (m.shift !== null && Math.abs(c.d * side - m.shift) < 25) { m.shift = null; m.gear = m.gear > 1 ? 1 : rnd(0.76, 0.84); m.dip = 0.55; } /* (a change of gear, somewhere down the road) */ if (m.dip > 0) m.dip -= dt;
+    frame(m, c, h, dt, level, pan) { m.t += dt; const k = c.v / 24, kind = c.truck ? "truck" : "car", R = GEARS[kind], r = c.v / TOP[kind], load = c.load || 0, lo = 0.78;
+      // its gears, really worked: down one when it's asked to pull, up again as the engine winds out (the owner, 2026-12-30: "occasionally you'd hear people speeding up, shifting gears, slowing down")
+      if (m.gear === null) { m.gear = 0; while (m.gear < R.length - 1 && r * R[m.gear] < lo) m.gear++; } m.rest -= dt; if (m.dip > 0) m.dip -= dt;
+      if (m.rest < 0) { const rev = r * R[m.gear], hi = (c.truck ? 1.1 : 1.08) + (c.truck ? 0.16 : 0.42) * Math.max(0, load) * m.bold, g = m.gear; if (g > 0 && rev > hi) m.gear--; else if (g < R.length - 1 && (rev < 0.68 - 0.1 * Math.max(0, -load) || (load > 0.6 && !m.kicked && rev * R[g + 1] / R[g] < hi))) { m.gear++; m.kicked = load > 0.6; } if (load < -0.1) m.kicked = false; if (m.gear !== g) { m.rest = rnd(1.1, 2); m.dip = c.truck ? rnd(0.5, 0.8) : rnd(0.22, 0.4); } }
       for (const p of m.parts) { const V = p.V, x = c.x + c.s * p.off, dx = x - h.x, dz = c.z - h.ez, d = Math.max(5, Math.hypot(dx, dz)), vr = -c.s * c.v * dx / d, dop = 343 / (343 - vr), far = c.truck ? clamp((740 - d) / 380, 0, 1) : clamp((450 - d) / 190, 0, 1);
         to(p.g.gain, level * m.loud * (c.truck ? 0.5 : 1.3) * (34 / (12 + d)) ** 1.15 * far * far * (0.35 + 0.65 * clamp(k, 0, 1.3)) * (h.behind ? 0.5 : 1), 0.16); to(p.lp.frequency, h.behind ? 700 : (c.truck ? 260 : 520) + 5200 * Math.exp(-d / 62), 0.2); to(p.pan.pan, pan(x, c.z), 0.15);
         to(p.roar.frequency, V.hz * (0.72 + 0.28 * k) * dop, 0.12); if (p.sing) to(p.sing.frequency, V.note * k * m.pace * dop, 0.12); to(p.air.gain, V.air * 0.35 * k * (1 + 1.3 * (h.wx?.wet || 0)), 0.3); /* (spray, on a wet road) */
-        if (V.eng) { { const q = c.truck ? 1 : clamp((m.reach - d) / (m.reach - 16), 0, 1); to(p.eg.gain, V.eng * 0.34 * (c.truck ? 1 : 0.8 * q * q * (3 - 2 * q)), 0.25); } /* (a car's engine only as it goes by; far off it's the hush of its tires: "the engine hum starts too early and ends too late. It's too recognizable, here comes a computer car again...", the owner, 2026-12-29) */ const f = V.fire / V.lump * m.pace * m.gear * (0.62 + 0.38 * k) * dop * (1 + 0.004 * Math.sin(m.t * m.wob[1] + m.wob[0])); for (const [o, q] of p.osc) to(o.frequency, f * q, m.dip > 0 ? 0.3 : 0.12); to(p.rough.gain, (m.dip > 0 ? 0.35 : 1) * (0.9 + 0.1 * Math.sin(m.t * 2.1 * m.wob[1])), 0.15); } } },
+        if (V.eng) { { const q = c.truck ? 1 : clamp((m.reach * (1 + 0.45 * Math.max(0, load)) - d) / (m.reach - 16), 0, 1); to(p.eg.gain, V.eng * 0.34 * (load > 0 ? 1 + (c.truck ? 0.3 : 0.9) * load : 1 + 0.5 * load) * (c.truck ? 1 : 0.8 * q * q * (3 - 2 * q)), 0.25); } /* (a car's engine only as it goes by; far off it's the hush of its tires: "the engine hum starts too early and ends too late. It's too recognizable, here comes a computer car again...", the owner, 2026-12-29) */ const f = V.fire / V.lump * m.pace * Math.max(0.5, r * R[m.gear]) * dop * (1 + 0.004 * Math.sin(m.t * m.wob[1] + m.wob[0])); for (const [o, q] of p.osc) to(o.frequency, f * q, m.dip > 0 ? 0.3 : 0.12); to(p.rough.gain, (m.dip > 0 ? 0.35 : 1) * (0.9 + 0.1 * Math.sin(m.t * 2.1 * m.wob[1])), 0.15); } } },
   };
 }
