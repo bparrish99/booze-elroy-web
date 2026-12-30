@@ -1,6 +1,6 @@
 // THE MOTEL, heard: the night outdoors is the garden's own real recordings (crickets, an owl, leaves, birds by day, a footstep for every step: gardensound.js), here in its calm way: long
 // stretches that melt into each other, each recording always from its own side (soundbeds.js), so nothing starts, stops or comes round again (the owner, 2026-12-29).
-// Each car going by is one real car going by, whole, lined up so it's loudest as it passes you: "Cars passing by on the road next to the desert, Highway 62" by felix.blume (freesound 709874, CC0): motel/cars.mp3.
+// The cars and trucks going by are made, each its own: moteltraffic.js.
 // The room's door: "hotel door, open and close" by jvmyka@gmail.com (freesound 520682, CC0); the car's: "Car Door open and close" by NachtmahrTV (556689, CC0); switches: "lamp click_on_off" by simosco (235540, CC0): motel/doors.mp3.
 // (The city's tires and engine, looped, are left for when you're driving yourself, or a car is held up.)
 // The river: "Relaxing, Mountains, Rivers, Streams, Running Water" by INNORECORDS (freesound 469009, CC0), a minute of it, its bright edge taken off: motel/river.mp3.
@@ -18,7 +18,6 @@ import engineU from "./city/engine.mp3";
 import squealU from "./city/squeal.mp3";
 import crashU from "./city/crash.mp3";
 import thumpU from "./city/thump.mp3";
-import carsU from "./motel/cars.mp3";
 import doorsU from "./motel/doors.mp3";
 import riverU from "./motel/river.mp3";
 import fallU from "./nook/fall.mp3";
@@ -37,10 +36,10 @@ import { makeGardenSound } from "./gardensound.js";
 import { makeTVSound } from "./moteltvsound.js";
 import { seam, lanes } from "./soundbeds.js";
 import { makeRainSound } from "./motelrain.js";
+import { makeTraffic } from "./moteltraffic.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/* where each clip is in its file (seconds: start, length); for the cars also when it's closest. The last one's a truck */
+/* where each clip is in its file (seconds: start, length) */
 const CLIPS = { open: [[0.15, 0.92], [1.22, 1.01]], slam: [[2.38, 0.89], [3.42, 0.87]], carOpen: [[4.44, 1.23]], carShut: [[5.82, 0.64]], click: [6.61, 6.985, 7.36, 7.735, 8.11, 8.485, 8.86, 9.235].map((a) => [a, 0.225]) };
-const PASS = [[0.3, 12.6, 7.37], [13.2, 13.6, 5.5], [27.1, 12.5, 7.75], [39.9, 18.5, 9.25], [58.7, 19.5, 12.12], [78.5, 15.5, 5.62], [94.3, 30, 17.12], [124.6, 17.5, 5.37], [142.4, 46, 14.1]];
 export function makeMotelSound(ctx) {
   const G = makeGardenSound(ctx, { calm: true }), now = () => ctx.currentTime, to = (p, v, tc = 0.12) => p.setTargetAtTime(v, now(), tc), gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; }, filt = (t, f, q = 0.6) => { const b = ctx.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; return b; }, chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n.at(-1); };
   const all = gain(0); all.connect(ctx.destination); const B = {}, load = (k, u, f) => fetch(u).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => { B[k] = f ? f(b) : b; }).catch(() => {});
@@ -49,14 +48,11 @@ export function makeMotelSound(ctx) {
   const ring = (b, dest) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(dest); s.start(0, Math.random() * b.duration); return s; };
   // ---- the cars going by
   const slots = new Map(); /* (one per car on the road) */
-  const start = () => { if (!B.road || !B.engine) return null; const s = { out: gain(0), lp: filt("lowpass", 800), pan: ctx.createStereoPanner(), src: [] }; chain(s.lp, s.out, s.pan, all); for (const [k, v, f] of [["road", 0.8, 180], ["engine", 0.32, 50]]) { const h = filt("highpass", f); chain(h, (s[k] = gain(v)), s.lp); s.src.push(ring(B[k], h)); } s.base = 0.92 + Math.random() * 0.16; s.p = null; s.mute = 0; s.loop = 0; return s; };
-  const stop = (s) => { if (s.p) { to(s.p.g.gain, 0, 0.3); s.p.src.stop(now() + 1.5); s.p = null; } to(s.out.gain, 0, 0.2); for (const a of s.src) a.stop(now() + 1.2); };
-  /* a real pass: which recording (none twice in a row), started as far ahead of its loudest moment as the car is of you, nudged to stay with it */
-  const rest = PASS.map((_, i) => i).sort(() => Math.random() - 0.5); let shut = false;
-  const pass = (s, c, h, dt) => { const v2 = c.v * c.v, ok = B.cars && !h.car.drive && c.v > 7, tca = ok ? c.d * c.vr / v2 : 0, dm = Math.max(4, ok ? c.d * Math.sqrt(Math.max(0, 1 - (c.vr / c.v) ** 2)) : c.d);
-    if (s.p) { const p = s.p, err = p.K[2] - tca - p.t; if (!ok || (p.t < p.K[2] && Math.abs(err) > 3)) { to(p.g.gain, 0, 0.35); p.src.stop(now() + 2); s.p = null; s.mute = 4; } else { const r = clamp(p.r + err * 0.3, 0.86, 1.16); p.src.playbackRate.setTargetAtTime(r, now(), 0.2); p.t += dt * r; if (p.t > p.K[1]) s.p = null, s.done = true; else { to(p.g.gain, 1.5 * Math.min(2.4, 34 / (9 + dm)) ** 1.1 * (h.behind ? 0.5 : 1), 0.3); to(p.lp.frequency, h.behind ? 800 : 15000 * Math.exp(-dm / 90), 0.3); to(p.pan.pan, pan_(h, c.x, c.z)); } } }
-    else if (ok && !s.done && !((s.mute -= dt) > 0)) { const fit = (i) => { const K = PASS[i], t = K[2] - tca; return (i === 8) === !!c.truck && t > 0 && t < K[1] - 3; }, j = rest.findIndex(fit); if (j >= 0) { const i = rest.splice(j, 1)[0]; rest.push(i); const K = PASS[i], t = K[2] - tca, src = ctx.createBufferSource(), p = { K, t, r: 0.95 + Math.random() * 0.1, src, g: gain(0), lp: filt("lowpass", 9000, 0.4), pan: ctx.createStereoPanner() }; src.buffer = B.cars; chain(src, p.lp, p.g, p.pan, all); src.start(0, K[0] + t, K[1] - t + 0.1); s.p = p; } }
-    return s.p || s.done || (ok && tca > 0) ? 0 : 1; }; /* (how much of the looped tires to hear instead) */
+  const start = () => { if (!B.road || !B.engine) return null; const s = { out: gain(0), lp: filt("lowpass", 800), pan: ctx.createStereoPanner(), src: [] }; chain(s.lp, s.out, s.pan, all); for (const [k, v, f] of [["road", 0.8, 180], ["engine", 0.32, 50]]) { const h = filt("highpass", f); chain(h, (s[k] = gain(v)), s.lp); s.src.push(ring(B[k], h)); } s.base = 0.92 + Math.random() * 0.16; s.m = null; s.loop = 0; return s; };
+  const stop = (s) => { if (s.m) { road_.stop(s.m); s.m = null; } to(s.out.gain, 0, 0.2); for (const a of s.src) a.stop(now() + 1.2); };
+  const road_ = makeTraffic(ctx, { gain, filt, chain, to, out: all }); let shut = false;
+  /* rolling along, it's made for the occasion; creeping about the lot, it's the looped tires and engine: how much of those */
+  const pass = (s, c, h, dt) => { const k = clamp((c.v - 4.5) / 4, 0, 1); if (k > 0 && !s.m) s.m = road_.make(c); if (s.m) road_.frame(s.m, c, h, dt, k * (h.house ? 0.45 : 1), (x, z) => pan_(h, x, z)); return 1 - k; };
   const pan_ = (h, x, z) => clamp(Math.sin(Math.atan2(z - h.ez, x - h.x) - h.yaw), -1, 1) * 0.8;
   // ---- the garbage truck: the recording runs with its arms (motelservice.js BIN); then its driving off
   const TR = { job: [0, 41], go: [41.55, 47.8] }; let tr = null, trG = null; load("trash", trashU); const trash = (h) => { const q = h.trash, kind = !q ? null : q.t >= 0 ? "job" : q.gone ? "go" : null;
@@ -76,7 +72,7 @@ export function makeMotelSound(ctx) {
   // ---- your own car: citysound.js's, on a dry road
   const mine = gain(0.64), cLP = filt("lowpass", 1200, 0.7), cG = gain(0), sLP = filt("lowpass", 260, 0.8), sG = gain(0), qG = gain(0), rLP = filt("lowpass", 900, 0.5), rG = gain(0), hitG = gain(1); let eng, eng2, sq, tyre, hitT = 0; mine.connect(all); chain(cLP, cG, mine); chain(sLP, sG, mine); chain(qG, filt("highpass", 500), mine); chain(rLP, rG, mine); hitG.connect(mine);
   load("road", wetU, (b) => { const o = seam(ctx, b, 2); tyre = ring(level(seam(ctx, b, 2), 0.2), rLP); return o; });
-  load("cars", carsU); load("doors", doorsU); load("drape", drapeU); let pull = Math.floor(Math.random() * 3); const drape = () => { if (!B.drape || ctx.state !== "running") return; pull = (pull + 1 + Math.floor(Math.random() * 2)) % 3; const s = ctx.createBufferSource(); s.buffer = B.drape; s.playbackRate.value = 0.88 + Math.random() * 0.1; chain(s, gain(0.5), all); s.start(now(), pull * 1.4, 1.4); };
+  load("doors", doorsU); load("drape", drapeU); let pull = Math.floor(Math.random() * 3); const drape = () => { if (!B.drape || ctx.state !== "running") return; pull = (pull + 1 + Math.floor(Math.random() * 2)) % 3; const s = ctx.createBufferSource(); s.buffer = B.drape; s.playbackRate.value = 0.88 + Math.random() * 0.1; chain(s, gain(0.5), all); s.start(now(), pull * 1.4, 1.4); };
   load("engine", engineU, (b) => { const o = seam(ctx, b), l = level(seam(ctx, b), 0.2); eng = ring(l, cLP); eng2 = ring(l, sLP); return o; });
   load("squeal", squealU, (b) => { const o = seam(ctx, level(b, 0.13)); sq = ring(o, qG); return o; }); load("crash", crashU, (b) => peak(b, 0.9)); load("thump", thumpU, (b) => peak(b, 0.9));
   const once = (k, v, rate, dest = hitG) => { if (!B[k]) return; const s = ctx.createBufferSource(); s.buffer = B[k]; s.playbackRate.value = rate; chain(s, gain(v), dest); s.start(); };

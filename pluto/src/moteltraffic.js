@@ -1,0 +1,42 @@
+// Cars and trucks going by THE MOTEL, made here, each one its own (the owner, 2026-12-29: "Every truck has the same rumble, every car has that same little "bump" sound as it passes": they were eight cars
+// and one truck recorded from one spot, by a seam in that road). What's heard of a real one at a distance: its tires (a roar whose pitch depends on their tread), the air it pushes, its engine, all
+// swelling, sinking in pitch as it goes by, and duller the farther off. Every pass is dealt anew; a truck is two things, its cab and then its trailer. Nothing here is a clip, so nothing can come round again.
+const rnd = (a, b) => a + (b - a) * Math.random(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = (o) => { let n = Math.random() * Object.values(o).reduce((a, b) => a + b, 0); for (const k in o) if ((n -= o[k]) <= 0) return k; };
+/* how loud each thing about it is, the tires' pitch, the engine's (its firing, a second, at a cruise), how many beats make one lumpy round of it */
+const CARS = {
+  sedan: () => ({ roar: rnd(0.8, 1), hz: rnd(700, 1050), q: rnd(0.5, 0.8), body: rnd(0.25, 0.4), air: rnd(0.12, 0.2), eng: rnd(0.05, 0.12), fire: rnd(75, 100), lump: 2, dull: rnd(420, 600) }),
+  quiet: () => ({ roar: rnd(0.6, 0.75), hz: rnd(850, 1250), q: rnd(0.45, 0.7), body: rnd(0.12, 0.25), air: rnd(0.16, 0.24), eng: rnd(0.01, 0.04), fire: rnd(80, 95), lump: 2, dull: 380 }),
+  boat: () => ({ roar: rnd(0.7, 0.9), hz: rnd(480, 700), q: rnd(0.5, 0.7), body: rnd(0.5, 0.75), air: rnd(0.08, 0.14), eng: rnd(0.3, 0.5), fire: rnd(88, 122), lump: 8, dull: rnd(300, 460) }), /* (a big old one, its eight cylinders burbling) */
+  buzzy: () => ({ roar: rnd(0.55, 0.75), hz: rnd(900, 1300), q: rnd(0.6, 0.9), body: rnd(0.12, 0.2), air: rnd(0.12, 0.2), eng: rnd(0.2, 0.32), fire: rnd(118, 150), lump: 4, dull: rnd(600, 900) }), /* (a little one working hard) */
+  knobby: () => ({ roar: rnd(0.75, 0.95), hz: rnd(420, 620), q: rnd(0.6, 1), body: rnd(0.45, 0.7), air: rnd(0.1, 0.18), eng: rnd(0.14, 0.3), fire: rnd(80, 110), lump: 6, dull: 420, sing: rnd(0.35, 0.7), note: rnd(230, 370) }), /* (a pickup on heavy tread, which hums) */
+};
+const CAB = () => ({ roar: rnd(0.55, 0.8), hz: rnd(380, 600), q: rnd(0.45, 0.7), body: rnd(0.9, 1.4), air: rnd(0.08, 0.18), eng: rnd(0.55, 1), fire: rnd(66, 98), lump: rnd(0, 1) < 0.5 ? 3 : 6, dull: rnd(230, 400) });
+const TRAILERS = {
+  box: () => ({ roar: rnd(0.8, 1.1), hz: rnd(420, 720), q: rnd(0.4, 0.6), body: rnd(1.1, 1.7), air: rnd(0.16, 0.28), eng: 0 }), /* (a wall of air behind it) */
+  tanker: () => ({ roar: rnd(0.7, 0.95), hz: rnd(500, 800), q: rnd(0.5, 0.8), body: rnd(0.7, 1), air: rnd(0.08, 0.14), eng: 0, sing: rnd(0.5, 0.9), note: rnd(120, 175) }), /* (hollow) */
+  singing: () => ({ roar: rnd(0.65, 0.9), hz: rnd(600, 900), q: rnd(0.5, 0.8), body: rnd(0.7, 1.1), air: rnd(0.12, 0.2), eng: 0, sing: rnd(0.7, 1.2), note: rnd(260, 430) }), /* (its worn tires all on one note) */
+};
+export function makeTraffic(ctx, { gain, filt, chain, to, out }) {
+  const sr = ctx.sampleRate, now = () => ctx.currentTime, noise = [13.7, 17.9].map((s) => { const b = ctx.createBuffer(1, Math.floor(sr * s), sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 1.6 - 0.8; return b; });
+  // one thing that rolls: its noise in four parts, its engine
+  const part = (V, off) => { const p = { V, off, src: [], osc: [], lp: filt("lowpass", 800, 0.3), g: gain(0), pan: ctx.createStereoPanner() }; chain(p.lp, p.g, p.pan, out);
+    const n = noise.map((b) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rnd(0.92, 1.08); s.start(0, rnd(0, b.duration)); p.src.push(s); return s; });
+    p.roar = filt("bandpass", V.hz, V.q); chain(n[0], p.roar, gain(V.roar * 0.9), p.lp); chain(n[1], filt("lowpass", 210, 0.4), filt("highpass", 38, 0.5), gain(V.body * 1.6), p.lp); p.air = gain(V.air * 0.35); chain(n[1], filt("highpass", 1500, 0.4), filt("lowpass", 3800, 0.4), p.air, p.lp);
+    if (V.sing) { p.sing = filt("bandpass", V.note, 9); chain(n[0], p.sing, gain(V.sing * 1.5), p.lp); }
+    if (V.eng) { const N = V.lump * 7, re = new Float32Array(N + 1), im = new Float32Array(N + 1); for (let k = 1; k <= N; k++) { const a = (k % V.lump ? 0.22 : 1) * rnd(0.5, 1) / (k / V.lump + 0.6) ** 1.3, f = rnd(0, 6.3); re[k] = a * Math.cos(f); im[k] = a * Math.sin(f); } const w = ctx.createPeriodicWave(re, im), f = filt("lowpass", V.dull, 0.5); p.rough = gain(1); for (const d of [1, rnd(1.002, 1.006)]) { const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = V.fire / V.lump; o.start(); chain(o, f); p.osc.push([o, d]); } chain(f, p.rough, gain(V.eng * 0.34), p.lp); }
+    return p; };
+  let last = "";
+  return {
+    // a new one coming: kind, a truck's length
+    make(c) { const V = []; if (c.truck) { const box = c.garb ? "" : pick({ box: 5, tanker: 2.5, singing: 3 }); V.push([CAB(), 5]); if (box) V.push([TRAILERS[box](), -7]); } else { let k; do k = c.hot ? "boat" : pick({ sedan: 4, quiet: 3, boat: 2, buzzy: 1.6, knobby: 2.4 }); while (k === last && !c.hot && Math.random() < 0.8); last = k; V.push([CARS[k](), 0]); }
+      return { parts: V.map(([v, o]) => part(v, o)), loud: c.truck ? rnd(0.8, 1.2) : rnd(0.68, 1.15), pace: rnd(0.95, 1.05), t: 0, wob: [rnd(0, 6.3), rnd(0.9, 1.7)], shift: Math.random() < (c.truck ? 0.45 : 0.15) ? rnd(60, 330) * (Math.random() < 0.4 ? 1 : -1) : null, gear: 1 }; },
+    stop(m) { for (const p of m.parts) { to(p.g.gain, 0, 0.25); for (const s of p.src) s.stop(now() + 1.6); for (const [o] of p.osc) o.stop(now() + 1.6); setTimeout(() => p.pan.disconnect(), 2500); } },
+    // level: 0 to 1, faded out for one hardly rolling; pan(x, z): which side
+    frame(m, c, h, dt, level, pan) { m.t += dt; const side = c.vr >= 0 ? -1 : 1, k = c.v / 24;
+      if (m.shift !== null && Math.abs(c.d * side - m.shift) < 25) { m.shift = null; m.gear = m.gear > 1 ? 1 : rnd(0.76, 0.84); m.dip = 0.55; } /* (a change of gear, somewhere down the road) */ if (m.dip > 0) m.dip -= dt;
+      for (const p of m.parts) { const V = p.V, x = c.x + c.s * p.off, dx = x - h.x, dz = c.z - h.ez, d = Math.max(5, Math.hypot(dx, dz)), vr = -c.s * c.v * dx / d, dop = 343 / (343 - vr), far = c.truck ? clamp((740 - d) / 380, 0, 1) : clamp((450 - d) / 190, 0, 1);
+        to(p.g.gain, level * m.loud * (c.truck ? 0.95 : 1.1) * (34 / (12 + d)) ** 1.15 * far * far * (0.35 + 0.65 * clamp(k, 0, 1.3)) * (h.behind ? 0.5 : 1), 0.16); to(p.lp.frequency, h.behind ? 700 : 260 + 5200 * Math.exp(-d / 62), 0.2); to(p.pan.pan, pan(x, c.z), 0.15);
+        to(p.roar.frequency, V.hz * (0.72 + 0.28 * k) * dop, 0.12); if (p.sing) to(p.sing.frequency, V.note * k * m.pace * dop, 0.12); to(p.air.gain, V.air * 0.35 * k * (1 + 1.3 * (h.wx?.wet || 0)), 0.3); /* (spray, on a wet road) */
+        if (V.eng) { const f = V.fire / V.lump * m.pace * m.gear * (0.62 + 0.38 * k) * dop * (1 + 0.004 * Math.sin(m.t * m.wob[1] + m.wob[0])); for (const [o, q] of p.osc) to(o.frequency, f * q, m.dip > 0 ? 0.3 : 0.12); to(p.rough.gain, (m.dip > 0 ? 0.35 : 1) * (0.9 + 0.1 * Math.sin(m.t * 2.1 * m.wob[1])), 0.15); } } },
+  };
+}
