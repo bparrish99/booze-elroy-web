@@ -19,6 +19,7 @@ export function makeCar(scene, { paint, drivable, cars, carSize, spot, real = fa
   const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.48, 0.4), toneMapped: false }), tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.01, 0.005), toneMapped: false });
   // the body, its glass, trim and wheels: citybody.js (until 2026-12-30 one flat outline pushed out sideways: "cartoonish")
   const shape = carBody({ YEL, BLK, RUB, CHR, GLS, lit, tail, R }); body.add(shape.group);
+  const LENS = paint(0, [0.42, 0.42, 0.4], 0.12), lamps = []; shape.group.traverse((o) => { if (o.material === lit) lamps.push(o); }); if (!lamps.length) console.error("car: no headlights"); /* (off, a headlight is glass in whatever light there is: it had a pale shine of its own, "the pac car's headlights kinda look on when they're off", the owner, 2026-12-30) */
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(16, 9).rotateX(-PI / 2).translate(10, 0.02, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 } },
     vertexShader: "varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform float uK; varying vec2 vP; void main() { float x = vP.x - 1.9, w = 0.75 + x * 0.32, a = smoothstep(0.0, 1.5, x) * exp(-x * 0.16) * (1.0 - smoothstep(w * 0.55, w, abs(vP.y))); gl_FragColor = vec4(vec3(1.0, 0.92, 0.75) * a * 0.22 * uK, 1.0); }" }));
@@ -70,6 +71,6 @@ export function makeCar(scene, { paint, drivable, cars, carSize, spot, real = fa
       body.visible = !S.drive; pit.visible = S.drive; if (S.drive) cab.update(dt, S, ctl); /* (from the seat: the cockpit, not the body) */
       G.position.set(S.x, S.y, S.z); G.rotation.y = -S.yaw; body.rotation.set(S.roll, 0, S.pitch); tilt.rotation.set(S.roll, 0, S.pitch);
       for (const wl of wheels) { wl.turn.rotation.y = wl.front ? -S.steer : 0; wl.spin.rotation.z = -S.spin; }
-      const on = S.drive && !S.dark; /* (L: the headlights off and on; the owner, 2026-12-19) */ lit.color.setRGB(on ? 6 : 0.3, on ? 5.6 : 0.29, on ? 4.6 : 0.25); tail.color.setRGB(S.drive ? (k && k.go < 0 && vf > 0.3 ? 9 : 2.6) : 0.1 /* (parked, they looked switched on in the dark) */, S.drive ? 0.08 : 0.005, S.drive ? 0.04 : 0.005); pool.material.uniforms.uK.value += ((on ? 1 : 0) - pool.material.uniforms.uK.value) * Math.min(1, dt * 4); } };
+      const on = S.drive && !S.dark; /* (L: the headlights off and on; the owner, 2026-12-19) */ lit.color.setRGB(6, 5.6, 4.6); for (const o of lamps) o.material = on ? lit : LENS; tail.color.setRGB(S.drive ? (k && k.go < 0 && vf > 0.3 ? 9 : 2.6) : 0.1 /* (parked, they looked switched on in the dark) */, S.drive ? 0.08 : 0.005, S.drive ? 0.04 : 0.005); pool.material.uniforms.uK.value += ((on ? 1 : 0) - pool.material.uniforms.uK.value) * Math.min(1, dt * 4); } };
   api.frame(0, null); return api;
 }
