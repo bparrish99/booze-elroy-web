@@ -4,7 +4,7 @@
 // way, "title" the old (this page at booze-elroy.com, the umbrella on its title). "motel" only once game.booze-elroy.com answers. Locally always the new way at http://motel.localhost:8888 and http://game.localhost:8888.
 // Phones (no touch controls out there) and shared links go on to the game's address; booze-elroy.com/?game stays on this page.
 (() => {
-  const OPENING = window.__testOpening || "title", h = location.hostname.replace(/^www\./, ""), local = /\.localhost$/.test(h), bare = h.replace(/^(game|motel)\./, ""), port = location.port ? ":" + location.port : "", at = (n) => location.protocol + "//" + n + port;
+  const OPENING = window.__testOpening || "motel", h = location.hostname.replace(/^www\./, ""), local = /\.localhost$/.test(h), bare = h.replace(/^(game|motel)\./, ""), port = location.port ? ":" + location.port : "", at = (n) => location.protocol + "//" + n + port;
   window.__opening = (OPENING === "motel" && /(^|\.)booze-elroy\.com$/.test(h)) || local ? "motel" : OPENING; if (window.__opening !== "motel" || window !== window.top) return;
   const front = h === "booze-elroy.com" || h === "motel.localhost", q = new URLSearchParams(location.search);
   if (front) {
@@ -30,10 +30,10 @@
 <meta name="description" content="Pac-Man - with a twist! A free Pac-Man variant by Ben Parrish, played right in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Booze Elroy">
-<meta property="og:url" content="https://booze-elroy.com/">
+<meta property="og:url" content="https://game.booze-elroy.com/">
 <meta property="og:title" content="Booze Elroy: Pac-Man - with a twist!">
 <meta property="og:description" content="A free Pac-Man variant by Ben Parrish, played right in your browser.">
-<meta property="og:image" content="https://booze-elroy.com/preview.png">
+<meta property="og:image" content="https://game.booze-elroy.com/preview.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
