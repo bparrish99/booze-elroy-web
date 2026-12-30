@@ -77,14 +77,14 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
       if (ctx.state !== "running") return; ear = h; feed(); const day = sm(-0.08, 0.1, h.sunY), night = 1 - sm(-0.16, 0.0, h.sunY), dawn = h.morning ? 1 - sm(0.05, 0.35, h.sunY) : 0, duck = h.game ? 0.45 : 1, gust = h.gust;
       if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.2); }
       to(outF.frequency, h.house ? 2600 : 18000, 0.6); to(out.gain, (h.house ? 0.6 : 1) * duck, 0.6);
-      to(BEDS.birds.g.gain, 0.42 * day * (0.75 + 0.25 * h.woods + 0.5 * dawn), 1.5);
+      to(BEDS.birds.g.gain, 0.42 * (h.song === undefined ? day : h.song * sm(0.02, 0.2, h.sunY)) /* (the motel's own share of birds: motelsound.js) */ * (0.75 + 0.25 * h.woods + 0.5 * dawn), 1.5);
       to(BEDS.leaves.g.gain, (0.05 + 0.07 * h.woods) * (0.6 + 0.4 * gust), 1.5); /* (a gentle rustle: at first it was a rushing wind, "it should be pretty peaceful in the woods": the owner) */
       to(BEDS.crickets.g.gain, 0.24 * night * (0.7 + 0.3 * h.woods), 2);
       to(BEDS.bees.g.gain, 0.2 * day * h.flowers, 1);
       to(breezeG.gain, 0.015 * (1 - 0.7 * h.woods) * (0.4 + 0.6 * gust), 1.5); to(breezeF.frequency, 260 + 380 * gust, 0.8); bs.playbackRate.setTargetAtTime(0.85 + 0.3 * gust, now(), 2);
       // the woodpecker (by day, in or near the wood), the owl (at night)
       woodT -= dt; if (woodT < 0) { woodT = rnd(25, 80); const m = marks.wood; if (B.wood && m && m.length && day > 0.5) { const [a, z] = m[Math.floor(Math.random() * m.length)], ang = rnd(0, 2 * Math.PI), d = h.woods > 0.5 ? rnd(14, 40) : rnd(45, 80); call(B.wood, a, z - a, h.x + Math.cos(ang) * d, Math.max(48, h.z + Math.sin(ang) * d), 0.55, rnd(0.95, 1.05)); } }
-      owlT -= dt; if (owlT < 0) { owlT = rnd(45, 140); if (B.owl && night > 0.6) { const ang = rnd(0, 2 * Math.PI), d = rnd(30, 70); call(B.owl, 0, B.owl.duration, h.x + Math.cos(ang) * d, Math.max(48, h.z + Math.sin(ang) * d), 0.35, rnd(0.94, 1.04)); } }
+      owlT -= dt; if (owlT < 0) { owlT = rnd(45, 140); if (B.owl && night > 0.6 && h.song === undefined) { const ang = rnd(0, 2 * Math.PI), d = rnd(30, 70); call(B.owl, 0, B.owl.duration, h.x + Math.cos(ang) * d, Math.max(48, h.z + Math.sin(ang) * d), 0.35, rnd(0.94, 1.04)); } }
       // a footstep for every one taken
       if (h.steps !== steps) { const first = steps < 0; steps = h.steps; if (!first && h.surface) api.step(h.surface, h.run); }
     },
