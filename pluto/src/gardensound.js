@@ -55,7 +55,7 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
   const fadeIn = new Float32Array(32).map((_, i) => Math.sin((i / 31) * Math.PI / 2)), fadeOut = fadeIn.slice().reverse();
   const bed = (keys, o) => { const g = node("Gain", { gain: 0 }), b = { keys, g, next: 0, ...o }; chain(g, ...(o.chain || []), out); return b; };
   const BEDS = { birds: bed(["birds1", "birds2", "birds3"], { len: [6, 11], xf: 2.2, rate: [0.96, 1.04], wide: 0.7, chain: [F("highpass", 260, 0.6)] }),
-    leaves: bed(["leaves1", "leaves2", "leaves3"], { len: [3, 6], xf: 1.5, rate: [0.9, 1.08], wide: 0.8, chain: [F("highpass", 170, 0.6), ...(calm ? [node("BiquadFilter", { type: "highshelf", frequency: 4200, gain: -8 })] : [])] }), /* (the pines: less hiss than leaves) */
+    leaves: bed(["leaves1", "leaves2", "leaves3"], { len: [3, 6], xf: 1.5, rate: [0.9, 1.08], wide: 0.8, chain: [F("highpass", 170, 0.6), ...(calm ? [node("BiquadFilter", { type: "highshelf", frequency: 4200, gain: -3 })] : [])] }), /* (the pines: a little less hiss than leaves. It was 8 dB less for a day: "I feel we/I cut the richness a bit too much ... bring a little more high-end into it", the owner, 2026-12-29; the crackle was the snaps, and `unsnap` holds those) */
     crickets: bed(["crickets1", "crickets2"], { len: [5, 9], xf: 2, rate: [0.97, 1.03], wide: 0.8, chain: [F("highpass", 1500, 0.6)] }),
     bees: bed(["bees1", "bees2"], { len: [4, 8], xf: 1.6, rate: [0.93, 1.07], wide: 0.6, chain: [F("highpass", 120, 0.6)] }) };
   const grain = (b, t) => { const have = b.keys.filter((k) => B[k]); if (!have.length) return false; const buf = B[have[Math.floor(Math.random() * have.length)]], len = rnd(...b.len), r = rnd(...b.rate), span = len * r;
@@ -66,18 +66,22 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
   // ---- the breeze (made: noise swelling with the gusts; a long buffer at a drifting speed, so it never comes round the same)
   const sr = ctx.sampleRate, noise = ctx.createBuffer(2, sr * 23, sr); for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c), n = sr * 2, tail = new Float32Array(n); let l = 0; for (let i = 0; i < d.length + n; i++) { l = 0.985 * l + 0.12 * (Math.random() * 2 - 1); if (i < d.length) d[i] = l; else tail[i - d.length] = l; } for (let i = 0; i < n; i++) { const t = i / n * Math.PI / 2; d[i] = d[i] * Math.sin(t) + tail[i] * Math.cos(t); } } /* (its end runs into its beginning: there was a small thud every time round) */
   const breezeG = node("Gain", { gain: 0 }), breezeF = F("lowpass", 420, 0.5), bs = node("BufferSource", { buffer: noise, loop: true }); chain(bs, F("highpass", 70, 0.5), breezeF, breezeG, out); bs.start(0, rnd(0, 20));
+  // ---- the pines' sough, under their rustle: the smooth rush of wind through needles, opening up as a gust comes (made: not one snap in it, so it can carry the high end)
+  const SOUGH = 0.8, pines = calm ? (() => { const g = node("Gain", { gain: 0 }), f = F("lowpass", 3000, 0.3); chain(f, g, out); for (const [pan, sec] of [[-0.7, 17.3], [0.7, 21.9]]) { const b = ctx.createBuffer(1, Math.floor(sr * sec), sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = node("BufferSource", { buffer: b, loop: true }); s.playbackRate.value = rnd(0.94, 1.03); chain(s, F("highpass", 420, 0.4), F("peaking", 1500, 0.5), node("StereoPanner", { pan }), f); s.start(0, rnd(0, sec)); } return { g, f }; })() : null;
   // ---- things heard now and then, from a place round you
   let ear = { x: 0, z: 0, yaw: 0 };
   const call = (buf, off, dur, x, z, loud, rate = 1) => { const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz), side = Math.sin(Math.atan2(dz, dx) - ear.yaw); const s = node("BufferSource", { buffer: buf }), f = F("lowpass", 16000 * Math.pow(1800 / 16000, clamp(d / 70, 0, 1)), 0.5), g = node("Gain", { gain: 0 }), p = node("StereoPanner", { pan: clamp(side, -1, 1) * 0.85 });
     s.playbackRate.value = rate; chain(s, f, g, p, out); const wet = node("Gain", { gain: clamp(d / 40, 0.15, 0.8) }); p.connect(wet); wet.connect(verb); const t = now() + 0.05, len = dur / rate; g.gain.setValueAtTime(0, t); const soft = calm && len > 1.4; g.gain.linearRampToValueAtTime(loud * 14 / (14 + d), t + (soft ? 0.4 : 0.03)); g.gain.setValueAtTime(loud * 14 / (14 + d), t + len - (soft ? 0.7 : 0.08)); /* (calm: the recording's own hush eased in and out too) */ g.gain.linearRampToValueAtTime(0, t + len); s.start(t, off, dur); s.stop(t + len + 0.05); };
   let woodT = rnd(15, 40), owlT = rnd(30, 90), steps = -1, mixNow = 0;
-  const api = {
+  const wind = { leaves: BEDS.leaves.g, sough: pines && pines.g };
+  const api = { wind,
     // h: where you are and what's round you (garden.js hear()); on: in the garden at all
     frame(dt, h) {
       if (ctx.state !== "running") return; ear = h; feed(); const day = sm(-0.08, 0.1, h.sunY), night = 1 - sm(-0.16, 0.0, h.sunY), dawn = h.morning ? 1 - sm(0.05, 0.35, h.sunY) : 0, duck = h.game ? 0.45 : 1, gust = h.gust;
       if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.2); }
       to(outF.frequency, h.house ? 2600 : 18000, 0.6); to(out.gain, (h.house ? 0.6 : 1) * duck, 0.6);
       to(BEDS.birds.g.gain, 0.42 * (h.song === undefined ? day : h.song * sm(0.02, 0.2, h.sunY)) /* (the motel's own share of birds: motelsound.js) */ * (0.75 + 0.25 * h.woods + 0.5 * dawn), 1.5);
+      if (pines) { const w = (0.05 + 0.07 * h.woods) * (0.06 + 1.14 * gust); to(BEDS.leaves.g.gain, w * 2.8, 1.1); to(pines.g.gain, w * SOUGH * (0.4 + 0.9 * gust), 1.1); to(pines.f.frequency, 1800 + 4200 * gust, 1.1); } /* (by the dumpster the trees "are clearly being rustled by a stiff breeze, but I cannot really hear it", the owner, 2026-12-29: louder, and it comes and goes with the gusts that move them) */ else
       to(BEDS.leaves.g.gain, (0.05 + 0.07 * h.woods) * (0.6 + 0.4 * gust), 1.5); /* (a gentle rustle: at first it was a rushing wind, "it should be pretty peaceful in the woods": the owner) */
       to(BEDS.crickets.g.gain, 0.24 * night * (0.7 + 0.3 * h.woods), 2);
       to(BEDS.bees.g.gain, 0.2 * day * h.flowers, 1);
