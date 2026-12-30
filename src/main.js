@@ -356,6 +356,7 @@
       oldNeatBoost: () => !!(replay && replay.olderThan(7)), // (NEAT off its speed pattern, the old way, in replays from before)
       oldNeatSpeed: () => !!(replay && replay.olderThan(9)), // (NEAT's Faster / Fastest walls, the old way, in replays from before)
       oldNeatJet: () => !!(replay && replay.olderThan(11)), // (NEAT's Jetpack walls, the old way, in replays from before)
+      oldCorner2027: () => !!(replay && replay.olderThan(12)), // (2027, Blinky's first corner, in replays from before)
       oldNeatWrap: () => !!(replay && replay.olderThan(10)), // (NEAT's touch wrapping at 256 px, in replays from before)
       oldLevelOneSwitch: () => !!(replay && replay.olderThan(6)), // (level 1's last switch: 4200 in replays from before the fix)
       fxRand: (m, n, gameRand) => (replay && replay.oldIntermissionRng() ? gameRand(m, n) : m === undefined ? Math.random() : (n === undefined ? 1 : m) + Math.floor(Math.random() * ((n === undefined ? m : n) - (n === undefined ? 1 : m) + 1))),

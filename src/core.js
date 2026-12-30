@@ -108,7 +108,7 @@
     const rng = env.rng || Math.random;
     // web edition: leaderboard replays (src/replay.js) re-run a game from its seed and inputs; bump this whenever gameplay
     // changes (anything the golden replay would catch, or a fix to a mode it doesn't cover), so older replays are marked
-    const REPLAY_VERSION = 11; // 11: NEAT Jetpack's walls by the arcade's tiles (2026-12-09); 2: style picks off the game's RNG (2026-11-18); 3: the intermission's bubbles too (2026-11-19);
+    const REPLAY_VERSION = 12; // 12: 2027, Blinky's corner further right (2026-12-29); 11: NEAT Jetpack's walls by the arcade's tiles (2026-12-09); 2: style picks off the game's RNG (2026-11-18); 3: the intermission's bubbles too (2026-11-19);
     // 4: a death on the step that clears the board goes straight to the board done (2026-11-20); 5: a new game's first maze
     // picked fresh, not "anything but the last one on screen" (2026-11-21); 6: level 1's last scatter / chase switch at 5040,
     // not 4200 (2026-11-22); 7: NEAT, Pac-Man off his speed pattern (a Boost, the other movement modes): his walls by the
@@ -693,6 +693,9 @@
     // the way someone's going, a tile long (on the tracks: at whatever angle)
     const headingOf = (c) => (tracks() && T(c.hx) ? { x: c.hx, y: c.hy } : DELTAS[c.dir]);
 
+    // the top right corner's target; a replay of 2027 from before it moved goes by the old one (env.oldCorner2027)
+    const topRight = (cm, p) => (cm.oldCorner && env.oldCorner2027 && env.oldCorner2027() ? cm.oldCorner : p);
+
     const characters = {
       initialize() {
         const level = levels.getLevel(g.levelNumber);
@@ -709,7 +712,7 @@
           chars[name] = c;
         };
         if (N > 0) mk("blinky", {
-          x: 8 * hc.x, y: 8 * (hc.y - 3) + 4, dir: 2, scatterX: sp.blinky.x, scatterY: sp.blinky.y, houseX: hc.x, houseY: hc.y, elroy: true,
+          x: 8 * hc.x, y: 8 * (hc.y - 3) + 4, dir: 2, scatterX: topRight(cm, sp.blinky).x, scatterY: topRight(cm, sp.blinky).y, houseX: hc.x, houseY: hc.y, elroy: true,
         }, makeTarget((self, cm2) => {
           if (g.level.chase || (elroyLeft() <= g.level.elroy1 && !g.suspendElroy)) {
             const [px, , py] = cm2.occ(g.chars.pac); return [px, py];
@@ -795,7 +798,7 @@
         // the Lua only treats the "mspac" scatter option (2) like "random" (1) for blinky and pinky
         const randomScatter = (c, allowMs) => {
           if (g.config.scatterOption === 1 || (allowMs && g.config.scatterOption === 2)) {
-            const r = cm.scatterTiles[rand(1, 4) - 1];
+            const pick = rand(1, 4) - 1, r = pick ? cm.scatterTiles[pick] : topRight(cm, cm.scatterTiles[0]);
             c.scatterX = r.x; c.scatterY = r.y;
           }
         };

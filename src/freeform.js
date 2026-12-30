@@ -34,8 +34,10 @@
       map: PEN_MAP, w: 44, h: 31, defaultColor: 1, maxColors: 27, fruitLoc: { x: 176, y: 140 }, fruitTriggers: [257, 109], sirenTriggers: [20, 40, 100, 150],
       houseCenter: { x: 22, y: 14 }, pacStart: { x: 22, y: 23 }, playerone: 14, ready: 20,
       punkyStart: { x: 22, y: 5 }, gunkyStart: { x: 22, y: 29 }, gronkyStart: { x: 5, y: 14 },
-      scatterPositions: { blinky: { x: 41, y: -4 }, pinky: { x: 2, y: -4 }, inky: { x: 43, y: 30 }, clyde: { x: 0, y: 30 } },
-      scatterTiles: [{ x: 41, y: -4 }, { x: 2, y: -4 }, { x: 43, y: 30 }, { x: 0, y: 30 }],
+      // Blinky's corner is well off to the right (41 at first, the arcade's place: from beside the pen the way back over it was the
+      // closer by a hair, and he went round and round the pen; the owner, 2026-12-29). 48 to 51 all hold him to the corner's block
+      scatterPositions: { blinky: { x: 49, y: -4 }, pinky: { x: 2, y: -4 }, inky: { x: 43, y: 30 }, clyde: { x: 0, y: 30 } },
+      scatterTiles: [{ x: 49, y: -4 }, { x: 2, y: -4 }, { x: 43, y: 30 }, { x: 0, y: 30 }], oldCorner: { x: 41, y: -4 }, // (oldCorner: for replays from before)
       freeform: {
         nodes: {
           a1: [76, 46], a2: [144, 46], c2: [76, 92], mid: [176, 46], zw: [212, 46], ze: [276, 46], zs: [244, 80],

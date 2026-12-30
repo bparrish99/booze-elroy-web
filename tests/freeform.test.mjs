@@ -147,3 +147,18 @@ test("the pack: on its own, abilities and movement off, never in the mixed packs
   core.g.config.mazepack = "9999"; core.setScene("game");
   assert.equal(core.g.currentMaze, "pac", "a pack that's been switched off falls back to pac");
 });
+test("2027: scattering, Blinky settles round the top right block from anywhere, never the pen (the owner, 2026-12-29)", () => {
+  const { x, y } = F.MAZES[2027].scatterPositions.blinky;
+  for (const e of net.edges) for (const d of [1, -1]) {
+    const r = { e: e.i, d, s: e.len / 2, ox: 0, oy: 0 };
+    for (let i = 0; i < 2000; i++) {
+      F.stepGhost(net, r, { dead: false, random: null, free: false, target: () => [8 * x + 4, 8 * y + 4] });
+      const p = F.pointAt(net.edges[r.e], r.s);
+      if (i > 1000) assert.ok(p.x >= 300 && p.x <= 345 && p.y <= 50, "from track " + e.i + " he's at " + p.x + "," + p.y);
+    }
+  }
+});
+test("2027: an older replay keeps Blinky's old corner, a new game has the new one", () => {
+  const corner = (old) => { const core = create(DATA, { rng: mulberry32(1), exact: () => true, oldCorner2027: () => old }); core.init(); core.g.config.mazepack = "2027"; core.setScene("game"); return core.g.chars.blinky.scatterX; };
+  assert.equal(corner(true), 41); assert.equal(corner(false), 49);
+});
