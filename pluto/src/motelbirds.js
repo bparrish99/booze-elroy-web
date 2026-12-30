@@ -8,7 +8,7 @@ import { natural, riverZ, riverY } from "./motelland.js";
 import { fishGeo, fishPic } from "./motelshack.js";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rr = (a, b) => a + (b - a) * Math.random(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), some = (m) => -Math.log(1 - Math.random() * 0.97) * m, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), top = (x, z) => riverY(x, z) - 0.03;
 // ---- shapes: beak toward +x, meters. aPart: 0 the body, 1 the spread wings, 2 feet let down, 3 wings folded away
-function shaper() {
+export function shaper() {
   const list = [], put = (g, part, col) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute("uv"); const p = g.attributes.position, n = p.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i += 3) { const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, k = typeof col === "function" ? col(x, y, z) : col; for (let j = 0; j < 3; j++) c.set(k, (i + j) * 3); } g.setAttribute("color", new THREE.BufferAttribute(c, 3)); g.setAttribute("aPart", new THREE.BufferAttribute(new Float32Array(n).fill(part), 1)); list.push(g); };
   const sheet = (rows) => { const p = [], ix = [], n = rows[0].length; rows.forEach((r) => r.forEach((q) => p.push(...q))); for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
   // a tube along a line in the bird's own up-and-ahead plane: points of [x, y, half width, half height], off to one side by z
@@ -50,7 +50,7 @@ if (aPart == 1.0) { float sd = position.z < 0.0 ? -1.0 : 1.0, s = abs(position.z
 if (aPart == 2.0) bp = mix(vec3(position.x - 0.12, -0.03, position.z), position, aMore.x);
 if (aPart == 3.0) bp *= smoothstep(0.35, 0.8, aPose.z);
 objectNormal = normalize(bn);`;
-function kind(scene, geo, n, o) {
+export function kind(scene, geo, n, o) {
   const pose = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), more = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2), uPose = { value: new THREE.Vector4() }; geo.setAttribute("aPose", pose); geo.setAttribute("aMore", more);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }); mat.customProgramCacheKey = () => "motelbird" + JSON.stringify(o); mat.onBeforeCompile = (sh) => { sh.uniforms.uPose = uPose; sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute float aPart; attribute vec4 aPose; attribute vec2 aMore; uniform vec4 uPose; ${o.morph ? "attribute vec3 aS, aJ, aSn, aJn;" : ""} vec2 turn(vec2 p, float a) { return vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }`).replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n" + BEND(o)).replace("#include <begin_vertex>", "vec3 transformed = bp;"); };
   const mesh = new THREE.InstancedMesh(geo, mat, n); mesh.frustumCulled = false; mesh.visible = false; mesh.castShadow = false; scene.add(mesh); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, "YZX"), S = V3(); for (let i = 0; i < n; i++) mesh.setMatrixAt(i, M);
