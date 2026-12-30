@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Booze Elroy</title>
+<script>
+// The game moved to game.booze-elroy.com (2026-12-30), and a browser keeps each address's settings apart. The game there opens this page, unseen, from the old address on a
+// player's first visit, and is handed what they had here: login, options, best scores (template/index.html takes it). Told to that one address only, nobody else's.
+(() => {
+  if (window === window.top) { location.replace("/"); return; }
+  const h = location.hostname.replace(/^www\./, ""), to = location.protocol + "//game." + h.replace(/^motel\./, "") + (location.port ? ":" + location.port : ""), data = {};
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("booze-elroy")) data[k] = localStorage.getItem(k); } } catch { /* nothing kept here */ }
+  parent.postMessage({ boozeElroyHandover: data }, to);
+})();
+</script>

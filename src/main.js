@@ -191,8 +191,8 @@
     const showToast = (text) => { core.g.toast = { text, until: performance.now() + 2000 }; };
     function shareLink(query) {
       // the real site, except when running locally or on a Netlify deploy/branch preview ("name--site.netlify.app")
-      const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.hostname.includes("--");
-      const base = /^https?:$/.test(location.protocol) && local ? location.origin + "/" : "https://booze-elroy.com/";
+      const local = /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(location.hostname) || location.hostname.includes("--");
+      const base = /^https?:$/.test(location.protocol) && local ? location.origin + "/" : window.__opening === "motel" ? "https://game.booze-elroy.com/" : "https://booze-elroy.com/"; // (the two addresses: template/index.html)
       return base + (query || "?cfg=" + SK.shareCode(core.g.config));
     }
     function copyText(text) {
@@ -1117,7 +1117,7 @@
     let beach = null, beachAsked = false, beachPlace = ""; // (beachPlace: straight to somewhere out there: the cheat "ghostpen")
     const onTitle = () => core.g.scene.name === "attract" && !EL.active() && !document.querySelector("dialog[open]");
     function holdTitle() { if ((beachAsked || beachOpening) && !atBeach && core.g.scene.name === "game" && core.g.attract) core.setScene("attract"); } // (no demo while the beach gets ready or the page pulls back: it opens from the title; before the frame's drawn, or one of the demo shows)
-    function syncUmb() { const show = BEACH && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && beach && beach.ready && onTitle()) openBeach(); syncTrip(); }
+    function syncUmb() { const show = BEACH && window.__opening !== "motel" /* (the beach is found by way of the motel then; template/index.html) */ && !atBeach && (onTitle() || (core.g.scene.name === "game" && !!core.g.attract)); if (show !== umb.classList.contains("on")) umb.classList.toggle("on", show); if (beachAsked && beach && beach.ready && onTitle()) openBeach(); syncTrip(); }
     // the trip is starting (the author, 2026-12-23): the page dims and BUCKLE UP, in the game's own letters, floats over it, pulsing and swaying. Drawn once, large (ten
     // times the font, a dark edge round it), then moved by CSS alone, which the browser can carry on while the page is busy with the beach's code and shaders
     const trip = document.getElementById("trip"), lit = []; /* (the letters' own pixels, from the word's middle) */

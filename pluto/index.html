@@ -2,7 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><script>
 // the only way here is through the portal behind the museum's maze, in a frame over the beach's page (the owner, 2026-12-13; crossing.js), or the game's cheat "ghostpen",
 // which leaves a ticket good for one trip; the address alone goes to Booze Elroy. A refresh, or the browser's back / forward, keeps you here. Not on the dev server (no /pluto there)
-if (window === window.top && location.pathname.startsWith("/pluto")) { let ok = true; try { const s = sessionStorage, nav = performance.getEntriesByType("navigation")[0]; ok = !!s.getItem("booze-elroy-ticket") || (!!s.getItem("booze-elroy-landed") && !!nav && nav.type !== "navigate"); s.removeItem("booze-elroy-ticket"); if (ok) s.setItem("booze-elroy-landed", "1"); } catch { /* no storage, no tickets: let them in */ } if (!ok) { stop(); location.replace("/"); } }
+// ?wake: booze-elroy.com's own opening (template/index.html), the address put back to plain booze-elroy.com
+if (window === window.top && location.pathname.startsWith("/pluto") && new URLSearchParams(location.search).has("wake")) { window.__wake = true; history.replaceState(null, "", "/"); }
+else if (window === window.top && location.pathname.startsWith("/pluto")) { let ok = true; try { const s = sessionStorage, nav = performance.getEntriesByType("navigation")[0]; ok = !!s.getItem("booze-elroy-ticket") || (!!s.getItem("booze-elroy-landed") && !!nav && nav.type !== "navigate"); s.removeItem("booze-elroy-ticket"); if (ok) s.setItem("booze-elroy-landed", "1"); } catch { /* no storage, no tickets: let them in */ } if (!ok) { stop(); location.replace("/"); } }
 </script><meta name="viewport" content="width=device-width,initial-scale=1"><title>Booze Elroy</title>
 <style>
 .nocursor, .nocursor * { cursor: none !important; } /* (no pointer over the garden's and the lake's games: the owner, 2026-12-18) */
@@ -26,7 +28,7 @@ kbd{display:inline-block;font:inherit;line-height:1.25;color:#1c1003;background:
 .arcade.whole{border-radius:0}
 #tip{position:fixed;display:none;z-index:8;max-width:min(260px,calc(100vw - 32px));padding:8px 11px;background:#000;color:#ffd400;border:2px solid #2121de;border-radius:6px;font:14px/1.4 "Courier New",monospace;pointer-events:none;white-space:pre-line}
 </style></head><body>
-<iframe id="game" src="%BASE_URL%game/index.html" tabindex="-1" aria-label="Booze Elroy"></iframe>
+<iframe id="game" data-src="%BASE_URL%game/index.html" tabindex="-1" aria-label="Booze Elroy"></iframe><script>if (!window.__wake && !new URLSearchParams(location.search).has("wake")) { const f = document.getElementById("game"); f.src = f.dataset.src; }</script>
 <canvas id="view" tabindex="0"></canvas><div id="port"></div><canvas id="arc"></canvas><div id="warp"></div><div id="hint"></div><div id="tip"></div>
 <div id="cover"><div id="msg"></div></div>
 <canvas id="compass"></canvas><div id="brake">BRAKE</div><div id="controls"><div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive &emsp; mouse look &emsp; <kbd>Shift</kbd> faster &emsp; <kbd>Space</kbd> jets &emsp; <kbd>B</kbd> brake<br><kbd>L</kbd> lights &emsp; <kbd>C</kbd> change view &emsp; <kbd>E</kbd> get out / in &emsp; <kbd>R</kbd> back to the start &emsp; <kbd>F</kbd> fullscreen</div>

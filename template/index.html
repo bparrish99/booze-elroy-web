@@ -1,5 +1,30 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8"><script>
+// THE TWO ADDRESSES (the author, 2026-12-30): booze-elroy.com opens in the motel bed (pluto/, ?wake), game.booze-elroy.com is this page, the plain game. One site serves both. TO SWITCH: OPENING "motel" the new
+// way, "title" the old (this page at booze-elroy.com, the umbrella on its title). "motel" only once game.booze-elroy.com answers. Locally always the new way at http://motel.localhost:8888 and http://game.localhost:8888.
+// Phones (no touch controls out there) and shared links go on to the game's address; booze-elroy.com/?game stays on this page.
+(() => {
+  const OPENING = window.__testOpening || "title", h = location.hostname.replace(/^www\./, ""), local = /\.localhost$/.test(h), bare = h.replace(/^(game|motel)\./, ""), port = location.port ? ":" + location.port : "", at = (n) => location.protocol + "//" + n + port;
+  window.__opening = (OPENING === "motel" && /(^|\.)booze-elroy\.com$/.test(h)) || local ? "motel" : OPENING; if (window.__opening !== "motel" || window !== window.top) return;
+  const front = h === "booze-elroy.com" || h === "motel.localhost", q = new URLSearchParams(location.search);
+  if (front) {
+    if (q.has("game") || window.name === "booze-elroy-popout") return;
+    const link = ["cfg", "arena", "replay", "elroids", "invaders", "lastcall"].some((k) => q.has(k)), able = !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    stop(); location.replace(link || !able ? at("game." + bare) + "/" + location.search + location.hash : "/pluto/?wake"); return;
+  }
+  if (h !== "game." + bare) return;
+  // a player's first visit to the new address: what they had at the old one (login, options, best scores), handed over by its handover.html; never over anything already here
+  try {
+    const DONE = "booze-elroy-moved", from = at(local ? "motel.localhost" : bare); if (localStorage.getItem(DONE)) return;
+    const had = new Set(Object.keys(localStorage)), t0 = performance.now(), f = document.createElement("iframe"); f.style.display = "none"; f.src = from + "/handover.html";
+    addEventListener("message", function take(e) {
+      const d = e.data && e.data.boozeElroyHandover; if (e.origin !== from || e.source !== f.contentWindow || !d) return; removeEventListener("message", take); f.remove(); if (performance.now() - t0 > 5000) return; // (too late: they may be playing; next time)
+      let n = 0; for (const k in d) if (k.startsWith("booze-elroy") && k !== DONE && !had.has(k)) { localStorage.setItem(k, String(d[k])); n++; } localStorage.setItem(DONE, "1"); if (n) location.reload();
+    });
+    document.documentElement.appendChild(f);
+  } catch { /* no storage: nothing to hand over */ }
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Booze Elroy</title>
 <meta name="description" content="Pac-Man - with a twist! A free Pac-Man variant by Ben Parrish, played right in your browser.">
