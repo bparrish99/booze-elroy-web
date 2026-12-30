@@ -24,3 +24,12 @@ export async function unsnap(b, { split = 2000, over = 1.25 } = {}) {
     for (let i = 0; i < n; i++) { const f = i / H - 0.5, k = Math.max(0, Math.floor(f)), u = Math.max(0, f - k), at = (j) => Math.min(g[Math.max(0, j - 1)], g[Math.min(M - 1, j)], g[Math.min(M - 1, j + 1)]); if (i % H === 0) { l = at(k); m = at(k + 1); } d[i] += hi[i] * (l + (m - l) * Math.min(1, u)); if (i % 400000 === 399999) await rest(); } }
   return b;
 }
+// a recording's own bursts and lulls evened out, its silent ends cut off: only its texture left, for the wind to swell ("rustle RUSTLE rustle.. rustle RUSTLE RUSTLE rustle... instead of an ebb and flow", the
+// owner, 2026-12-29: two of the three gusted every three seconds, whatever the wind was doing). `keep`: how much of its own coming and going stays
+export function even(b, keep = 0.12) {
+  const sr = b.sampleRate, H = Math.round(sr / 20), C = b.numberOfChannels, M = Math.floor(b.length / H), e = new Float64Array(M); for (let c = 0; c < C; c++) { const d = b.getChannelData(c); for (let i = 0; i < M; i++) for (let j = i * H; j < (i + 1) * H; j++) e[i] += d[j] * d[j] / (H * C); }
+  const mid = [...e].sort((x, y) => x - y)[M >> 1] || 1e-9; let p = 0, q = M; while (p < q && e[p] < mid * 0.01) p++; while (q > p && e[q - 1] < mid * 0.01) q--; if (p) p += 4; if (q < M) q -= 4;
+  const g = new Float64Array(M); for (let i = p; i < q; i++) { let s = 0, w = 0; for (let k = Math.max(p, i - 12); k < Math.min(q, i + 13); k++) { const u = Math.exp(-(((k - i) / 6) ** 2)); s += u * e[k]; w += u; } g[i] = Math.min(6, Math.max(0.15, Math.sqrt(mid / (s / w + 1e-12)) ** (1 - keep))); }
+  const n = (q - p) * H, o = new AudioBuffer({ length: n, numberOfChannels: C, sampleRate: sr }); for (let c = 0; c < C; c++) { const d = b.getChannelData(c), r = o.getChannelData(c); for (let i = 0; i < n; i++) { const f = i / H - 0.5, k = Math.max(0, Math.floor(f)), u = Math.min(1, Math.max(0, f - k)), x = g[p + k], y = g[Math.min(q - 1, p + k + 1)]; r[i] = d[p * H + i] * (x + (y - x) * u); } }
+  return o;
+}

@@ -10,7 +10,7 @@
 // crickets1 522299 (Defelozedd94), crickets2 333221 (hdfreema: night crickets), bees1 93571 (pete668: bees round flowers), bees2 152789 (Cheeseheadburger:
 // bumblebees on blossom), woodpecker 102972 (DjangoAltona), owl 398734 (Anthousai), gravel 274832 (rempen), grass 206030 (Yuval), stone 208103 (Phil25),
 // stone2 521590 (Fission9). Turned down: 187912 (one bird chirping on a steady beat: it would sound like a loop), 415646 (swans honking).
-import { lanes, unsnap } from "./soundbeds.js";
+import { lanes, unsnap, even } from "./soundbeds.js";
 import birds1U from "./garden/birds1.mp3";
 import birds2U from "./garden/birds2.mp3";
 import birds3U from "./garden/birds3.mp3";
@@ -47,7 +47,7 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
     env.forEach((v, i) => { if (v > thr) { if (on < 0 || (i - last) / 100 > gap) { if (on >= 0) out.push([on / 100 - pre, last / 100 + post]); on = i; } last = i; } }); if (on >= 0) out.push([on / 100 - pre, last / 100 + post]);
     return out.map(([a, z]) => [Math.max(0, a), Math.min(b.duration, z)]).filter(([a, z]) => z - a > 0.08); };
   const marks = {};
-  load("birds1", birds1U, level); load("birds2", birds2U, level); load("birds3", birds3U, level); const leafy = calm ? async (b) => level(await unsnap(b)) : level; load("leaves1", leaves1U, leafy); load("leaves2", leaves2U, leafy); load("leaves3", leaves3U, leafy);
+  load("birds1", birds1U, level); load("birds2", birds2U, level); load("birds3", birds3U, level); const leafy = calm ? async (b) => level(even(await unsnap(b))) : level; load("leaves1", leaves1U, leafy); load("leaves2", leaves2U, leafy); load("leaves3", leaves3U, leafy);
   load("crickets1", crickets1U, level); load("crickets2", crickets2U, level); load("bees1", bees1U, level); load("bees2", bees2U, level); load("owl", owlU, (b) => peak(b, 0.5));
   load("wood", woodU, (b) => { peak(b, 0.5); marks.wood = hits(b, 4, 0.5, 0.15, 0.5).filter(([a, z]) => z - a < 4); return b; });
   for (const [k, u] of [["gravel", gravelU], ["grass", grassU], ["stone", stoneU], ["stone2", stone2U]]) load(k, u, (b) => { peak(b, 0.6); marks[k] = hits(b, 3, 0.18, 0.015, 0.3).map(([a, z]) => [a, Math.min(z, a + 0.45)]); return b; });
@@ -81,7 +81,7 @@ export function makeGardenSound(ctx, { calm = false } = {}) {
       if (mixNow < 1) { mixNow = 1; to(all.gain, MASTER, 1.2); }
       to(outF.frequency, h.house ? 2600 : 18000, 0.6); to(out.gain, (h.house ? 0.6 : 1) * duck, 0.6);
       to(BEDS.birds.g.gain, 0.42 * (h.song === undefined ? day : h.song * sm(0.02, 0.2, h.sunY)) /* (the motel's own share of birds: motelsound.js) */ * (0.75 + 0.25 * h.woods + 0.5 * dawn), 1.5);
-      if (pines) { const w = (0.05 + 0.07 * h.woods) * (0.06 + 1.14 * gust); to(BEDS.leaves.g.gain, w * 2.8, 1.1); to(pines.g.gain, w * SOUGH * (0.4 + 0.9 * gust), 1.1); to(pines.f.frequency, 1800 + 4200 * gust, 1.1); } /* (by the dumpster the trees "are clearly being rustled by a stiff breeze, but I cannot really hear it", the owner, 2026-12-29: louder, and it comes and goes with the gusts that move them) */ else
+      if (pines) { const w = (0.05 + 0.07 * h.woods) * (0.06 + 1.14 * gust); to(BEDS.leaves.g.gain, w * 2.8, 1.6); to(pines.g.gain, w * SOUGH * (0.4 + 0.9 * gust), 1.6); to(pines.f.frequency, 1800 + 4200 * gust, 1.6); } /* (by the dumpster the trees "are clearly being rustled by a stiff breeze, but I cannot really hear it", the owner, 2026-12-29: louder, and it comes and goes with the gusts that move them) */ else
       to(BEDS.leaves.g.gain, (0.05 + 0.07 * h.woods) * (0.6 + 0.4 * gust), 1.5); /* (a gentle rustle: at first it was a rushing wind, "it should be pretty peaceful in the woods": the owner) */
       to(BEDS.crickets.g.gain, 0.24 * night * (0.7 + 0.3 * h.woods), 2);
       to(BEDS.bees.g.gain, 0.2 * day * h.flowers, 1);
