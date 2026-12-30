@@ -12,13 +12,13 @@ const PI = Math.PI, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const CAR = { L: 3.7, W: 1.74, WB: 2.4, TRACK: 1.46, R: 0.31, TOP: 36, REV: 9 }; /* (length, width, wheelbase, track, wheel radius, top speed m/s (about 80 mph), reverse) */
 
 // paint(role, rgb, rough): a material lit by the street's own light, as the parked cars are (role 1 paint, 2 glass, 0 the rest)
-export function makeCar(scene, { paint, drivable, cars, carSize, spot }) {
+export function makeCar(scene, { paint, drivable, cars, carSize, spot, real = false }) {
   const { L, W, WB, TRACK, R, TOP, REV } = CAR, G = new THREE.Group(), body = new THREE.Group(); G.add(body); scene.add(G);
-  const YEL = paint(1, [1.0, 0.8, 0.004], 0.22), BLK = paint(0, [0.006, 0.006, 0.007], 0.6), RUB = paint(0, [0.018, 0.018, 0.02], 0.85), CHR = paint(0, [0.55, 0.56, 0.58], 0.15), GLS = paint(2, [0.06, 0.07, 0.08], 0.05), DASH = paint(0, [0.03, 0.028, 0.026], 0.7);
+  const YEL = paint(1, [1.0, 0.8, 0.004], 0.22), BLK = paint(0, [0.006, 0.006, 0.007], 0.6), RUB = paint(0, [0.018, 0.018, 0.02], 0.85), CHR = paint(0, [0.55, 0.56, 0.58], 0.15), GLS = paint(2, [0.06, 0.07, 0.08], 0.05);
   // lamps: round headlights on the upper jaw, red tail lights; a pool of their light on the road ahead when someone's in
   const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.48, 0.4), toneMapped: false }), tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.01, 0.005), toneMapped: false });
   // the body, its glass, trim and wheels: citybody.js (until 2026-12-30 one flat outline pushed out sideways: "cartoonish")
-  const shape = carBody({ YEL, BLK, RUB, CHR, GLS, DASH, lit, tail, R }); body.add(shape.group);
+  const shape = carBody({ YEL, BLK, RUB, CHR, GLS, lit, tail, R }); body.add(shape.group);
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(16, 9).rotateX(-PI / 2).translate(10, 0.02, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 } },
     vertexShader: "varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform float uK; varying vec2 vP; void main() { float x = vP.x - 1.9, w = 0.75 + x * 0.32, a = smoothstep(0.0, 1.5, x) * exp(-x * 0.16) * (1.0 - smoothstep(w * 0.55, w, abs(vP.y))); gl_FragColor = vec4(vec3(1.0, 0.92, 0.75) * a * 0.22 * uK, 1.0); }" }));
@@ -31,12 +31,8 @@ export function makeCar(scene, { paint, drivable, cars, carSize, spot }) {
   // like the spaceship, and clear views"): its own furniture in the driver's frame (x ahead, y up, z right, the eye at 0), shown instead of the body while you drive.
   // Nothing but thin pillars and a header between you and the street, no glass; the yellow hood running out ahead; a low dash with two lit gauges; a wheel that turns.
   const tilt = new THREE.Group(), pit = new THREE.Group(), EYE = [-0.42, 1.12, -0.38]; pit.position.set(...EYE); pit.visible = false; G.add(tilt); tilt.add(pit); /* (tilt: the body's lean and pitch, which the cockpit and your view share) */ const CZ = -EYE[2]; /* (the car's middle, across from the eye) */
-  const padd = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); pit.add(o); return o; };
-  const rod = (a, b, r, m) => { const A = V3(...a), B = V3(...b), o = padd(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 10), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(V3(0, 1, 0), B.clone().sub(A).normalize()); return o; };
-  { const s = new THREE.Shape(); s.moveTo(0.98, -0.415); s.quadraticCurveTo(1.55, -0.42, 2.0, -0.6); s.quadraticCurveTo(2.08, -0.64, 2.02, -0.72); s.lineTo(0.98, -0.72); s.lineTo(0.98, -0.415); /* (low and falling away: hood and dash fill only the bottom fifth of the view (the owner: 'the hood blocks almost half of the view. Should cover about half of that')) */ /* (low: the street wide open over it; the owner) */ const g = new THREE.ExtrudeGeometry(s, { depth: W - 0.14, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 5, curveSegments: 16 }); g.translate(0, 0, -(W - 0.14) / 2); padd(g, YEL, 0, 0, CZ); } /* (the hood, Pac-Man's yellow, curving away) */
-  for (const sd of [-1, 1]) { const z = CZ + sd * (W / 2 - 0.08); rod([1.0, -0.42, z], [0.14, 0.27, z - sd * 0.08], 0.022, YEL); padd(new THREE.BoxGeometry(1.7, 0.06, 0.07), YEL, -0.35, -0.4, z); } /* (the windshield's pillars, thin; the door tops either side) */
-  rod([0.1, 0.27, CZ - (W / 2 - 0.16)], [0.1, 0.27, CZ + (W / 2 - 0.16)], 0.03, YEL); /* (the header) */
   const cab = makePit(pit, { CZ, W, YEL, paintBlack: BLK }); /* (citypit.js: everything inside) */
+  body.add(cab.outside(real ? null : paint)); /* (and seen through its windows) */
   // ---- driving (carphys.js: the physics, on its own): the state, the world it bumps into, an automatic gearbox for the revs
   const S = { x: spot.x, z: spot.z, yaw: spot.yaw, vx: 0, vz: 0, w: 0, steer: 0, y: 0, yv: 0, roll: 0, rollV: 0, pitch: 0, pitchV: 0, spin: 0, slide: 0, load: 0, drive: false, view: "in", gear: 1, rpm: 0, revs: 800, hit: 0, shake: 0 };
   const pts = []; for (const fx of [-L / 2 + 0.05, -L / 4, 0, L / 4, L / 2 - 0.05]) for (const fz of [-W / 2 + 0.04, W / 2 - 0.04]) pts.push([fx, fz]); pts.push([L / 2, 0], [-L / 2, 0]); /* (where it touches the world) */
