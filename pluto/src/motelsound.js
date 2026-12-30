@@ -26,7 +26,6 @@ import wadeU from "./motel/wade.mp3";
 import fishingU from "./motel/fishing.mp3";
 import birdsU from "./motel/birds.mp3";
 import trashU from "./motel/trash.mp3";
-import inrainU from "./motel/inrain.mp3"; /* rain heard in a room: "Stereo Interior Rain on Window" by AderuMoro (845591, CC0), 102 s of it */
 import drapeU from "./motel/drape.mp3"; /* room 109's curtains: "Opening and Closing of Curtains: Plastic curtain rail" by Kate_is_yellow (708206, CC0), its three gentler pulls */
 import wailU from "./motel/siren.mp3";
 import trainU from "./motel/train.mp3";
@@ -77,7 +76,7 @@ export function makeMotelSound(ctx) {
   // ---- your own car: citysound.js's, on a dry road
   const mine = gain(0.64), cLP = filt("lowpass", 1200, 0.7), cG = gain(0), sLP = filt("lowpass", 260, 0.8), sG = gain(0), qG = gain(0), rLP = filt("lowpass", 900, 0.5), rG = gain(0), hitG = gain(1); let eng, eng2, sq, tyre, hitT = 0; mine.connect(all); chain(cLP, cG, mine); chain(sLP, sG, mine); chain(qG, filt("highpass", 500), mine); chain(rLP, rG, mine); hitG.connect(mine);
   load("road", wetU, (b) => { const o = seam(ctx, b, 2); tyre = ring(level(seam(ctx, b, 2), 0.2), rLP); return o; });
-  load("cars", carsU); load("doors", doorsU); load("drape", drapeU); load("inrain", inrainU); let pull = Math.floor(Math.random() * 3); const drape = () => { if (!B.drape || ctx.state !== "running") return; pull = (pull + 1 + Math.floor(Math.random() * 2)) % 3; const s = ctx.createBufferSource(); s.buffer = B.drape; s.playbackRate.value = 0.88 + Math.random() * 0.1; chain(s, gain(0.5), all); s.start(now(), pull * 1.4, 1.4); };
+  load("cars", carsU); load("doors", doorsU); load("drape", drapeU); let pull = Math.floor(Math.random() * 3); const drape = () => { if (!B.drape || ctx.state !== "running") return; pull = (pull + 1 + Math.floor(Math.random() * 2)) % 3; const s = ctx.createBufferSource(); s.buffer = B.drape; s.playbackRate.value = 0.88 + Math.random() * 0.1; chain(s, gain(0.5), all); s.start(now(), pull * 1.4, 1.4); };
   load("engine", engineU, (b) => { const o = seam(ctx, b), l = level(seam(ctx, b), 0.2); eng = ring(l, cLP); eng2 = ring(l, sLP); return o; });
   load("squeal", squealU, (b) => { const o = seam(ctx, level(b, 0.13)); sq = ring(o, qG); return o; }); load("crash", crashU, (b) => peak(b, 0.9)); load("thump", thumpU, (b) => peak(b, 0.9));
   const once = (k, v, rate, dest = hitG) => { if (!B[k]) return; const s = ctx.createBufferSource(); s.buffer = B[k]; s.playbackRate.value = rate; chain(s, gain(v), dest); s.start(); };
@@ -113,7 +112,7 @@ export function makeMotelSound(ctx) {
     osc("sine", 17.3, 0.5, tick.gain); osc("sine", 5.1, 0.35, tick.gain); /* (a grille with one screw left: its rattle comes in flurries, never even) */ const wob = gain(0.018); osc("sine", 9.7, 1, wob); wob.connect(blow.gain); }
   const fan = [osc("triangle", 118, 0.16, hum), osc("sine", 119.3, 0.12, hum), osc("sine", 236, 0.06, hum)]; for (const [f, v] of [[120, 0.5], [120.31, 0.3], [240, 0.36], [240.47, 0.2], [360, 0.2], [360.6, 0.1], [480, 0.1], [600, 0.06], [720.8, 0.035]]) osc("sine", f, v, hum); { const w = gain(0.012); osc("sine", 0.23, 1, w); osc("sine", 0.071, 1, w); w.connect(hum.gain); } /* (mostly the mains: "the AC should be more of an electrical hum, not a wispy fan" (the owner, 2026-12-29); each note doubled a hair off, so it slowly throbs) */ osc("triangle", 60, 0.8, comp); osc("sine", 60.7, 0.5, comp); osc("sine", 180, 0.14, comp);
   const clunk = () => { const o = ctx.createOscillator(), g = gain(0), t = now() + 0.01; o.type = "sine"; o.frequency.setValueAtTime(88, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); chain(o, g, acF); o.start(t); o.stop(t + 0.3); }; /* (the compressor's relay and the case giving a jump) */
-  const TV = makeTVSound(ctx, all), rain = makeRainSound(ctx, { gain, filt, chain, to, out: all, real: () => B.inrain }), hush0 = gain(1); G.all.disconnect(); G.all.connect(hush0); hush0.connect(ctx.destination); /* (the crickets go quiet in the rain) */
+  const TV = makeTVSound(ctx, all), rain = makeRainSound(ctx, { gain, filt, chain, to, out: all }), hush0 = gain(1); G.all.disconnect(); G.all.connect(hush0); hush0.connect(ctx.destination); /* (the crickets go quiet in the rain) */
   /* the store's door chime, the gas pump's bell: both are plain struck tones in life too */
   const tone = (f, v, at, len) => { for (const [m, a] of [[1, 1], [2.76, 0.22], [5.4, 0.07]]) { const o = ctx.createOscillator(), g = gain(0), t = now() + 0.02 + at; o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.008); g.gain.exponentialRampToValueAtTime(0.00008, t + len / Math.sqrt(m)); chain(o, g, all); o.start(t); o.stop(t + len + 0.1); } }; let was = null;
   let on = false, cried = 0, songT = 0, song = 0.2 + 0.4 * Math.random(), songTo = song;
