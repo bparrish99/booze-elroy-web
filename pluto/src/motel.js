@@ -169,7 +169,7 @@ export async function makeMotel(renderer) {
   let dusk = 0, mistK = 1; const LID = new THREE.Color(), C2 = new THREE.Color(), atR0 = (z) => z < -44;
   // the lifeguard chair's hidden "screensaver mode", in the chair past the dumpster (the owner, 2026-12-29): left alone, the view drifts slowly to one end and back (shore.js drift). Looking round takes over at once.
   const PAN = 120, pan = { k: 0, wait: 4, ph: 0, way: 1, at: null, y: 0, p: 0 };
-  const drift = (dt) => { const S = room.sit, w = S.at && S.at.pan; if (!w || S.up || S.k < 1 || (S.at.ben && room.tv.on) /* (you're watching it) */) { pan.at = null; pan.k = 0; return; } if (pan.at !== S.at) { pan.at = S.at; pan.wait = 4; pan.way = 1; } else if (me.yaw !== pan.y || me.pitch !== pan.p) { pan.k = 0; pan.wait = 12; }
+  const drift = (dt) => { const S = room.sit, w = S.at && S.at.pan; if (!w || S.up || S.k < 1 || (S.at.ben && ben.held) /* (playing the TV's game; only watching it, the view drifts on: the owner) */) { pan.at = null; pan.k = 0; return; } if (pan.at !== S.at) { pan.at = S.at; pan.wait = 4; pan.way = 1; } else if (me.yaw !== pan.y || me.pitch !== pan.p) { pan.k = 0; pan.wait = 12; }
     if ((pan.wait -= dt) <= 0) { const off = Math.atan2(Math.sin(me.yaw - w.mid), Math.cos(me.yaw - w.mid)), lim = (v) => clamp(v, -0.06 * dt, 0.06 * dt); if (!pan.k) { const a = Math.asin(clamp(off / w.half, -1, 1)); pan.ph = pan.way > 0 ? a : PI - a; }
       pan.k = Math.min(1, pan.k + dt / 5); const e = sm(0, 1, pan.k), was = Math.sin(pan.ph); pan.ph += 2 * PI / PAN * dt * e; pan.way = Math.cos(pan.ph) >= 0 ? 1 : -1; me.yaw += w.half * (Math.sin(pan.ph) - was) + lim((w.half * was - off) * 0.3 * dt) * e; me.pitch += lim((0.04 - me.pitch) * 0.3 * dt) * e; }
     pan.y = me.yaw; pan.p = me.pitch; };
