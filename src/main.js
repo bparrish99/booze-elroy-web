@@ -241,6 +241,8 @@
       ghostpen: { scenes: CHEAT_SCENES, run() { if (window === window.top) core.setScene("pluto"); } },
       // straight to the motel's river, just before dawn (the author, 2026-12-29: "a secret code ("BEEF") you can type at the main booze-elroy.com menu that brings you to the river location at hour=5.2")
       beef: { scenes: CHEAT_SCENES, run() { toPluto("river"); } },
+      // and to THE BEEFSHACK's front, where ELROY'S FISHING CHALLENGE is (the author, 2026-12-31: "I need a shortcut to the beefshack")
+      shack: { scenes: CHEAT_SCENES, run() { toPluto("shack"); } },
     };
     // to one of them: the beach's own places by way of the umbrella's frame (BEACH), the rest at booze-elroy.com/pluto: a ticket in (without it,
     // pluto/index.html sends you back here), and where to start (pluto/src/main.js PLACES). Nothing else leads there by its address (2026-12-13)
