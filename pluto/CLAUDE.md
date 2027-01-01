@@ -11,7 +11,7 @@ NEW (2026-12-30, template/index.html OPENING "motel"): booze-elroy.com -> asleep
 - Mid-line comments are ALWAYS `/* */`, never `//`: these long lines swallowed code four times.
 - Never push or deploy unless asked; commit locally.
 - Real recordings first (CC0, freesound / Poly Haven; credits in the file's header), compared by spectrogram; synthesized only where none fits (drones, music). (The beach is no longer kept quiet as a sleep aid: the owner, 2026-12-22: "I don't need peace to sleep".) Measure real output for sound bugs (an analyser on every source).
-- Playing a game never turns, zooms or locks the view. Exceptions, all the owner's: the Charon lounge's bar-top machine, the garden's illusion and the lake's picture.
+- Playing a game never turns, zooms or locks the view. Exceptions, all the owner's: the bar-top machines of the Charon lounge and the kart lounge, the garden's illusion and the lake's picture.
 - The museum looks real (real fixtures, no glowing orbs); everywhere else may be as fantastic as we like.
 - No spoilers about the caves (how the levels join, where doors tend to be).
 - New rock is a carvable solid (signed distance + surface nets), never a sheet or heightmap.
