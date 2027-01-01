@@ -32,6 +32,9 @@ await Promise.all([(async () => { // the front door
 const karts = async (how) => { // karts.booze-elroy.com: the kart track, and a phone to the plain game
   for (const o of ["motel", "title"]) { const { ctx, p } = await visitor(o); await p.goto(KARTS + "/"); await p.waitForURL("**/pluto/?karts&start"); check(p.url() === KARTS + "/pluto/?karts&start", "karts. opens at the track" + how + " (" + o + ")"); await ctx.close(); }
   const { ctx, p } = await visitor("motel", { hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } }); await p.goto(KARTS + "/"); await p.waitForURL(GAME + "/**"); check(p.url() === GAME + "/", "karts. on a phone: the plain game" + how); await ctx.close(); };
+await (async () => { // the machines out there still get their game
+  const { ctx, p } = await visitor("motel"); await p.goto(KARTS + "/none"); await p.evaluate(() => { const f = document.createElement("iframe"); f.src = "/?cabinet"; document.body.append(f); });
+  const ok = await p.waitForFunction(() => !!document.querySelector("iframe").contentWindow.__core, null, { timeout: 20000 }).then(() => true, () => false); check(ok, "the lounge's machine has its game at karts."); check(!door("https://karts.booze-elroy.com/?cabinet", "motel") && !!door("https://karts.booze-elroy.com/", "motel"), "karts.' front door: the bare address only"); await ctx.close(); })();
 await karts("");
 doors = false; await karts(", without its front door"); await (async () => { // the front door missed out (Netlify's edge function failing): the game's page finds the way by itself
   const { ctx, p } = await visitor("motel"); await p.goto(FRONT + "/"); await p.waitForURL("**/pluto/?wake"); check(true, "without the front door, still the motel"); await ctx.close();
