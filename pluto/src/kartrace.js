@@ -6,11 +6,11 @@
 import { tileOpen, roadDist, START, T } from "./karttrack.js";
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a, b) => a + Math.random() * (b - a), MW = 28, DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const DRIVERS = [
-  { name: "PAC-MAN", color: "#ffe800", grip: 1.03, brake: 1, top: 23.6, nerve: 0.5, slip: 0.5 },
+  { name: "PAC-MAN", color: "#ffe800", grip: 1.023, brake: 1, top: 23.6, nerve: 0.5, slip: 0.5 },
   { name: "BLINKY", color: "#ff2010", grip: 1.0, brake: 1.02, top: 23.9, nerve: 0.85, slip: 0.7 },
-  { name: "PINKY", color: "#ff8ccf", grip: 0.995, brake: 1.1, top: 23.8, nerve: 1, slip: 1 },
-  { name: "INKY", color: "#20e0ff", grip: 1.005, brake: 1, top: 23.9, nerve: 0.7, slip: 1.5 },
-  { name: "CLYDE", color: "#ff9a20", grip: 1.032, brake: 1, top: 24.1, nerve: 0.35, slip: 1 }];
+  { name: "PINKY", color: "#ff8ccf", grip: 1.002, brake: 1.1, top: 23.8, nerve: 1, slip: 1 },
+  { name: "INKY", color: "#20e0ff", grip: 1.007, brake: 1, top: 23.9, nerve: 0.7, slip: 1.5 },
+  { name: "CLYDE", color: "#ff9a20", grip: 1.03, brake: 1, top: 24.1, nerve: 0.35, slip: 1 }];
 // ---- the maze as a map of junctions and the roads between them (the side tunnels left out)
 const at = (i, j) => i >= 0 && i < MW && tileOpen(i, j), ways = (i, j) => DIRS.filter(([a, b]) => at(i + a, j + b)), SX = START.x / T, SY = Math.floor(START.z / T), id = (i, j) => j * 100 + i, NODES = new Map();
 for (let j = 0; j < 40; j++) for (let i = 0; i < MW; i++) if (at(i, j) && ways(i, j).length > 2) NODES.set(id(i, j), []);
@@ -40,7 +40,7 @@ export function makeCircuit(loop) { const C = loop.tiles.map(([x, y]) => [(x + 0
   return { loop, N, step, len, x, z, nx, nz, lo, hi, o, k, shut, middle, wall, w, turns: loop.turns, laps: clamp(Math.round(1850 / len), 3, 5) }; }
 
 // ---- the races. phase: "ready" (on the grid) -> "race" -> "cool" (a slow lap back to the grid) -> "change" (the track rebuilds itself) -> "ready"
-export const CHANGE = 21, GRID = (i) => ({ back: 4 + i * 3.5, side: i % 2 ? 1.9 : -1.9 }), SLOW = 9;
+export const CHANGE = 21, GRID = (i) => ({ back: 2.9 + i * 2.1, side: i % 2 ? 1.9 : -1.9 }), SLOW = 9;
 export function makeRaces() {
   const LAT = 15.5, ENG = 5.6, BRK = 10.5, old = [], did = [], K = DRIVERS.map((d, i) => ({ i, d, x: 0, z: 0, a: PI, v: 0, lat: 0, n: 0, lap: -1, sh: 0, shT: 0, hold: 0, spin: 0, slide: 0, err: 0, form: 1, done: 0, place: i, parked: true, slot: i, hit: 0, stuck: 0, rate: 0, acc: 0, draft: 0, best: 0, t0: 0 }));
   const R = { karts: K, order: [...K], phase: "ready", t: 0, race: 0, clock: 0, circuit: null, next: null, did, last: null, passes: 0 };
