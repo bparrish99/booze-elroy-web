@@ -1,6 +1,6 @@
 // THE KART TRACK, when you win (the owner, 2027-01-01: "If you win the race, play the intermission jingle"; "along with a celebratory graphic at the end, maybe some fireworks"): a quarter of a minute of the beach's own
 // fireworks (fireworkshells.js) going up out of the woods, always wherever you happen to be looking, as you roll round your slow lap; Pac-Man in the sky, and Booze Elroy after him. Different every time.
-// The graphic is karthud.js's, the booms fireworksound.js's (kartsound.js). Their light falls on the track (uFw: karttrack.js flood).
+// (A big YOU WIN! over a checkered band went with it at first: "you can remove all the onscreen celebration", the owner.) The booms are fireworksound.js's (kartsound.js). Their light falls on the track (uFw: karttrack.js flood).
 import * as THREE from "three";
 import { C, SEGS, STARS, KIND, VERT, FRAG } from "./fireworkshells.js";
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
