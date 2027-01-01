@@ -10,10 +10,10 @@ const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rr = (a, b
 export const FLYROD = 3.05; /* ten feet */
 // how each is fished: how far it can be thrown, how near you fish still come to it, how long you have to set the hook, how high the rod's held
 export const RIGS = [
-  { key: "streamer", name: "streamer", max: 17, shy: [2.2, 4.2], win: 1.1, A: 18 },
-  { key: "dry", name: "dry fly", max: 17, shy: [3.8, 7], win: 1.25, A: 30 },
-  { key: "nymph", name: "tight-line nymph", max: 8.5, shy: [1.8, 3.2], win: 1.05, A: 50 },
-  { key: "bobber", name: "nymph under a bobber", max: 14, shy: [4, 7.5], win: 1.5, A: 32 }];
+  { key: "streamer", name: "streamer", max: 17, shy: [2.2, 4.2], win: 2, A: 18 },
+  { key: "dry", name: "dry fly", max: 17, shy: [3.8, 7], win: 2.2, A: 30 },
+  { key: "nymph", name: "tight-line nymph", max: 8.5, shy: [1.8, 3.2], win: 2, A: 50 },
+  { key: "bobber", name: "nymph under a bobber", max: 14, shy: [4, 7.5], win: 2.4, A: 32 }];
 export const SHADES = ["light", "natural", "dark"];
 // the fly rod, standing on its butt: reel right at the bottom, cork above it, a long thin blank, snake guides
 export function flyRodGeo() { const L = [piece(cyl(0.0125, 0.0135, 0.2, 12), 0xb68d5e, 0, 0.23), piece(cyl(0.0085, 0.0125, 0.05, 12), 0xb68d5e, 0, 0.355), piece(cyl(0.0105, 0.0105, 0.12, 12), 0x5a3a22, 0, 0.07), piece(cyl(0.0125, 0.0125, 0.014, 12), 0xb8bcc0, 0, 0.01), piece(cyl(0.0125, 0.0125, 0.014, 12), 0xb8bcc0, 0, 0.125), piece(cyl(0.001, 0.0058, FLYROD - 0.37, 8, 44), 0x3c4a2c, 0, 0.37 + (FLYROD - 0.37) / 2)];
