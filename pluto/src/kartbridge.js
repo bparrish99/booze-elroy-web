@@ -1,9 +1,10 @@
 // THE KART TRACK's bridge (the owner, 2026-12-31: "modifiably ramps (so tracks can go over or under each other)"): where the next circuit crosses itself, one of its roads rises out of the ground while the track rebuilds
-// itself: a ramp up, a flat top over the other road, a ramp down, between low walls like the track's own, their blue lines carried on over. kartrace.js decides where (circuit.bridge) and how high it is anywhere (RISE, DECK, HALF).
+// itself: a ramp up, a flat top over the other road, a ramp down, between low walls like the track's own, their blue lines carried on over. kartrace.js decides where (circuit.bridges) and how high it is anywhere (RISE, DECK, HALF).
 import * as THREE from "three";
 import { RISE, DECK, HALF } from "./kartrace.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), IN = HALF + 0.03, OUT = HALF + 0.33, WALL = 0.72, THICK = 0.32;
-export function makeBridge(scene, TR) { const { lit, U, line } = TR, root = new THREE.Group(); root.visible = false; scene.add(root);
+export function makeBridges(scene, TR) { const two = [0, 1].map((n) => makeBridge(scene, TR, n)); return { set(c) { for (const b of two) b.set(c); }, rise(v) { for (const b of two) b.rise(v); } }; } /* (up to two in a circuit) */
+function makeBridge(scene, TR, N) { const { lit, U, line } = TR, root = new THREE.Group(); root.visible = false; scene.add(root);
   // the road on it: darker than the track's, worn down the middle, a white line each side; yellow arrows on the slopes, the way it's driven
   const top = lit([0.05, 0.051, 0.056], `float v = abs(vL.z), aa = max(fwidth(vL.z), 0.01), ab = max(fwidth(vL.x), 0.01), sl = smoothstep(0.02, 0.1, 1.0 - n.y + 0.085 * step(0.02, length(n.xz))); a *= 0.75 + 0.55 * fbm(vL.xz * 0.5 + 3.0); a *= 1.0 + 0.4 * (n2(vL.xz * 40.0) - 0.5) * (1.0 - smoothstep(12.0, 50.0, length(vW - cameraPosition)));
     { float seam = abs(fract(vL.x / 2.85 + 0.5) - 0.5) * 2.85; a *= 1.0 - 0.6 * (1.0 - smoothstep(0.015, 0.02 + ab, seam)) * min(1.0, 0.04 / ab); } /* (steel plates, bolted end to end) */
@@ -25,5 +26,5 @@ export function makeBridge(scene, TR) { const { lit, U, line } = TR, root = new 
     R.mesh(top); S.mesh(side); D.mesh(under); L.mesh(lampM);
     // the blue lines, as on the track's own walls
     { const SP = [], SN = [], SS = [], SI = []; for (const s of [-1, 1]) for (const o of [IN + 0.03, OUT - 0.03]) for (let i = 0; i < us.length; i++) { const k = SP.length / 3; for (const q of [-1, 1]) { SP.push(us[i], h(us[i]) + wl(us[i]) + 0.04, s * o); SN.push(0, 0, 1); SS.push(q); } if (i + 1 < us.length) SI.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(SP, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(SN, 3)); g.setAttribute("aS", new THREE.Float32BufferAttribute(SS, 1)); g.setIndex(SI); const o = new THREE.Mesh(g, line); o.frustumCulled = false; root.add(o); parts.push(o); }
-    root.position.set(B.x, 0, B.z); root.rotation.y = -Math.atan2(B.az, B.ax); U.uBr.value.set(B.x, B.z, B.ax, B.az); };
-  return { root, set(c) { const B = c && c.bridge; if (B && B !== now) build(B); now = B || null; if (!now) this.rise(0); }, rise(v) { root.visible = !!now && v > 0.001; root.scale.y = Math.max(0.001, v); U.uBq.value = now ? v : 0; } }; }
+    root.position.set(B.x, 0, B.z); root.rotation.y = -Math.atan2(B.az, B.ax); U.uBr.value[N].set(B.x, B.z, B.ax, B.az); };
+  return { root, set(c) { const B = c && c.bridges[N]; if (B && B !== now) build(B); now = B || null; if (!now) this.rise(0); }, rise(v) { root.visible = !!now && v > 0.001; root.scale.y = Math.max(0.001, v); U.uBq.value[N] = now ? v : 0; } }; }
