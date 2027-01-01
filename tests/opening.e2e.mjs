@@ -5,9 +5,9 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { door } from "../netlify/lib/door.mjs";
 let bad = 0; const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) bad++; };
-let doors = true; const [page, hand, front] = await Promise.all(["index.html", "handover.html", "door.html"].map((f) => readFile(new URL("../public/" + f, import.meta.url))));
-const srv = http.createServer((q, r) => { const u = q.url.split("?")[0], html = (b) => { r.writeHead(200, { "content-type": "text/html" }); r.end(b); }; if (u === "/" && doors && door("http://" + q.headers.host + q.url, "motel")) html(front); else if (u === "/") html(page); else if (u === "/handover.html") html(hand); else if (u === "/pluto/") html("<title>motel</title>"); else if (u === "/none") html(""); else if (u === "/framer") html('<iframe src="/handover.html"></iframe><script>window.got = []; addEventListener("message", (e) => got.push(e.data));</script>'); else { r.writeHead(404); r.end(); } });
-await new Promise((ok) => srv.listen(0, "127.0.0.1", ok)); const P = ":" + srv.address().port, FRONT = "http://booze-elroy.com" + P, GAME = "http://game.booze-elroy.com" + P;
+let doors = true; const [page, hand, front, kart] = await Promise.all(["index.html", "handover.html", "door.html", "karts.html"].map((f) => readFile(new URL("../public/" + f, import.meta.url))));
+const srv = http.createServer((q, r) => { const u = q.url.split("?")[0], html = (b) => { r.writeHead(200, { "content-type": "text/html" }); r.end(b); }; const d = u === "/" && doors && door("http://" + q.headers.host + q.url, "motel"); if (d) html(d.pathname === "/karts.html" ? kart : front); else if (u === "/") html(page); else if (u === "/handover.html") html(hand); else if (u === "/pluto/") html("<title>motel</title>"); else if (u === "/none") html(""); else if (u === "/framer") html('<iframe src="/handover.html"></iframe><script>window.got = []; addEventListener("message", (e) => got.push(e.data));</script>'); else { r.writeHead(404); r.end(); } });
+await new Promise((ok) => srv.listen(0, "127.0.0.1", ok)); const P = ":" + srv.address().port, FRONT = "http://booze-elroy.com" + P, GAME = "http://game.booze-elroy.com" + P, KARTS = "http://karts.booze-elroy.com" + P;
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--host-resolver-rules=MAP * 127.0.0.1"] });
 const up = (p) => p.waitForFunction(() => window.__core && window.__core.g.scene), umb = (p) => p.evaluate(() => { const u = document.getElementById("umb"); return !!u && u.classList.contains("on"); });
 async function visitor(opening, o = {}) { const ctx = await b.newContext({ viewport: { width: 900, height: 700 }, ...o }); await ctx.addInitScript((v) => { window.__testOpening = v; }, opening); const p = await ctx.newPage(); p.on("pageerror", (e) => check(false, "page error: " + e.message)); return { ctx, p }; }
@@ -29,7 +29,11 @@ await Promise.all([(async () => { // the front door
 })(), (async () => { // nobody else can have them
   const { ctx, p } = await visitor("motel"); await keep(p, FRONT, { "booze-elroy-name": "PINBACK" }); for (const o of ["http://pw.booze-elroy.com", "http://elsewhere.test"]) { await p.goto(o + P + "/none"); await p.setContent(`<script>window.got = []; addEventListener("message", (e) => got.push(e.data));</script><iframe src="${FRONT}/handover.html"></iframe>`); await p.waitForTimeout(1200); check((await p.evaluate(() => window.got.length)) === 0, "handover.html tells " + o + " nothing"); } await ctx.close();
 })()]);
-doors = false; await (async () => { // the front door missed out (Netlify's edge function failing): the game's page finds the way by itself
+const karts = async (how) => { // karts.booze-elroy.com: the kart track, and a phone to the plain game
+  for (const o of ["motel", "title"]) { const { ctx, p } = await visitor(o); await p.goto(KARTS + "/"); await p.waitForURL("**/pluto/?karts&start"); check(p.url() === KARTS + "/pluto/?karts&start", "karts. opens at the track" + how + " (" + o + ")"); await ctx.close(); }
+  const { ctx, p } = await visitor("motel", { hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } }); await p.goto(KARTS + "/"); await p.waitForURL(GAME + "/**"); check(p.url() === GAME + "/", "karts. on a phone: the plain game" + how); await ctx.close(); };
+await karts("");
+doors = false; await karts(", without its front door"); await (async () => { // the front door missed out (Netlify's edge function failing): the game's page finds the way by itself
   const { ctx, p } = await visitor("motel"); await p.goto(FRONT + "/"); await p.waitForURL("**/pluto/?wake"); check(true, "without the front door, still the motel"); await ctx.close();
 })();
 await (async () => { // the switch back

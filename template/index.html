@@ -2,14 +2,17 @@
 <html lang="en"><head><meta charset="utf-8"><script>
 // THE TWO ADDRESSES (the author, 2026-12-30): booze-elroy.com opens in the motel bed (pluto/, ?wake), game.booze-elroy.com is this page, the plain game. One site serves both. TO SWITCH: OPENING "motel" the new
 // way, "title" the old (this page at booze-elroy.com, the umbrella on its title). "motel" only once game.booze-elroy.com answers. Locally always the new way at http://motel.localhost:8888 and http://game.localhost:8888.
+// karts.booze-elroy.com (the author, 2027-01-01: for a friend who "doesn't care for walking simulators, and demands a shortcut to the action"): straight to the kart track's start, whichever way OPENING is set. Locally http://karts.localhost:8888.
 // Phones (no touch controls out there) and shared links go on to the game's address; booze-elroy.com/?game stays on this page.
 (() => {
-  const OPENING = window.__testOpening || "motel", h = location.hostname.replace(/^www\./, ""), local = /\.localhost$/.test(h), bare = h.replace(/^(game|motel)\./, ""), port = location.port ? ":" + location.port : "", at = (n) => location.protocol + "//" + n + port;
+  const OPENING = window.__testOpening || "motel", h = location.hostname.replace(/^www\./, ""), local = /\.localhost$/.test(h), bare = h.replace(/^(game|motel|karts)\./, ""), port = location.port ? ":" + location.port : "", at = (n) => location.protocol + "//" + n + port;
+  const able = !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
+  if (h === "karts." + bare && window === window.top && window.name !== "booze-elroy-popout") { stop(); location.replace(able ? "/pluto/?karts&start" : at("game." + bare) + "/"); return; }
   window.__opening = (OPENING === "motel" && /(^|\.)booze-elroy\.com$/.test(h)) || local ? "motel" : OPENING; if (window.__opening !== "motel" || window !== window.top) return;
   const front = h === "booze-elroy.com" || h === "motel.localhost", q = new URLSearchParams(location.search);
   if (front) {
     if (q.has("game") || window.name === "booze-elroy-popout") return;
-    const link = ["cfg", "arena", "replay", "elroids", "invaders", "lastcall"].some((k) => q.has(k)), able = !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const link = ["cfg", "arena", "replay", "elroids", "invaders", "lastcall"].some((k) => q.has(k));
     stop(); location.replace(link || !able ? at("game." + bare) + "/" + location.search + location.hash : "/pluto/?wake"); return;
   }
   if (h !== "game." + bare) return;

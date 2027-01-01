@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script>
+// karts.booze-elroy.com's front door (the owner, 2027-01-01): straight on to the start of the kart track. netlify/lib/door.mjs hands it out instead of the game's page; template/index.html's first script does the same if this is ever
+// missed out, and pluto/index.html lets this address in. Phones (no touch controls there) go to the plain game
+(() => {
+  if (!/^karts\./.test(location.hostname)) { stop(); location.replace("/"); return; }
+  const able = !!window.WebGL2RenderingContext && matchMedia("(hover: hover) and (pointer: fine)").matches;
+  stop(); location.replace(able ? "/pluto/?karts&start" : location.protocol + "//" + location.host.replace(/^karts\./, "game.") + "/");
+})();
+</script><meta name="viewport" content="width=device-width,initial-scale=1"><title>karts.booze-elroy.com</title>
+<meta name="theme-color" content="#000000">
+<style>html,body{margin:0;height:100%;background:#000}</style></head><body></body></html>
