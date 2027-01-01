@@ -10,6 +10,7 @@ import stone2U from "./garden/stone2.mp3";
 import crickets1U from "./garden/crickets1.mp3";
 import crickets2U from "./garden/crickets2.mp3";
 import doorsU from "./motel/doors.mp3";
+import { makeFireworkSound } from "./fireworksound.js";
 import { revs, makeEngine } from "./kartengine.js";
 import engineU from "./karts/engine.mp3";
 import thumpU from "./city/thump.mp3";
@@ -17,6 +18,7 @@ import crashU from "./city/crash.mp3";
 import roarU from "./karts/roar.mp3";
 import squealU from "./city/squeal.mp3"; /* (the city car's: freesound 71736, audible-edge) */
 import openingU from "../../assets/sounds/opening.flac"; /* (the game's own) */
+import winU from "../../assets/sounds/intermission1.flac"; /* (the game's intermission, when you win: the owner, 2027-01-01) */
 import lifeU from "../../assets/sounds/extrapac.flac"; /* (the game's extra life, for a best lap: the owner, 2027-01-01) */
 const rnd = (a, b) => a + Math.random() * (b - a), CLIPS = { open: [[0.15, 0.92], [1.22, 1.01]], slam: [[2.38, 0.89], [3.42, 0.87]], click: [6.61, 6.985, 7.36, 7.735, 8.11, 8.485, 8.86, 9.235].map((a) => [a, 0.225]) };
 export function makeKartSound(ctx) {
@@ -25,7 +27,7 @@ export function makeKartSound(ctx) {
   const scale = (b, k) => { for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= k; } return b; }, peakOf = (b) => { let m = 0; for (const v of b.getChannelData(0)) m = Math.max(m, Math.abs(v)); return m || 1; }, rmsOf = (b) => { let q = 0; const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 4) q += d[i] * d[i]; return Math.sqrt(q / (d.length / 4)) || 1; };
   // each footfall in a recording: where its loudness jumps well over the middle level
   const falls = (b) => { const d = b.getChannelData(0), H = Math.floor(b.sampleRate / 100), env = []; for (let i = 0; i + H <= d.length; i += H) { let m = 0; for (let j = 0; j < H; j++) m = Math.max(m, Math.abs(d[i + j])); env.push(m); } const med = [...env].sort((p, q) => p - q)[env.length >> 1] || 1e-4, thr = Math.max(med * 3, Math.max(...env) * 0.12), o = []; let last = -99; env.forEach((v, i) => { if (v > thr) { if (i - last > 18) o.push(Math.max(0, i / 100 - 0.015)); last = i; } }); return o.filter((a) => a + 0.4 < b.duration); };
-  for (const [k, u] of [["stone", stoneU], ["stone2", stone2U]]) load(k, u, (b) => { scale(b, 0.6 / peakOf(b)); marks[k] = falls(b); return b; }); for (const [k, u] of [["cr1", crickets1U], ["cr2", crickets2U]]) load(k, u, (b) => scale(b, 0.1 / rmsOf(b))); load("doors", doorsU); load("jingle", openingU); load("life", lifeU); let jing = null, bested = null;
+  for (const [k, u] of [["stone", stoneU], ["stone2", stone2U]]) load(k, u, (b) => { scale(b, 0.6 / peakOf(b)); marks[k] = falls(b); return b; }); for (const [k, u] of [["cr1", crickets1U], ["cr2", crickets2U]]) load(k, u, (b) => scale(b, 0.1 / rmsOf(b))); load("doors", doorsU); load("jingle", openingU); load("life", lifeU); load("win", winU); let jing = null, bested = null, party = null, won = false, lifeTo = 0; const into = (n, to) => { n.connect(to); return n; }, booms = makeFireworkSound(ctx, all, { filt: (type, frequency, Q, to) => into(node("BiquadFilter", { type, frequency, Q }), to), gain: (gain, to) => into(node("Gain", { gain }), to) }); booms.out.gain.value = 1.5; /* (the beach's own, for a win) */
   // the night outside, and the walls it comes through; the tunnel's ring
   const nightG = node("Gain", { gain: 0 }), nightF = node("BiquadFilter", { type: "lowpass", frequency: 900, Q: 0.4 }), L = lanes(ctx); chain(nightG, nightF, all); L.add(() => B.cr1, nightG, { pan: -0.45, gain: 0.7 }); L.add(() => B.cr2, nightG, { pan: 0.5, gain: 0.6 });
   const ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 1.6), ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; l += (Math.random() * 2 - 1 - l) * 0.3; d[i] = l * Math.exp(-t * 3.4) * Math.min(1, t * 60) * 0.5; } } const verb = node("Convolver", { buffer: ir }), wet = node("Gain", { gain: 0 }), feet = node("Gain", { gain: 1 }); feet.connect(all); chain(feet, verb, wet, all);
@@ -53,7 +55,9 @@ export function makeKartSound(ctx) {
     // h: karts.js hear(): which room, the steps taken, the elevator, what has just been pressed or opened
     frame(dt, h) { if (ctx.state !== "running") return; const t = now(), to = (p, v, k) => p.setTargetAtTime(v, t, k); if (!mix) { mix = 1; to(all.gain, 1, 0.3); steps = h.steps; } due -= dt; if (due <= 0) { due = 0.5; L.feed(); }
       to(nightG.gain, h.out ? 0.16 : h.room === "lounge" || h.room === "lobby" ? 0.05 : h.room === "tunnel" ? 0.02 + 0.1 * h.near : 0.0, 0.5); to(nightF.frequency, h.out ? 9000 : 700 + 3000 * h.near, 0.5); to(wet.gain, h.room === "tunnel" ? 0.55 : h.room === "lobby" ? 0.16 : 0.03, 0.4);
-      if (h.bested !== bested) { if (bested !== null && h.mine && B.life) { const s = node("BufferSource", { buffer: B.life }), g = node("Gain", { gain: 0.4 }); chain(s, g, all); s.start(t); } bested = h.bested; }
+      if (h.bested !== bested) { if (bested !== null && h.mine && B.life) { const s = node("BufferSource", { buffer: B.life }), g = node("Gain", { gain: 0.4 }); chain(s, g, all); s.start(t); lifeTo = t + B.life.duration; } bested = h.bested; }
+      if (h.booms.length) booms.frame(h.booms, h.x, h.z, h.yaw);
+      if (h.won !== won) { won = h.won; if (won && h.mine && B.win) { const s = node("BufferSource", { buffer: B.win }), g = node("Gain", { gain: 0.5 }); chain(s, g, all); s.start(Math.max(t, lifeTo)); party = { s, g }; } else if (!won && party) { const q = party; party = null; q.g.gain.setTargetAtTime(0, t, 0.04); q.s.stop(t + 0.3); } } /* (after the extra life's, if that was your best lap too; on to the next race and it stops) */
       if (h.jingle < 0 || h.jingle > 4.27) { if (jing) { const q = jing; jing = null; q.g.gain.setTargetAtTime(0, t, 0.02); q.s.stop(t + 0.15); } } else if (!jing && B.jingle) { const s = node("BufferSource", { buffer: B.jingle }), g = node("Gain", { gain: 0.5 }); chain(s, g, all); s.start(t, h.jingle); jing = { s, g }; } /* (paused and back: from where it was) */
       engines(h, t); tires(h, t); if (h.steps !== steps) { steps = h.steps; step(h.soft, h.run); } while (h.did.length) { const q = h.did.shift(); play(...q); }
       top.frame(dt, { top: h.lift.near ? 1 : 0, topLvl: h.lift.lvl ? 2 : 0, x: h.x, z: h.z, yaw: h.yaw, lift: { D: h.lift.D, lvl: h.lift.lvl ? 2 : 0, v: h.lift.v, st: h.lift.inside ? h.lift.st : "", ding: h.lift.ding } }, { x: 0, z: 0 }); },
